@@ -2,7 +2,7 @@
   <div class="admin-page">
     <AdminNav
       :members-visible="membersVisible"
-      :read-only="isWebOps"
+      :can-add-students="!isWebOps"
       :theme="theme"
       :avatar-url="avatarUrl"
       :avatar-failed="avatarFailed"
@@ -35,7 +35,8 @@
             <p>{{ current.description }}</p>
           </header>
           <p v-if="isWebOps" class="adm-msg" role="note">
-            Web Ops view: you can see everything here, but not change it.
+            Web Ops: you see the whole house. What you create stays a draft until a Super Admin
+            publishes it, and your requests need a Super Admin to approve them.
           </p>
           <p v-if="loadError" class="adm-msg err" role="alert">
             {{ loadError }} <button class="retry" @click="refresh">Try again</button>
@@ -79,7 +80,7 @@
         v-if="paletteOpen"
         :tabs="tabs"
         :members-visible="membersVisible"
-        :read-only="isWebOps"
+        :can-add-students="!isWebOps"
         @close="paletteOpen = false"
         @navigate="navigate"
         @student="openStudent"
@@ -214,7 +215,7 @@ const route = useRoute();
 const router = useRouter();
 // Super Admins and RCs manage student records; a Head or Co-Head also sees Students (their
 // community's tagged students) and Requests (to ask for a tag removal). Web Ops sees what a Super
-// Admin sees, read-only, except the house-upload Directory.
+// Admin sees except the house-upload Directory, drafts house-wide records and files RC requests.
 const membersVisible = computed(() => seesHouse.value || isRc.value);
 const studentsVisible = computed(() => membersVisible.value || isHead.value);
 const profileName = computed(() => {

@@ -51,6 +51,7 @@ test('a Head asks a Super Admin to remove the event form', async ({ page }) => {
           type: 'form_delete',
           status: 'pending',
           target_form_id: FORM_ID,
+          requested_by: PEOPLE.head.id,
         });
         return REQUEST_ID;
       },

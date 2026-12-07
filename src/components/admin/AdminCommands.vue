@@ -62,7 +62,7 @@ import { nameOf } from '../../lib/admin-display.js';
 const props = defineProps({
   tabs: { type: Array, required: true },
   membersVisible: Boolean,
-  readOnly: Boolean,
+  canAddStudents: { type: Boolean, default: true },
 });
 const emit = defineEmits(['close', 'navigate', 'student', 'create']);
 const dialog = ref(null);
@@ -91,10 +91,12 @@ const items = computed(() =>
       action: 'navigate',
       id: t.id,
     })),
-    ...(props.readOnly
-      ? []
-      : ['events', 'forms', ...(props.membersVisible ? ['notices', 'students'] : [])]
-    ).map((id) => ({
+    ...[
+      'events',
+      'forms',
+      ...(props.membersVisible ? ['notices'] : []),
+      ...(props.membersVisible && props.canAddStudents ? ['students'] : []),
+    ].map((id) => ({
       key: `create-${id}`,
       label: id === 'students' ? 'Add students' : `New ${id.slice(0, -1)}`,
       group: 'Create',

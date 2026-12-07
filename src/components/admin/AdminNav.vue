@@ -19,7 +19,7 @@
 
       <div class="anav-actions">
         <button
-          v-if="membersVisible && !readOnly"
+          v-if="membersVisible && canAddStudents"
           type="button"
           class="anav-action anav-add"
           aria-label="Add students"
@@ -28,7 +28,6 @@
           <LineIcon name="people" /><span>Add students</span>
         </button>
         <button
-          v-if="!readOnly"
           type="button"
           class="anav-action anav-create"
           aria-label="Create"
@@ -72,7 +71,8 @@ import CREST from '../../assets/crest.webp';
 
 defineProps({
   membersVisible: Boolean,
-  readOnly: Boolean,
+  // Web Ops creates drafts but never adds students.
+  canAddStudents: { type: Boolean, default: true },
   theme: { type: String, required: true },
   profileOpen: Boolean,
   avatarUrl: { type: String, default: '' },

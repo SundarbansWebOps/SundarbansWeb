@@ -569,25 +569,31 @@ export async function listEvents({ view = 'upcoming' } = {}) {
   }
   const visible =
     view === 'past' ? rows.filter((e) => e.archive || (e.ends_at && e.ends_at < now)) : rows;
-  // House-wide drafts an RC asked to publish (RLS: the RC sees their own, Super Admins all).
+  // House-wide drafts an RC or Web Ops asked to publish (RLS: requesters see their own; Super
+  // Admins and Web Ops see all, so `mine` decides who may cancel).
   const pending = unwrap(
     await supabase
       .from('approval_requests')
-      .select('id, target_event_id')
+      .select('id, target_event_id, requested_by')
       .eq('type', 'event_publish')
       .eq('status', 'pending')
   );
-  const pendingByEvent = new Map(pending.map((r) => [r.target_event_id, r.id]));
-  return visible.map((event) => ({
-    ...event,
-    can_manage: canManageEvent(event),
-    pending_request_id: pendingByEvent.get(event.id) ?? null,
-  }));
+  const pendingByEvent = new Map(pending.map((r) => [r.target_event_id, r]));
+  return visible.map((event) => {
+    const req = pendingByEvent.get(event.id);
+    return {
+      ...event,
+      can_manage: canManageEvent(event),
+      pending_request_id: req?.id ?? null,
+      pending_request_mine: !!req && req.requested_by === auth.profile?.id,
+    };
+  });
 }
 
-// An RC's own unpublished house-wide draft; once a Super Admin publishes it, only they manage it.
+// An RC's or Web Ops member's own unpublished house-wide draft; once a Super Admin publishes it,
+// only they manage it.
 export const isMyHouseDraft = (event) =>
-  isRc.value &&
+  (isRc.value || isWebOps.value) &&
   event.region_id == null &&
   event.community_id == null &&
   !event.published_at &&
@@ -598,6 +604,7 @@ export const isMyHouseDraft = (event) =>
 export function canManageEvent(event) {
   if (!event || !auth.dashboard) return false;
   if (isSuperAdmin.value) return true;
+  if (isWebOps.value) return isMyHouseDraft(event);
   if (isRc.value)
     return (
       (event.region_id === auth.dashboard.region_id && event.community_id == null) ||
@@ -775,25 +782,34 @@ export function yearFromCohort(code) {
 
 // Forms use lounge.js adapters, with list and export results normalized to arrays.
 
-// Web Ops manages no form, so list_lounge_forms would hide most of them; their read policy on
-// lounge_forms shows every form instead, never as theirs to manage.
-const webOpsForms = () =>
-  supabase
-    .from('lounge_forms')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .then(unwrap)
-    .then((rows) =>
-      rows.map((f) => ({ ...f, submitted: false, can_manage: false, accepting_responses: false }))
-    );
+// Web Ops reads every form (lounge_forms read policy), but list_lounge_forms returns only the
+// forms they manage. The Web Ops view treats a form as theirs only when it is their own house
+// draft or sits on their own draft event: a member who also holds a position keeps those powers
+// in the database, but this view does not offer them (Events works the same way).
+async function webOpsForms() {
+  const [rows, managed] = await Promise.all([
+    supabase
+      .from('lounge_forms')
+      .select('*, event:events(region_id, community_id, published_at, created_by)')
+      .order('created_at', { ascending: false })
+      .then(unwrap),
+    loungeListForms().then(asList),
+  ]);
+  const byId = new Map(managed.filter((f) => f.can_manage).map((f) => [f.id, f]));
+  return rows.map(({ event, ...f }) =>
+    byId.has(f.id) && isMyHouseDraft(f.event_id ? event || {} : f)
+      ? byId.get(f.id)
+      : { ...f, submitted: false, can_manage: false, accepting_responses: false }
+  );
+}
 
 export async function listForms() {
   const [forms, pending] = await Promise.all([
     isWebOps.value ? webOpsForms() : loungeListForms().then(asList),
-    // Head/Co-Head forms waiting for a Super Admin (RLS: the requester sees their own, Super Admins all).
+    // Forms waiting for a Super Admin (RLS: the requester sees their own; Super Admins and Web Ops all).
     supabase
       .from('approval_requests')
-      .select('id, target_form_id, type')
+      .select('id, target_form_id, type, requested_by')
       .in('type', ['form_publish', 'form_delete'])
       .eq('status', 'pending')
       .then(unwrap),
@@ -805,6 +821,7 @@ export async function listForms() {
       ...f,
       pending_request_id: req?.id ?? null,
       pending_request_type: req?.type ?? null,
+      pending_request_mine: !!req && req.requested_by === auth.profile?.id,
     };
   });
 }
@@ -834,7 +851,7 @@ export const formQuestionCount = (form) => (form?.fields || []).length;
 
 export function formNeedsPublishApproval(form, events = []) {
   if (isSuperAdmin.value) return false;
-  if (form.community_id) return true;
+  if (isWebOps.value || form.community_id) return true;
   if (!form.event_id) return false;
   return events.find((event) => event.id === form.event_id)?.community_id != null;
 }
@@ -866,6 +883,9 @@ export function loungeFormWritePayload(form, overrides = {}) {
 export async function syncBoundEventForm(event, { publish = false, unpublish = false } = {}) {
   const bound = boundFormForEvent(await listForms(), event.id);
   if (!bound) return null;
+  // A plain save leaves a form that is waiting for a Super Admin alone: it is frozen, and approving
+  // the event publishes it. Publishing or unpublishing still tries, so a conflict surfaces.
+  if (bound.pending_request_id && !isSuperAdmin.value && !publish && !unpublish) return bound;
   const published_at = publish
     ? new Date().toISOString()
     : unpublish
@@ -1273,7 +1293,7 @@ export async function listNoticesAdmin({ page = 0 } = {}) {
   let query = supabase
     .from('announcements')
     .select(
-      'id, title, body, link, region_id, community_id, audience_cohorts, starts_at, ends_at, published_at, created_at'
+      'id, title, body, link, region_id, community_id, audience_cohorts, starts_at, ends_at, published_at, created_at, created_by'
     );
   if (isRc.value) query = query.eq('region_id', auth.dashboard.region_id).is('community_id', null);
   if (isHead.value)

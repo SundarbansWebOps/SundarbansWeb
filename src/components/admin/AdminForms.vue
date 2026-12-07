@@ -7,7 +7,7 @@
         {{ forms.length }} form{{ forms.length === 1 ? '' : 's' }}
         {{ isWebOps ? 'in the house' : 'you can manage' }}.
       </p>
-      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">New form</button>
+      <button type="button" class="adm-btn mari" @click="edit()">New form</button>
     </div>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
@@ -37,7 +37,7 @@
         </div>
         <div class="adm-chips">
           <button
-            v-if="f.pending_request_id && !seesHouse"
+            v-if="f.pending_request_mine"
             type="button"
             class="adm-btn danger small"
             :disabled="busy"
@@ -45,7 +45,7 @@
           >
             Cancel request
           </button>
-          <template v-else-if="!isWebOps">
+          <template v-else-if="f.can_manage !== false">
             <button type="button" class="adm-btn ghost small" @click="edit(f)">Edit</button>
             <button type="button" class="adm-btn ghost small" @click="openResponses(f)">
               Responses
@@ -796,7 +796,7 @@ import AdminOptionList from './AdminOptionList.vue';
 import { isHouseRow } from '../../lib/lounge.js';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { decodeFileAnswer, fetchFormFileBlob, uploadFormBanner } from '../../lib/form-files.js';
-import { auth, errorText, isRc, isSuperAdmin, isWebOps, seesHouse } from '../../lib/auth.js';
+import { auth, errorText, isRc, isSuperAdmin, isWebOps } from '../../lib/auth.js';
 import {
   BS_LEVELS,
   FORM_FIELD_TYPES,
@@ -811,6 +811,7 @@ import {
   REVIEW_REASON_MAX,
   ADD_UNDO_MS,
   canManageEvent,
+  isMyHouseDraft,
   downloadCsv,
   exportFormResponses,
   listFormGuests,
@@ -885,7 +886,7 @@ const isHead = computed(
 );
 const scopeOptions = computed(() =>
   [
-    isSuperAdmin.value && { value: 'house', label: 'Whole house' },
+    (isSuperAdmin.value || isWebOps.value) && { value: 'house', label: 'Whole house' },
     (isSuperAdmin.value || isRc.value) && { value: 'region', label: 'Region' },
     (isSuperAdmin.value || isHead.value) && { value: 'community', label: 'Community' },
     { value: 'event', label: 'Bound to an event' },
@@ -1081,11 +1082,13 @@ const reviewedBy = (r) =>
     .join(' · ');
 
 const mine = computed(() => forms.value.filter((f) => isWebOps.value || f.can_manage !== false));
-// A Super Admin publishes Head and Co-Head forms: community forms and forms on a community event.
+// A Super Admin publishes Head and Co-Head forms (community forms and forms on a community event)
+// and every Web Ops form.
 const approvalScope = computed(
   () =>
     !isSuperAdmin.value &&
-    (form.value?.scope === 'community' ||
+    (isWebOps.value ||
+      form.value?.scope === 'community' ||
       (form.value?.scope === 'event' &&
         events.value.find((e) => e.id === form.value.event_id)?.community_id != null))
 );
@@ -1096,7 +1099,8 @@ const bindableEvents = computed(() =>
       event.entry_mode !== 'open' &&
       !event.archive &&
       !event.cancelled_at &&
-      event.published_at &&
+      // Web Ops binds forms to their own drafts; approving the event publishes the form.
+      (event.published_at || (isWebOps.value && isMyHouseDraft(event))) &&
       event.ends_at &&
       new Date(event.ends_at) > new Date()
   )
@@ -1227,7 +1231,7 @@ onMounted(async () => {
 });
 
 function defaultScope() {
-  if (isSuperAdmin.value)
+  if (isSuperAdmin.value || isWebOps.value)
     return { scope: 'house', region_id: null, community_id: null, event_id: null };
   if (isRc.value)
     return {
@@ -1291,7 +1295,8 @@ defineExpose({
 });
 
 function edit(f) {
-  if (isWebOps.value) return;
+  // Web Ops lists every form but edits only their own drafts.
+  if (isWebOps.value && f && !f.can_manage) return;
   formError.value = '';
   bannerError.value = '';
   bannerNotice.value = '';

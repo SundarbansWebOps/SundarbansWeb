@@ -1,4 +1,4 @@
-<!-- Events in the organizer's scope. RCs own their region and may draft house-wide events, which a
+<!-- Events in the organizer's scope. RCs own their region; RCs and Web Ops draft house-wide events, which a
      Super Admin publishes (event_publish request); Heads/Co-Heads own their community; Super Admins
      manage house, any region, and any community. Save keeps a draft; Publish sets published_at.
      "Public" lists an upcoming event on the public Events page. Posters upload to Cloudinary. -->
@@ -31,7 +31,7 @@
           Past
         </button>
       </div>
-      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">New event</button>
+      <button type="button" class="adm-btn mari" @click="edit()">New event</button>
     </div>
 
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
@@ -57,7 +57,7 @@
         </div>
         <div class="adm-chips">
           <button
-            v-if="e.pending_request_id && !seesHouse"
+            v-if="e.pending_request_mine"
             type="button"
             class="adm-btn danger small"
             :disabled="busy"
@@ -339,6 +339,9 @@
           <p v-if="boundForm?.pending_request_type === 'form_delete'" class="adm-note">
             Waiting for a Super Admin to remove this form.
           </p>
+          <p v-else-if="boundForm?.pending_request_type === 'form_publish'" class="adm-note">
+            Waiting for a Super Admin to publish this form.
+          </p>
           <button
             type="button"
             class="adm-btn ghost"
@@ -348,7 +351,7 @@
             {{ boundForm ? 'Edit form' : 'Create form' }}
           </button>
           <button
-            v-if="boundForm?.pending_request_id && !isSuperAdmin"
+            v-if="boundForm?.pending_request_mine"
             type="button"
             class="adm-btn danger"
             :disabled="busy"
@@ -366,7 +369,7 @@
             Remove form
           </button>
           <button
-            v-else-if="boundForm"
+            v-else-if="boundForm && !boundForm.pending_request_id"
             type="button"
             class="adm-btn danger"
             :disabled="busy"
@@ -540,7 +543,7 @@ import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import AdminCohortSelect from './AdminCohortSelect.vue';
-import { auth, errorText, isRc, isSuperAdmin, isWebOps, seesHouse } from '../../lib/auth.js';
+import { auth, errorText, isRc, isSuperAdmin, isWebOps } from '../../lib/auth.js';
 import {
   applyReviewedEligibility,
   POSTER_MAX_BYTES,
@@ -627,6 +630,7 @@ const attend = reactive({
 });
 
 const lockedScope = computed(() => {
+  if (isWebOps.value) return 'Web Ops drafts house-wide events. A Super Admin publishes them.';
   if (isRc.value) {
     const name = props.lookups.regions.find((r) => r.id === auth.dashboard?.region_id)?.name;
     return `This event belongs to ${name || 'your region'}.`;
@@ -672,12 +676,11 @@ const columnOptions = computed(() => [
   { value: -1, label: 'Not in this file' },
   ...attend.headers.map((h, i) => ({ value: i, label: h })),
 ]);
-// An RC publishing a house-wide or PAN BS event files a request instead.
+// An RC publishing a house-wide or PAN BS event, or Web Ops publishing anything, files a request.
 const needsApproval = computed(
   () =>
-    isRc.value &&
     !isSuperAdmin.value &&
-    ['house', 'panbs'].includes(form.value?.scope) &&
+    (isWebOps.value || (isRc.value && ['house', 'panbs'].includes(form.value?.scope))) &&
     !form.value?.published_at
 );
 const posterPreview = (url) => img.thumb(url) ?? url;
@@ -725,7 +728,7 @@ async function load() {
   loading.value = true;
   error.value = '';
   try {
-    // Web Ops reads every event; canManageEvent stays false for them, so no row has actions.
+    // Web Ops reads every event; only their own drafts have actions (canManageEvent).
     events.value = (await listEvents({ view: view.value })).filter(
       (e) => isWebOps.value || canManageEvent(e)
     );
@@ -752,7 +755,8 @@ function show(v) {
 }
 
 function defaultScope() {
-  if (isSuperAdmin.value) return { scope: 'house', region_id: null, community_id: null };
+  if (isSuperAdmin.value || isWebOps.value)
+    return { scope: 'house', region_id: null, community_id: null };
   if (isRc.value)
     return { scope: 'region', region_id: auth.dashboard.region_id, community_id: null };
   return { scope: 'community', region_id: null, community_id: auth.dashboard.community_id };
@@ -768,7 +772,8 @@ defineExpose({
 });
 
 async function edit(e) {
-  if (isWebOps.value) return;
+  // Web Ops lists every event (deep links too) but edits only their own drafts.
+  if (e && !canManageEvent(e)) return;
   formError.value = '';
   boundForm.value = null;
   const start = new Date(Date.now() + 864e5);
@@ -888,7 +893,8 @@ function friendly(e) {
     return 'Open sessions do not take a registration form.';
   if (/Remove the registration form before making this an open session/.test(m))
     return 'Remove the registration form before making this an open session.';
-  if (/waiting for/.test(m))
+  // Form conflicts name the form and are written for the reader; show those as they are.
+  if (/waiting for/.test(m) && !/form/.test(m))
     return 'This event is waiting for a Super Admin; cancel the request to edit it.';
   if (e?.code === '42501') return 'You cannot change this event.';
   return errorText(e);
@@ -926,30 +932,38 @@ async function save(mode) {
     return;
   busy.value = true;
   formError.value = '';
+  let saved = false;
   try {
-    let id = form.value.id;
-    if (mode === 'publish' && needsApproval.value) {
-      id = await saveEvent(payload());
-      await requestEventPublish(id);
-      notice.value = 'Sent to a Super Admin. The event goes live once they approve it.';
-    } else {
-      id = await saveEvent(payload(), {
-        publish: mode === 'publish',
-        unpublish: mode === 'unpublish',
-      });
-    }
+    const asking = mode === 'publish' && needsApproval.value;
+    const id = await saveEvent(
+      payload(),
+      asking ? undefined : { publish: mode === 'publish', unpublish: mode === 'unpublish' }
+    );
     form.value.id = id;
+    saved = true;
+    // Sync the form before asking: a pending event request freezes its forms, and approving the
+    // event publishes them as they stand.
     if (form.value.entry_mode === 'register') {
       await syncBoundEventForm(
         { ...payload(), id, name: form.value.name, description: form.value.description },
-        { publish: mode === 'publish' && !needsApproval.value, unpublish: mode === 'unpublish' }
+        { publish: mode === 'publish' && !asking, unpublish: mode === 'unpublish' }
       );
+    }
+    if (asking) {
+      await requestEventPublish(id);
+      notice.value = 'Sent to a Super Admin. The event goes live once they approve it.';
     }
     dlg.value?.close();
     await load();
     emit('changed');
   } catch (e) {
-    formError.value = friendly(e);
+    // The event write commits on its own; say so when a later step (its form, the request) fails.
+    formError.value = saved ? `The event was saved, but: ${errorText(e)}` : friendly(e);
+    if (saved)
+      load().then(
+        () => emit('changed'),
+        () => {}
+      );
   } finally {
     busy.value = false;
   }

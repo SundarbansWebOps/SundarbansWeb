@@ -34,6 +34,7 @@ test('a Head sends a community form to a Super Admin and can cancel it', async (
           type: 'form_publish',
           status: 'pending',
           target_form_id: FORM_ID,
+          requested_by: PEOPLE.head.id,
         });
         return REQUEST_ID;
       },
