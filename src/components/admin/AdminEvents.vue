@@ -339,6 +339,9 @@
           <p v-if="boundForm?.pending_request_type === 'form_delete'" class="adm-note">
             Waiting for a Super Admin to remove this form.
           </p>
+          <p v-else-if="boundForm?.pending_request_type === 'form_publish'" class="adm-note">
+            Waiting for a Super Admin to publish this form.
+          </p>
           <button
             type="button"
             class="adm-btn ghost"
@@ -366,7 +369,7 @@
             Remove form
           </button>
           <button
-            v-else-if="boundForm"
+            v-else-if="boundForm && !boundForm.pending_request_id"
             type="button"
             class="adm-btn danger"
             :disabled="busy"
@@ -929,23 +932,23 @@ async function save(mode) {
   busy.value = true;
   formError.value = '';
   try {
-    let id = form.value.id;
-    if (mode === 'publish' && needsApproval.value) {
-      id = await saveEvent(payload());
-      await requestEventPublish(id);
-      notice.value = 'Sent to a Super Admin. The event goes live once they approve it.';
-    } else {
-      id = await saveEvent(payload(), {
-        publish: mode === 'publish',
-        unpublish: mode === 'unpublish',
-      });
-    }
+    const asking = mode === 'publish' && needsApproval.value;
+    const id = await saveEvent(
+      payload(),
+      asking ? undefined : { publish: mode === 'publish', unpublish: mode === 'unpublish' }
+    );
     form.value.id = id;
+    // Sync the form before asking: a pending event request freezes its forms, and approving the
+    // event publishes them as they stand.
     if (form.value.entry_mode === 'register') {
       await syncBoundEventForm(
         { ...payload(), id, name: form.value.name, description: form.value.description },
-        { publish: mode === 'publish' && !needsApproval.value, unpublish: mode === 'unpublish' }
+        { publish: mode === 'publish' && !asking, unpublish: mode === 'unpublish' }
       );
+    }
+    if (asking) {
+      await requestEventPublish(id);
+      notice.value = 'Sent to a Super Admin. The event goes live once they approve it.';
     }
     dlg.value?.close();
     await load();

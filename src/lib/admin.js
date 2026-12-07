@@ -883,8 +883,9 @@ export function loungeFormWritePayload(form, overrides = {}) {
 export async function syncBoundEventForm(event, { publish = false, unpublish = false } = {}) {
   const bound = boundFormForEvent(await listForms(), event.id);
   if (!bound) return null;
-  // A form waiting for a Super Admin is frozen; approving the event publishes it anyway.
-  if (bound.pending_request_id && !isSuperAdmin.value) return bound;
+  // A plain save leaves a form that is waiting for a Super Admin alone: it is frozen, and approving
+  // the event publishes it. Publishing or unpublishing still tries, so a conflict surfaces.
+  if (bound.pending_request_id && !isSuperAdmin.value && !publish && !unpublish) return bound;
   const published_at = publish
     ? new Date().toISOString()
     : unpublish

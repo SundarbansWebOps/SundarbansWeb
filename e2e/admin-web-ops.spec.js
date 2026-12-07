@@ -248,6 +248,49 @@ test('Web Ops drafts house-wide events, notices and forms for a Super Admin to p
   expect(JSON.parse(formAsk.body).p_form_id).toBe(MY_DRAFT_FORM.id);
 });
 
+// A pending event request freezes its forms and approval publishes them as they stand, so the
+// editor saves the registration form before it asks.
+test('asking to publish a registration event saves its form first', async ({ page }) => {
+  const event = { ...MY_DRAFT_EVENT, entry_mode: 'register' };
+  const bound = {
+    ...MY_DRAFT_FORM,
+    id: 'f2000000-0000-4000-8000-000000000003',
+    title: event.name,
+    event_id: event.id,
+    event: {
+      region_id: null,
+      community_id: null,
+      published_at: null,
+      created_by: PEOPLE.webops.id,
+    },
+  };
+  const calls = await mockSupabase(page, {
+    as: 'webops',
+    data: {
+      events: [event],
+      lounge_forms: [bound],
+      list_lounge_forms: [{ ...bound, event: undefined, can_manage: true }],
+      save_lounge_form: bound.id,
+      request_event_publish: 'b0000000-0000-4000-8000-000000000043',
+    },
+  });
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'Drafts' }).click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit event' })
+    .getByRole('button', { name: 'Ask a Super Admin to publish' })
+    .click();
+  await callTo(calls, '/rest/v1/rpc/request_event_publish');
+  const order = calls.map((c) => c.path);
+  const saved = order.indexOf('/rest/v1/rpc/save_lounge_form');
+  expect(saved).toBeGreaterThan(-1);
+  expect(saved).toBeLessThan(order.indexOf('/rest/v1/rpc/request_event_publish'));
+  const form = JSON.parse(calls[saved].body).p_form;
+  expect(form).toMatchObject({ id: bound.id, event_id: event.id, published_at: null });
+  await expect(page.getByRole('status')).toContainText('Sent to a Super Admin.');
+});
+
 test('Web Ops asks for a student change; Super Admin-only actions stay hidden', async ({
   page,
 }) => {
