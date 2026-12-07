@@ -1,7 +1,8 @@
 # Spec 009 — Web Ops role and a seamless dev loop
 
-> Status: **phase 1 in progress** (2026-12-07), branch `feat/admin-web-ops-role`. Decisions confirmed
-> by Raja (WebAdmin, head of Web Ops) in conversation the same day.
+> Status (2026-12-07): **phase 1 in review** (PR #252, `feat/admin-web-ops-role`); **phase 2 built
+> locally** on `feat/admin-web-ops-drafts`, stacked on phase 1. Decisions confirmed by Raja (WebAdmin,
+> head of Web Ops) in conversation the same day.
 
 ## Problem
 
@@ -13,8 +14,9 @@ Their PRs also stall: every fork PR waits for Raja to approve CI and authorize t
 
 - **No staging project.** Everything is on the free tiers (GitHub, Vercel Hobby, Supabase). Web Ops
   tests on production with their own Web Ops role and locally with `supabase/tests/run-local.sh`.
-- **Web Ops is a read-only house-wide view of the admin lounge.** It is not a Super Admin and not a
-  position: it lives in its own table, so an RC or Head can also be Web Ops.
+- **Web Ops sees the whole admin lounge but publishes and approves nothing.** Phase 1 is read-only;
+  phase 2 lets them draft and file requests that a Super Admin decides. It is not a Super Admin and
+  not a position: it lives in its own table, so an RC or Head can also be Web Ops.
 - **The WebAdmin adds Web Ops directly, with no second approval.** Any Super Admin can end it
   (emergencies). The WebAdmin account is marked by `super_admin_allowlist.web_admin`; at most one
   row carries it.
@@ -49,7 +51,8 @@ Read access, additive only (no existing policy or write path changes):
   `search_members`, `get_community_registrants`, `get_form_drive_folder`, `admin_lookup_email`
   (still rate-limited and audited).
 
-Stays closed to Web Ops: every write and request RPC, approvals, `blacklist_entries`,
+Stays closed to Web Ops in phase 1 (phase 2 opens drafts and member requests): every write and
+request RPC, approvals, `blacklist_entries`,
 `member_private`, the house-upload Directory (`search_student_directory`), and the bulk exports
 (`export_form_responses`, `export_event_records`).
 
@@ -74,11 +77,34 @@ file under the Roles category, and Web Ops is a role filter.
 Tests: `supabase/tests/240_web_ops_role_test.sql` (pgTAP, synthetic identities) and
 `e2e/admin-web-ops.spec.js` (mocked Supabase).
 
-## Phase 2 — drafts through approval (later)
+## Phase 2 — drafts through approval
 
-Web Ops can create house-wide events, forms and notices as drafts; a Super Admin publishes them
-through the existing `event_publish` / form-publish request flow. Web Ops can file the existing
-member requests (they still need a Super Admin to approve), so they can test those flows end to end.
+Web Ops can create house-wide events, forms and notices as drafts and file the existing member
+requests, so they can test those flows end to end. A Super Admin still publishes and approves
+everything. One forward migration, `20261207130000_web_ops_drafts.sql`:
+
+| Piece | Rule |
+|---|---|
+| `private.is_my_house_draft` | Also true for Web Ops. This gives them the RC house-draft path everywhere it is used: events insert/update/select policies, `manages_event` (posters, forms on the event, soft delete) and `request_event_publish` |
+| Events | House-wide drafts only (no region, community or PAN BS). Publish through the `event_publish` request; frozen while it is pending; theirs no longer once published |
+| Forms | `manages_form` and `save_lounge_form` accept a house form the Web Ops member drafted, or a form on their own draft event. RCs still cannot make house forms (`is_web_ops()` guard). `form_needs_publish_approval` is true for every Web Ops form, even one tied to a position they hold: a restriction, never a grant |
+| Notices | `save_announcement` saves a Web Ops house notice with `published_at` null, and keeps it null on later saves. They edit and delete only their own drafts. **No request object:** a Super Admin publishes it with Publish on Notices |
+| Member requests | `file_member_request` (deletion, blacklist), `request_member_update` and `lock_request_target` accept Web Ops house-wide. Admin targets stay Super Admin only; status changes stay closed; `lock_request_for_review` stays Super Admin only; audit `actor_role` is `web_ops` |
+
+Frontend:
+
+- Events, Forms and Notices show **New** for Web Ops with the scope fixed to Whole house. Edit and
+  delete appear only on their own drafts; other rows stay read-only. Forms merge every
+  `lounge_forms` row with the managed rows from `list_lounge_forms` (`can_manage`).
+- Cancel on a pending publish request shows only for the requester (`pending_request_mine`), since
+  Web Ops can read every request.
+- The Web Ops notice dialog has one **Save draft** button and no Publish.
+- Students: Web Ops sees Edit details, Delete and Blacklist, which file requests. Change login email
+  and Give a position stay Super Admin only.
+- No Add students for Web Ops (roster writes stay closed).
+
+Tests: `supabase/tests/241_web_ops_drafts_test.sql` (57 assertions) and the phase-2 cases in
+`e2e/admin-web-ops.spec.js`.
 
 ## Phase 3 — the dev loop (later, separate PRs)
 
