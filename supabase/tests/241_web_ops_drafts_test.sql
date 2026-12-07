@@ -102,6 +102,12 @@ select lives_ok($$select public.approve_request((select id from public.approval_
 select ok((select published_at is not null from public.lounge_forms where id = 'e2410000-0000-4000-8000-0000000000f3'), 'Approving the event publishes its registration form');
 select is((select status::text from public.approval_requests where target_form_id = 'e2410000-0000-4000-8000-0000000000f3' and type = 'form_publish'),
   'approved', 'The form''s own pending request closes as approved');
+select is((select review_note from public.approval_requests where target_form_id = 'e2410000-0000-4000-8000-0000000000f3' and type = 'form_publish'),
+  'Published with its event', 'The form request records why it closed');
+select is((select new_values->>'event_request_id' from public.audit_log where action = 'request.approve'
+            and target_id = (select id::text from public.approval_requests where target_form_id = 'e2410000-0000-4000-8000-0000000000f3' and type = 'form_publish')),
+  (select id::text from public.approval_requests where type = 'event_publish' and target_event_id = (select id from public.events where name = 'Web Ops workshop')),
+  'The form approval is audited against the event request');
 select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f4','title','SA event form','event_id','e2410000-0000-4000-8000-0000000000e9'))$$,
   'A Super Admin adds a form to their own draft event');
 select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f5','title','Region 1 form','region_id',1))$$,
@@ -168,6 +174,49 @@ reset role;
 select is((select full_name from public.members where id = 'e2410000-0000-4000-8000-000000000005'), 'Far Student New', 'The approved change is applied');
 select is((select actor_role from public.audit_log where action = 'request.create' and new_values->>'type' = 'member_deletion' order by id desc limit 1),
   'web_ops', 'Requests are audited as Web Ops');
+
+-- ── A pending event request freezes its forms ──
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","role":"authenticated"}';
+select lives_ok($$insert into public.events(name, starts_at, ends_at) values ('Web Ops talk', now() + interval '9 days', now() + interval '10 days')$$,
+  'Web Ops drafts a third event');
+select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f7','title','Talk signup','event_id',(select id from public.events where name = 'Web Ops talk')))$$,
+  'Web Ops adds its form');
+select lives_ok($$select public.request_event_publish((select id from public.events where name = 'Web Ops talk'), 'Talk ready')$$, 'Web Ops asks to publish the talk');
+select throws_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f7','title','Changed after asking','event_id',(select id from public.events where name = 'Web Ops talk')))$$,
+  'PT409', 'This form''s event is waiting for a Super Admin to publish it; cancel that request to edit the form', 'The event request freezes its form');
+select lives_ok($$select public.cancel_request((select id from public.approval_requests where type = 'event_publish' and target_event_id = (select id from public.events where name = 'Web Ops talk') and status = 'pending'))$$,
+  'Web Ops cancels the event request');
+select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f7','title','Changed after cancelling','event_id',(select id from public.events where name = 'Web Ops talk')))$$,
+  'Cancelling the event request unfreezes the form');
+
+-- ── Approving an RC house event publishes only its live forms ──
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000004","role":"authenticated"}';
+select lives_ok($$insert into public.events(name, starts_at, ends_at) values ('RC house fair', now() + interval '9 days', now() + interval '10 days')$$,
+  'An RC drafts a house event');
+select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000b' || n,'title','Fair form ' || n,'event_id',(select id from public.events where name = 'RC house fair'))) from generate_series(1,4) n$$,
+  'The RC adds four forms to it');
+select lives_ok($$select public.request_form_delete('e2410000-0000-4000-8000-0000000000b4', 'Duplicate')$$, 'The RC asks to remove one form');
+reset role;
+update public.lounge_forms set archived_at = now() where id = 'e2410000-0000-4000-8000-0000000000b2';
+update public.lounge_forms set closes_at = now() - interval '1 minute' where id = 'e2410000-0000-4000-8000-0000000000b3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000004","role":"authenticated"}';
+select lives_ok($$select public.request_event_publish((select id from public.events where name = 'RC house fair'), 'Fair ready')$$, 'The RC asks to publish the fair');
+select throws_ok($$select public.save_lounge_form(jsonb_build_object('title','Late fair form','event_id',(select id from public.events where name = 'RC house fair')))$$,
+  'PT409', 'This form''s event is waiting for a Super Admin to publish it; cancel that request to edit the form', 'No new form joins a pending event');
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000001","role":"authenticated"}';
+select lives_ok($$select public.approve_request((select id from public.approval_requests where type = 'event_publish' and target_event_id = (select id from public.events where name = 'RC house fair') and status = 'pending'), 'Approved')$$,
+  'A Super Admin approves the fair');
+reset role;
+select is((select array_agg(right(id::text, 2) order by id) from public.lounge_forms where event_id = (select id from public.events where name = 'RC house fair') and published_at is not null),
+  array['b1'], 'Only the open form is published; archived, closed and to-be-removed forms stay drafts');
+select is((select status::text from public.approval_requests where type = 'form_delete' and target_form_id = 'e2410000-0000-4000-8000-0000000000b4'),
+  'pending', 'The removal request still waits for its own decision');
+select is((select new_values->'forms_published' from public.audit_log where action = 'request.approve'
+            and target_id = (select id::text from public.approval_requests where type = 'event_publish' and target_event_id = (select id from public.events where name = 'RC house fair'))),
+  jsonb_build_array(jsonb_build_object('id', 'e2410000-0000-4000-8000-0000000000b1', 'title', 'Fair form 1')),
+  'The event approval audit lists the forms it published');
 
 -- ── A member who is both RC and Web Ops ──
 reset role;
