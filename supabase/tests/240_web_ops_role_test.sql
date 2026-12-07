@@ -90,7 +90,7 @@ select throws_ok($$select public.request_status_change('e2400000-0000-4000-8000-
 select throws_ok($$select public.review_certificate_name_change((select id from public.certificate_name_requests where member_id = 'e2400000-0000-4000-8000-000000000005'), true, null)$$, null, null, 'Web Ops cannot review certificate names');
 select throws_ok($$select public.end_web_ops('e2400000-0000-4000-8000-000000000003')$$, '42501', null, 'Web Ops cannot end Web Ops');
 select throws_ok($$update public.members set full_name = 'Changed' where id = 'e2400000-0000-4000-8000-000000000005'$$, '42501', null, 'Web Ops cannot edit members');
-select throws_ok($$insert into public.events(name, starts_at, ends_at) values ('Web ops event', now() + interval '1 day', now() + interval '2 days')$$, null, null, 'Web Ops cannot create events yet');
+select throws_ok($$insert into public.events(name, starts_at, ends_at, region_id) values ('Web ops event', now() + interval '1 day', now() + interval '2 days', 1)$$, null, null, 'Web Ops cannot create regional events');
 
 -- ── Ending ──
 set local request.jwt.claims = '{"sub":"e2400000-0000-4000-8000-000000000002","role":"authenticated"}';
