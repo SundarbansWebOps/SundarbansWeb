@@ -207,15 +207,18 @@ test('create form from an event opens the form editor with the event name', asyn
   await expect(formDialog.getByLabel('Title')).toBeDisabled();
   await expect(formDialog.getByLabel('Description')).toHaveValue('Tuesday gathering');
   await formDialog.getByRole('button', { name: 'Add question' }).click();
-  await formDialog.getByLabel('Question', { exact: true }).fill('Which games');
+  // The event defaults come first; the added question is last.
+  await formDialog.getByLabel('Question', { exact: true }).last().fill('Which games');
   await formDialog.getByRole('button', { name: 'Save draft' }).click();
   const saved = await callTo(calls, '/rest/v1/rpc/save_lounge_form');
-  expect(JSON.parse(saved.body).p_form).toMatchObject({
+  const p = JSON.parse(saved.body).p_form;
+  expect(p).toMatchObject({
     title: 'House meetup',
     description: 'Tuesday gathering',
     event_id: eventId,
-    fields: [{ label: 'Which games' }],
   });
+  expect(p.fields.map((f) => f.fixed ?? null)).toEqual(['name', 'email', 'phone', 'level', null]);
+  expect(p.fields.at(-1)).toMatchObject({ label: 'Which games' });
 });
 
 test('publishing an open session without a Meet link is refused', async ({ page }) => {
@@ -386,18 +389,27 @@ test('a PAN BS form shows its fixed registration questions first and saves rewor
   await page.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   const questions = dialog.locator('.question');
-  await expect(questions.filter({ hasText: 'PAN BS default' })).toHaveCount(4);
-  await expect(questions.nth(4).getByLabel('Question', { exact: true })).toHaveValue('Your act');
+  await expect(questions.filter({ hasText: 'PAN BS default' })).toHaveCount(5);
+  await expect(questions.nth(5).getByLabel('Question', { exact: true })).toHaveValue('Your act');
   await questions.nth(1).getByLabel('Question', { exact: true }).fill('IITM email');
   await questions.nth(3).getByText('Required').click();
   await dialog.getByRole('button', { name: 'Save draft' }).click();
   const saved = await callTo(calls, '/rest/v1/rpc/save_lounge_form');
   const fields = JSON.parse(saved.body).p_form.fields;
-  expect(fields.map((f) => f.fixed ?? null)).toEqual(['name', 'email', 'house', 'phone', null]);
+  expect(fields.map((f) => f.fixed ?? null)).toEqual([
+    'name',
+    'email',
+    'house',
+    'phone',
+    'level',
+    null,
+  ]);
   expect(fields[0]).toMatchObject({ key: 'full_name', label: 'Full name', prefill: 'name' });
   expect(fields[1]).toMatchObject({ label: 'IITM email', type: 'email', required: true });
   expect(fields[2]).toMatchObject({ type: 'select', required: false });
-  expect(fields[2].options).toHaveLength(12);
+  // The 12 houses, then Not allotted yet.
+  expect(fields[2].options).toHaveLength(13);
+  expect(fields[2].options.at(-1)).toBe('Not allotted yet');
   expect(fields[3]).toMatchObject({ type: 'phone', prefill: 'phone', required: true });
 });
 
