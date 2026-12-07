@@ -5,7 +5,9 @@
   <div>
     <div class="adm-toolbar between">
       <p class="adm-note">{{ rows.length }} notice{{ rows.length === 1 ? '' : 's' }}.</p>
-      <button type="button" class="adm-btn mari" @click="edit()">New notice</button>
+      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">
+        New notice
+      </button>
     </div>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
@@ -25,7 +27,7 @@
             }}</span>
           </div>
         </div>
-        <div class="adm-chips">
+        <div v-if="!isWebOps" class="adm-chips">
           <button type="button" class="adm-btn ghost small" @click="edit(n)">Edit</button>
           <button
             type="button"
@@ -129,7 +131,7 @@ import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import AdminCohortSelect from './AdminCohortSelect.vue';
-import { auth, errorText, isRc, isSuperAdmin } from '../../lib/auth.js';
+import { auth, errorText, isRc, isSuperAdmin, isWebOps } from '../../lib/auth.js';
 import {
   deleteNotice,
   getAvailableCohorts,
@@ -240,6 +242,7 @@ defineExpose({
 });
 
 function edit(n) {
+  if (isWebOps.value) return;
   formError.value = '';
   const start = new Date();
   start.setMinutes(0, 0, 0);

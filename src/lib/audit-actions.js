@@ -27,7 +27,12 @@ export const CATEGORIES = [
       'members.update',
     ],
   },
-  { id: 'roles', label: 'Roles', prefixes: ['position', 'admin_assignments'], actions: [] },
+  {
+    id: 'roles',
+    label: 'Roles',
+    prefixes: ['position', 'admin_assignments', 'web_ops'],
+    actions: [],
+  },
   { id: 'requests', label: 'Requests', prefixes: ['request', 'region_request'], actions: [] },
   { id: 'forms', label: 'Forms', prefixes: ['form'], actions: [] },
   {
@@ -50,6 +55,7 @@ const CATEGORY = new Map(CATEGORIES.map((c) => [c.id, c]));
 
 export const ROLES = [
   { id: 'super_admin', label: 'Super Admin' },
+  { id: 'web_ops', label: 'Web Ops' },
   { id: 'rc', label: 'RC' },
   { id: 'head', label: 'Head' },
   { id: 'co_head', label: 'Co-head' },
@@ -314,6 +320,16 @@ const ACTIONS = {
       ],
       note: nv(r).reason?.replaceAll('_', ' ') || null,
     }),
+  ],
+  'web_ops.add': [
+    'roles',
+    'Added to Web Ops',
+    (r) => ({ parts: [actor(r), ' added ', subject(r), ' to Web Ops'] }),
+  ],
+  'web_ops.end': [
+    'roles',
+    'Ended Web Ops',
+    (r) => ({ parts: [actor(r), ' ended ', subject(r, 'a member', "'s"), ' Web Ops access'] }),
   ],
   'admin_assignments.insert': [
     'roles',

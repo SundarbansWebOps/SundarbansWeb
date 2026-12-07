@@ -19,7 +19,7 @@
 
       <div class="anav-actions">
         <button
-          v-if="membersVisible"
+          v-if="membersVisible && !readOnly"
           type="button"
           class="anav-action anav-add"
           aria-label="Add students"
@@ -28,6 +28,7 @@
           <LineIcon name="people" /><span>Add students</span>
         </button>
         <button
+          v-if="!readOnly"
           type="button"
           class="anav-action anav-create"
           aria-label="Create"
@@ -71,6 +72,7 @@ import CREST from '../../assets/crest.webp';
 
 defineProps({
   membersVisible: Boolean,
+  readOnly: Boolean,
   theme: { type: String, required: true },
   profileOpen: Boolean,
   avatarUrl: { type: String, default: '' },

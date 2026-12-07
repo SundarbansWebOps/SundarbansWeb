@@ -4,7 +4,7 @@ import { decodeFileAnswer } from './form-files.js';
 // Changes to a student's record are requests; a different Super Admin approves them.
 // Student region corrections are reviewed by the current-region RC or a Super Admin (Q15).
 import { supabase } from './supabase.js';
-import { auth, isHead, isRc, isSuperAdmin } from './auth.js';
+import { auth, isHead, isRc, isSuperAdmin, isWebOps } from './auth.js';
 import {
   isHouseRow,
   exportEventRecords as loungeExportEventRecords,
@@ -775,9 +775,21 @@ export function yearFromCohort(code) {
 
 // Forms use lounge.js adapters, with list and export results normalized to arrays.
 
+// Web Ops manages no form, so list_lounge_forms would hide most of them; their read policy on
+// lounge_forms shows every form instead, never as theirs to manage.
+const webOpsForms = () =>
+  supabase
+    .from('lounge_forms')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .then(unwrap)
+    .then((rows) =>
+      rows.map((f) => ({ ...f, submitted: false, can_manage: false, accepting_responses: false }))
+    );
+
 export async function listForms() {
   const [forms, pending] = await Promise.all([
-    loungeListForms().then(asList),
+    isWebOps.value ? webOpsForms() : loungeListForms().then(asList),
     // Head/Co-Head forms waiting for a Super Admin (RLS: the requester sees their own, Super Admins all).
     supabase
       .from('approval_requests')
@@ -796,6 +808,12 @@ export async function listForms() {
     };
   });
 }
+
+// Web Ops team (spec 009). The WebAdmin adds, any Super Admin ends; the database checks both.
+export const listWebOps = () => supabase.rpc('list_web_ops').then(unwrap);
+export const addWebOps = (email) => supabase.rpc('add_web_ops', { p_email: email }).then(unwrap);
+export const endWebOps = (memberId) =>
+  supabase.rpc('end_web_ops', { p_member_id: memberId }).then(unwrap);
 
 export const formFileLink = (id) => `${location.origin}/#/admin/files/${id}`;
 

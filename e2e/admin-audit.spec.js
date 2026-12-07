@@ -178,7 +178,9 @@ test('filters become RPC arguments, live in the URL and survive a reload', async
   const filters = page.locator('#audit-filters');
 
   await filters.getByRole('button', { name: 'Roles', exact: true }).click();
-  await expect.poll(() => lastArgs(calls).p_prefixes).toEqual(['position', 'admin_assignments']);
+  await expect
+    .poll(() => lastArgs(calls).p_prefixes)
+    .toEqual(['position', 'admin_assignments', 'web_ops']);
   expect(lastArgs(calls).p_actions).toBeNull();
   await expect(page).toHaveURL(/cat=roles/);
 

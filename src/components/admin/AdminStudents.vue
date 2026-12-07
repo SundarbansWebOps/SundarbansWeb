@@ -20,7 +20,7 @@
         <span>Status</span>
         <AdminSelect v-model="status" :options="statuses" value-key="id" @change="reload" />
       </label>
-      <label v-if="isSuperAdmin" class="adm-field">
+      <label v-if="seesHouse" class="adm-field">
         <span>Region</span>
         <AdminSelect
           v-model="regionId"
@@ -31,7 +31,7 @@
         />
       </label>
       <!-- A Head or Co-Head sees only their own community's students, so there is nothing to filter. -->
-      <label v-if="isSuperAdmin || isRc" class="adm-field">
+      <label v-if="seesHouse || isRc" class="adm-field">
         <span>Community</span>
         <AdminSelect
           v-model="communityId"
@@ -115,7 +115,7 @@
       {{
         query.length >= 3
           ? 'No student matches that search.'
-          : isHead && !isSuperAdmin && !isRc
+          : isHead && !seesHouse && !isRc
             ? 'No student is tagged with your community yet. Approving a response on its join form tags the student.'
             : 'No students match these filters.'
       }}
@@ -212,7 +212,7 @@
             </button>
           </li>
         </ul>
-        <p v-else class="adm-note">Not in any community{{ isSuperAdmin ? '' : ' you can see' }}.</p>
+        <p v-else class="adm-note">Not in any community{{ seesHouse ? '' : ' you can see' }}.</p>
         <form
           v-if="isSuperAdmin && untagged.length && detail.member.account_status !== 'deleted'"
           class="tag-add"
@@ -240,7 +240,7 @@
           </div>
         </template>
 
-        <template v-if="detail.full">
+        <template v-if="detail.full && !isWebOps">
           <p class="adm-kicker spaced">Ask for a change</p>
           <div class="ask-grid">
             <button v-if="canEdit" type="button" class="adm-btn mari" @click="startEdit">
@@ -439,7 +439,15 @@ import AdminCommunityAdd from './AdminCommunityAdd.vue';
 import AdminRosterAdd from './AdminRosterAdd.vue';
 import LineIcon from '../site/LineIcon.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
-import { auth, errorText, isHead, isRc, isSuperAdmin } from '../../lib/auth.js';
+import {
+  auth,
+  errorText,
+  isHead,
+  isRc,
+  isSuperAdmin,
+  isWebOps,
+  seesHouse,
+} from '../../lib/auth.js';
 import {
   GENDER_OPTIONS,
   POSITION_LABEL,
@@ -498,7 +506,7 @@ const myCommunityId = computed(() => (isHead.value ? auth.dashboard?.community_i
 // A members-only community's tags show only to Super Admins and its own Head and Co-Head.
 const visibleCommunities = computed(() =>
   props.lookups.communities.filter(
-    (c) => !c.members_only || isSuperAdmin.value || c.id === myCommunityId.value
+    (c) => !c.members_only || seesHouse.value || c.id === myCommunityId.value
   )
 );
 
@@ -661,7 +669,7 @@ async function open(rowOrId) {
   mode.value = 'view';
   const row = typeof rowOrId === 'string' ? null : rowOrId;
   const id = row ? row.id : rowOrId;
-  if (row && (row.kind === 'roster' || !(isSuperAdmin.value || isRc.value))) {
+  if (row && (row.kind === 'roster' || !(seesHouse.value || isRc.value))) {
     detail.value = fromRow(row);
     reset();
     return;

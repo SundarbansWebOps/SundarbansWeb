@@ -13,7 +13,7 @@ export const auth = reactive({
   ready: false,
   session: null,
   profile: null, // own members row: phone, tour_seen_at, certificate_name, cohort, region
-  dashboard: null, // { role: 'super_admin' | 'admin' | 'normal', position, region_id, community_id }
+  dashboard: null, // { role: 'super_admin' | 'web_ops' | 'admin' | 'normal', position, region_id, community_id }
   error: '',
 });
 
@@ -29,8 +29,12 @@ export const isHead = computed(
     auth.dashboard?.role === 'admin' &&
     (auth.dashboard?.position === 'head' || auth.dashboard?.position === 'co_head')
 );
+// Web Ops (spec 009): a read-only, house-wide view of Admin. The database refuses their writes.
+export const isWebOps = computed(() => auth.dashboard?.role === 'web_ops');
+// Who reads the whole house. Never use this to show a control that changes anything.
+export const seesHouse = computed(() => isSuperAdmin.value || isWebOps.value);
 // Heads and Co-Heads can open Admin; the admin page hides student tabs for them.
-export const canAdmin = computed(() => isSuperAdmin.value || isRc.value || isHead.value);
+export const canAdmin = computed(() => seesHouse.value || isRc.value || isHead.value);
 
 function friendly(message) {
   const m = String(message ?? '');

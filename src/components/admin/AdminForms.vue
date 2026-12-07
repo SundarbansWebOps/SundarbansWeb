@@ -4,9 +4,10 @@
   <div>
     <div class="adm-toolbar between">
       <p class="adm-note">
-        {{ forms.length }} form{{ forms.length === 1 ? '' : 's' }} you can manage.
+        {{ forms.length }} form{{ forms.length === 1 ? '' : 's' }}
+        {{ isWebOps ? 'in the house' : 'you can manage' }}.
       </p>
-      <button type="button" class="adm-btn mari" @click="edit()">New form</button>
+      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">New form</button>
     </div>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
@@ -36,7 +37,7 @@
         </div>
         <div class="adm-chips">
           <button
-            v-if="f.pending_request_id && !isSuperAdmin"
+            v-if="f.pending_request_id && !seesHouse"
             type="button"
             class="adm-btn danger small"
             :disabled="busy"
@@ -44,7 +45,7 @@
           >
             Cancel request
           </button>
-          <template v-else>
+          <template v-else-if="!isWebOps">
             <button type="button" class="adm-btn ghost small" @click="edit(f)">Edit</button>
             <button type="button" class="adm-btn ghost small" @click="openResponses(f)">
               Responses
@@ -795,7 +796,7 @@ import AdminOptionList from './AdminOptionList.vue';
 import { isHouseRow } from '../../lib/lounge.js';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { decodeFileAnswer, fetchFormFileBlob, uploadFormBanner } from '../../lib/form-files.js';
-import { auth, errorText, isRc, isSuperAdmin } from '../../lib/auth.js';
+import { auth, errorText, isRc, isSuperAdmin, isWebOps, seesHouse } from '../../lib/auth.js';
 import {
   BS_LEVELS,
   FORM_FIELD_TYPES,
@@ -1079,7 +1080,7 @@ const reviewedBy = (r) =>
     .filter(Boolean)
     .join(' · ');
 
-const mine = computed(() => forms.value.filter((f) => f.can_manage !== false));
+const mine = computed(() => forms.value.filter((f) => isWebOps.value || f.can_manage !== false));
 // A Super Admin publishes Head and Co-Head forms: community forms and forms on a community event.
 const approvalScope = computed(
   () =>
@@ -1290,6 +1291,7 @@ defineExpose({
 });
 
 function edit(f) {
+  if (isWebOps.value) return;
   formError.value = '';
   bannerError.value = '';
   bannerNotice.value = '';
