@@ -2,7 +2,8 @@
 -- Web Ops can draft house-wide events, forms and notices and file the RC member requests, so they
 -- can test those flows end to end. A Super Admin still publishes and approves everything:
 -- * Events: Web Ops drafts exactly like an RC house draft (is_my_house_draft), and asks to publish
---   with the existing event_publish request.
+--   with the existing event_publish request. Approving any house event now also publishes its
+--   registration form, for RC and Web Ops drafts alike.
 -- * Forms: standalone house forms they drafted, or forms on their own draft events. Every Web Ops
 --   form needs a Super Admin to publish (form_publish request).
 -- * Notices: saved unpublished; a Super Admin publishes from Notices. There is no notice request.
@@ -43,13 +44,25 @@ as $$
      and ((select private.my_rc_region()) is not null or (select private.is_web_ops()));
 $$;
 
+-- Approving a house event approves its registration form too. Before this, the drafter lost the
+-- event (and so its form) on approval, and the form stayed unpublished until a Super Admin
+-- found it. Running as the approving Super Admin, gate_form_publish closes any pending
+-- form_publish request on the form.
+select pg_temp.patch_fn('private.approve_event_publish(public.approval_requests,text)'::regprocedure,
+  '  update public.events set published_at = now() where id = v_event.id;',
+  '  update public.events set published_at = now() where id = v_event.id;
+  update public.lounge_forms set published_at = now()
+   where event_id = v_event.id and published_at is null and archived_at is null;');
+
 select pg_temp.patch_fn('public.request_event_publish(uuid,text)'::regprocedure,
   'Only the Regional Coordinator who drafted a house-wide event can ask to publish it',
   'Only the person who drafted this house-wide event can ask to publish it');
 
 -- ── Forms ──────────────────────────────────────────────────────────────────
 -- A standalone form with no region or community is a house form. Only Web Ops drafts one: the
--- is_web_ops() guard keeps RCs to their region, as before.
+-- is_web_ops() guard keeps RCs to their region, as before. save_lounge_form checks the stored
+-- creator of an existing form, so a member who is both RC and Web Ops cannot move someone else's
+-- regional form into house scope.
 
 create or replace function private.manages_form(p_form uuid)
 returns boolean
@@ -85,7 +98,7 @@ $$;
 
 select pg_temp.patch_fn('public.save_lounge_form(jsonb)'::regprocedure,
   'else private.manages_scope(r,c) end) is not true',
-  'else private.manages_scope(r,c) or (private.is_web_ops() and private.is_my_house_draft(r,c,(p_form->>''published_at'')::timestamptz,auth.uid())) end) is not true');
+  'else private.manages_scope(r,c) or (private.is_web_ops() and private.is_my_house_draft(r,c,(p_form->>''published_at'')::timestamptz,coalesce(oldf.created_by,auth.uid()))) end) is not true');
 
 select pg_temp.patch_fn('public.request_form_publish(uuid,text)'::regprocedure,
   'Only a Head or Co-Head who manages this form can ask to publish it',

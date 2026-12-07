@@ -33,9 +33,9 @@ set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","r
 select lives_ok($$insert into public.events(name, starts_at, ends_at) values ('Web Ops fest', now() + interval '5 days', now() + interval '6 days')$$,
   'Web Ops drafts a house-wide event');
 select throws_ok($$insert into public.events(name, starts_at, ends_at, published_at) values ('Published by Web Ops', now() + interval '5 days', now() + interval '6 days', now())$$,
-  '42501', null, 'Web Ops cannot publish an event directly');
+  '42501', 'new row violates row-level security policy for table "events"', 'Web Ops cannot publish an event directly');
 select throws_ok($$insert into public.events(name, starts_at, ends_at, region_id) values ('Region by Web Ops', now() + interval '5 days', now() + interval '6 days', 1)$$,
-  '42501', null, 'Web Ops cannot draft a regional event');
+  '42501', 'new row violates row-level security policy for table "events"', 'Web Ops cannot draft a regional event');
 select is((select (r->>'can_manage')::boolean from jsonb_array_elements(public.list_lounge_events()) r where (r->>'id')::uuid = (select id from public.events where name = 'Web Ops fest')),
   true, 'Web Ops manages their own draft');
 update public.events set description = 'Edited by Web Ops' where id = (select id from public.events where name = 'Web Ops fest');
@@ -50,9 +50,9 @@ select lives_ok($$select public.request_event_publish((select id from public.eve
 select throws_ok($$select public.request_event_publish('e2410000-0000-4000-8000-0000000000e9')$$,
   '42501', 'Only the person who drafted this house-wide event can ask to publish it', 'Web Ops cannot ask for someone else''s draft');
 select throws_ok($$update public.events set description = 'Edited while pending' where id = (select id from public.events where name = 'Web Ops fest')$$,
-  null, null, 'A pending publish request freezes the draft');
+  'PT409', 'This event is waiting for a Super Admin to publish it; cancel the request to edit it', 'A pending publish request freezes the draft');
 select throws_ok($$select public.approve_request((select id from public.approval_requests where target_event_id = (select id from public.events where name = 'Web Ops fest')), null)$$,
-  null, null, 'Web Ops cannot approve the request');
+  '42501', 'Only a Super Admin can review requests', 'Web Ops cannot approve the request');
 
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000001","role":"authenticated"}';
 select lives_ok($$select public.approve_request((select id from public.approval_requests where target_event_id = (select id from public.events where name = 'Web Ops fest')), 'Approved')$$,
@@ -69,11 +69,11 @@ set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","r
 select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f1','title','House survey'))$$,
   'Web Ops drafts a standalone house form');
 select throws_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f2','title','Published survey','published_at',now()))$$,
-  '42501', null, 'Web Ops cannot publish a form directly');
+  '42501', 'This form is outside your organizer scope', 'Web Ops cannot publish a form directly');
 select throws_ok($$select public.save_lounge_form(jsonb_build_object('title','Region survey','region_id',1))$$,
-  '42501', null, 'Web Ops cannot draft a regional form');
+  '42501', 'This form is outside your organizer scope', 'Web Ops cannot draft a regional form');
 select throws_ok($$select public.save_lounge_form(jsonb_build_object('title','Published event form','event_id',(select id from public.events where name = 'Web Ops fest')))$$,
-  '42501', null, 'Web Ops cannot add a form to a published event');
+  '42501', 'This form is outside your organizer scope', 'Web Ops cannot add a form to a published event');
 select lives_ok($$insert into public.events(name, starts_at, ends_at) values ('Web Ops workshop', now() + interval '7 days', now() + interval '8 days')$$,
   'Web Ops drafts a second event');
 select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f3','title','Workshop signup','event_id',(select id from public.events where name = 'Web Ops workshop')))$$,
@@ -84,17 +84,32 @@ select is(private.form_needs_publish_approval(null, null), true, 'Every Web Ops 
 select lives_ok($$select public.request_form_publish('e2410000-0000-4000-8000-0000000000f1')$$, 'Web Ops asks to publish the house form');
 select lives_ok($$select public.request_form_publish('e2410000-0000-4000-8000-0000000000f3')$$, 'Web Ops asks to publish the event form');
 select throws_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f1','title','Edited while pending'))$$,
-  'PT409', null, 'A pending request freezes the form');
+  'PT409', 'This form is waiting for a Super Admin; cancel the request to edit it', 'A pending request freezes the form');
+select lives_ok($$select public.request_event_publish((select id from public.events where name = 'Web Ops workshop'), 'Workshop ready')$$,
+  'Web Ops asks to publish an event whose form is already waiting');
 
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000004","role":"authenticated"}';
 select throws_ok($$select public.save_lounge_form(jsonb_build_object('title','RC house survey'))$$,
-  '42501', null, 'An RC still cannot draft a standalone house form');
+  '42501', 'This form is outside your organizer scope', 'An RC still cannot draft a standalone house form');
 select is(private.form_needs_publish_approval(null, null), false, 'An RC still publishes their regional forms directly');
 
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000001","role":"authenticated"}';
 select lives_ok($$select public.approve_request((select id from public.approval_requests where target_form_id = 'e2410000-0000-4000-8000-0000000000f1' and status = 'pending'), 'Approved')$$,
   'A Super Admin approves the house form');
 select ok((select published_at is not null from public.lounge_forms where id = 'e2410000-0000-4000-8000-0000000000f1'), 'The house form is published');
+select lives_ok($$select public.approve_request((select id from public.approval_requests where target_event_id = (select id from public.events where name = 'Web Ops workshop') and status = 'pending'), 'Approved')$$,
+  'A Super Admin approves the workshop');
+select ok((select published_at is not null from public.lounge_forms where id = 'e2410000-0000-4000-8000-0000000000f3'), 'Approving the event publishes its registration form');
+select is((select status::text from public.approval_requests where target_form_id = 'e2410000-0000-4000-8000-0000000000f3' and type = 'form_publish'),
+  'approved', 'The form''s own pending request closes as approved');
+select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f4','title','SA event form','event_id','e2410000-0000-4000-8000-0000000000e9'))$$,
+  'A Super Admin adds a form to their own draft event');
+select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f5','title','Region 1 form','region_id',1))$$,
+  'A Super Admin drafts a regional form');
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","role":"authenticated"}';
+select throws_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f4','title','Taken over','event_id','e2410000-0000-4000-8000-0000000000e9'))$$,
+  '42501', 'This form is outside your organizer scope', 'Web Ops cannot edit a form on someone else''s draft event');
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000001","role":"authenticated"}';
 
 -- ── Notices ──
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","role":"authenticated"}';
@@ -105,16 +120,16 @@ select lives_ok($$select public.save_announcement(jsonb_build_object('id','e2410
   'Web Ops edits their draft notice');
 select ok((select published_at is null and title = 'Web Ops notice v2' from public.announcements where id = 'e2410000-0000-4000-8000-0000000000a1'), 'Editing keeps it unpublished');
 select throws_ok($$select public.save_announcement(jsonb_build_object('title','Region notice','body','x','region_id',1))$$,
-  '42501', null, 'Web Ops cannot draft a regional notice');
+  '42501', 'This notice is outside your organizer scope', 'Web Ops cannot draft a regional notice');
 select throws_ok($$select public.save_announcement(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000a9','title','Taken over','body','x'))$$,
-  '42501', null, 'Web Ops cannot edit a Super Admin''s notice');
+  '42501', 'This notice is outside your organizer scope', 'Web Ops cannot edit a Super Admin''s notice');
 select throws_ok($$select public.set_announcement_published('e2410000-0000-4000-8000-0000000000a1', true)$$,
-  '42501', null, 'Web Ops cannot publish a notice');
+  '42501', 'This notice is outside your organizer scope', 'Web Ops cannot publish a notice');
 select lives_ok($$select public.save_announcement(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000a2','title','Scrap notice','body','x'))$$,
   'Web Ops drafts a second notice');
 select lives_ok($$select public.delete_announcement('e2410000-0000-4000-8000-0000000000a2')$$, 'Web Ops deletes their own draft notice');
 select throws_ok($$select public.delete_announcement('e2410000-0000-4000-8000-0000000000a9')$$,
-  '42501', null, 'Web Ops cannot delete a Super Admin''s notice');
+  '42501', 'This notice is outside your organizer scope', 'Web Ops cannot delete a Super Admin''s notice');
 
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000001","role":"authenticated"}';
 select lives_ok($$select public.set_announcement_published('e2410000-0000-4000-8000-0000000000a1', true)$$, 'A Super Admin publishes the Web Ops notice');
@@ -124,9 +139,9 @@ select ok((select published_at is not null from public.announcements where id = 
 
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","role":"authenticated"}';
 select throws_ok($$select public.save_announcement(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000a1','title','After publish','body','x'))$$,
-  '42501', null, 'A published notice is no longer Web Ops'' to edit');
+  '42501', 'This notice is outside your organizer scope', 'A published notice is no longer Web Ops'' to edit');
 select throws_ok($$select public.delete_announcement('e2410000-0000-4000-8000-0000000000a1')$$,
-  '42501', null, 'Web Ops cannot delete a published notice');
+  '42501', 'This notice is outside your organizer scope', 'Web Ops cannot delete a published notice');
 
 -- ── Member requests ──
 select lives_ok($$select public.request_member_update('e2410000-0000-4000-8000-000000000005', '{"full_name":"Far Student New"}', 'Spelling correction')$$,
@@ -136,13 +151,13 @@ select lives_ok($$select public.request_member_deletion('e2410000-0000-4000-8000
 select lives_ok($$select public.request_blacklist('e2410000-0000-4000-8000-000000000006', 'Test blacklist flow')$$,
   'Web Ops files a blacklist request');
 select throws_ok($$select public.request_member_update('e2410000-0000-4000-8000-000000000007', '{"full_name":"Head New"}', 'x')$$,
-  'PT409', null, 'Web Ops cannot target a position holder');
+  'PT409', 'Requests cannot target a member who holds an admin position', 'Web Ops cannot target a position holder');
 select throws_ok($$select public.request_member_update('e2410000-0000-4000-8000-000000000003', '{"full_name":"Me New"}', 'x')$$,
   'PT409', 'You cannot file a request about yourself', 'Web Ops cannot target themselves');
 select throws_ok($$select public.request_status_change('e2410000-0000-4000-8000-000000000005', 'suspend', 'test')$$,
-  null, null, 'Status changes stay Super Admin only');
+  '42501', 'Only a Super Admin can request a status change', 'Status changes stay Super Admin only');
 select throws_ok($$select public.approve_request((select id from public.approval_requests where type = 'member_profile_update' and target_member_id = 'e2410000-0000-4000-8000-000000000005'), null)$$,
-  null, null, 'Web Ops cannot approve member requests');
+  '42501', 'Only a Super Admin can review requests', 'Web Ops cannot approve member requests');
 select lives_ok($$select public.cancel_request((select id from public.approval_requests where type = 'member_blacklist' and target_member_id = 'e2410000-0000-4000-8000-000000000006'))$$,
   'Web Ops cancels their own request');
 
@@ -154,16 +169,29 @@ select is((select full_name from public.members where id = 'e2410000-0000-4000-8
 select is((select actor_role from public.audit_log where action = 'request.create' and new_values->>'type' = 'member_deletion' order by id desc limit 1),
   'web_ops', 'Requests are audited as Web Ops');
 
+-- ── A member who is both RC and Web Ops ──
+reset role;
+insert into public.web_ops_members(member_id, added_by) values ('e2410000-0000-4000-8000-000000000004', 'e2410000-0000-4000-8000-000000000001');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000004","role":"authenticated"}';
+select throws_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f5','title','Moved to house'))$$,
+  '42501', 'This form is outside your organizer scope', 'An RC on Web Ops cannot move someone else''s regional form into house scope');
+select throws_ok($$select public.save_lounge_form(jsonb_build_object('title','RC live form','region_id',1,'published_at',now()))$$,
+  '42501', 'A Super Admin publishes Head and Co-Head forms; send it for approval', 'An RC on Web Ops sends every new form to a Super Admin to publish');
+select lives_ok($$select public.save_lounge_form(jsonb_build_object('id','e2410000-0000-4000-8000-0000000000f6','title','RC draft','region_id',1))$$,
+  'An RC on Web Ops still drafts regional forms');
+reset role;
+
 -- ── Ending Web Ops ends draft rights ──
 update public.web_ops_members set ended_at = now(), ended_by = 'e2410000-0000-4000-8000-000000000001' where member_id = 'e2410000-0000-4000-8000-000000000003';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e2410000-0000-4000-8000-000000000003","role":"authenticated"}';
 select throws_ok($$select public.save_announcement(jsonb_build_object('title','After ending','body','x'))$$,
-  '42501', null, 'Ended Web Ops cannot draft notices');
+  '42501', 'This notice is outside your organizer scope', 'Ended Web Ops cannot draft notices');
 select throws_ok($$insert into public.events(name, starts_at, ends_at) values ('After ending', now() + interval '5 days', now() + interval '6 days')$$,
-  '42501', null, 'Ended Web Ops cannot draft events');
+  '42501', 'new row violates row-level security policy for table "events"', 'Ended Web Ops cannot draft events');
 select throws_ok($$select public.request_member_deletion('e2410000-0000-4000-8000-000000000006', 'x')$$,
-  '42501', null, 'Ended Web Ops cannot file member requests');
+  '42501', 'Only a Regional Coordinator, Web Ops member or Super Admin can file this request', 'Ended Web Ops cannot file member requests');
 reset role;
 
 select * from finish();
