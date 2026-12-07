@@ -811,6 +811,7 @@ import {
   REVIEW_REASON_MAX,
   ADD_UNDO_MS,
   canManageEvent,
+  isMyHouseDraft,
   downloadCsv,
   exportFormResponses,
   listFormGuests,
@@ -1098,7 +1099,8 @@ const bindableEvents = computed(() =>
       event.entry_mode !== 'open' &&
       !event.archive &&
       !event.cancelled_at &&
-      event.published_at &&
+      // Web Ops binds forms to their own drafts; approving the event publishes the form.
+      (event.published_at || (isWebOps.value && isMyHouseDraft(event))) &&
       event.ends_at &&
       new Date(event.ends_at) > new Date()
   )

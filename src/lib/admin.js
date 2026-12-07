@@ -782,23 +782,24 @@ export function yearFromCohort(code) {
 
 // Forms use lounge.js adapters, with list and export results normalized to arrays.
 
-// Web Ops manages no form, so list_lounge_forms would hide most of them; their read policy on
-// lounge_forms shows every form instead, never as theirs to manage.
 // Web Ops reads every form (lounge_forms read policy), but list_lounge_forms returns only the
-// forms they manage: their own drafts. Those rows carry can_manage; the rest are read-only.
+// forms they manage. The Web Ops view treats a form as theirs only when it is their own house
+// draft or sits on their own draft event: a member who also holds a position keeps those powers
+// in the database, but this view does not offer them (Events works the same way).
 async function webOpsForms() {
   const [rows, managed] = await Promise.all([
     supabase
       .from('lounge_forms')
-      .select('*')
+      .select('*, event:events(region_id, community_id, published_at, created_by)')
       .order('created_at', { ascending: false })
       .then(unwrap),
     loungeListForms().then(asList),
   ]);
   const byId = new Map(managed.filter((f) => f.can_manage).map((f) => [f.id, f]));
-  return rows.map(
-    (f) =>
-      byId.get(f.id) ?? { ...f, submitted: false, can_manage: false, accepting_responses: false }
+  return rows.map(({ event, ...f }) =>
+    byId.has(f.id) && isMyHouseDraft(f.event_id ? event || {} : f)
+      ? byId.get(f.id)
+      : { ...f, submitted: false, can_manage: false, accepting_responses: false }
   );
 }
 
@@ -882,6 +883,8 @@ export function loungeFormWritePayload(form, overrides = {}) {
 export async function syncBoundEventForm(event, { publish = false, unpublish = false } = {}) {
   const bound = boundFormForEvent(await listForms(), event.id);
   if (!bound) return null;
+  // A form waiting for a Super Admin is frozen; approving the event publishes it anyway.
+  if (bound.pending_request_id && !isSuperAdmin.value) return bound;
   const published_at = publish
     ? new Date().toISOString()
     : unpublish

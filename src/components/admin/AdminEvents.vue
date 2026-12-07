@@ -348,7 +348,7 @@
             {{ boundForm ? 'Edit form' : 'Create form' }}
           </button>
           <button
-            v-if="boundForm?.pending_request_id && !isSuperAdmin"
+            v-if="boundForm?.pending_request_mine"
             type="button"
             class="adm-btn danger"
             :disabled="busy"

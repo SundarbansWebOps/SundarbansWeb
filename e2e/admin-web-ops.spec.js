@@ -133,6 +133,26 @@ const MY_DRAFT_NOTICE = {
   published_at: null,
   created_by: PEOPLE.webops.id,
 };
+const MY_DRAFT_FORM = {
+  id: 'f2000000-0000-4000-8000-000000000001',
+  title: 'Site feedback',
+  fields: [{ key: 'name', label: 'Name', type: 'text' }],
+  region_id: null,
+  community_id: null,
+  event_id: null,
+  published_at: null,
+  is_open: true,
+  created_by: PEOPLE.webops.id,
+};
+// A live regional form a member who is also an RC manages through that position: the database
+// lets them edit it, but the Web Ops view keeps it read-only.
+const POSITION_FORM = {
+  ...MY_DRAFT_FORM,
+  id: 'f2000000-0000-4000-8000-000000000002',
+  title: 'Region 1 meetup signup',
+  region_id: 1,
+  published_at: '2026-11-01T00:00:00Z',
+};
 const SA_NOTICE = {
   ...MY_DRAFT_NOTICE,
   id: 'a1000000-0000-4000-8000-000000000002',
@@ -149,6 +169,13 @@ test('Web Ops drafts house-wide events, notices and forms for a Super Admin to p
     data: {
       events: [MY_DRAFT_EVENT, { ...EVENT, published_at: null }],
       announcements: [MY_DRAFT_NOTICE, SA_NOTICE],
+      lounge_forms: [MY_DRAFT_FORM, POSITION_FORM],
+      list_lounge_forms: [
+        { ...MY_DRAFT_FORM, can_manage: true },
+        { ...POSITION_FORM, can_manage: true },
+      ],
+      save_lounge_form: MY_DRAFT_FORM.id,
+      request_form_publish: 'b0000000-0000-4000-8000-000000000042',
       request_event_publish: 'b0000000-0000-4000-8000-000000000041',
       save_announcement: 'a1000000-0000-4000-8000-000000000003',
     },
@@ -191,16 +218,34 @@ test('Web Ops drafts house-wide events, notices and forms for a Super Admin to p
   });
   await expect(page.getByRole('status')).toContainText('A Super Admin publishes it.');
 
-  // A new form starts house-wide, and publishing it is a request.
+  // A new form starts house-wide.
   await adminSections(page)
     .getByRole('button', { name: /^Forms/ })
     .click();
   await page.getByRole('button', { name: 'New form' }).click();
   const formDialog = page.getByRole('dialog', { name: 'New form' });
   await expect(formDialog.getByRole('combobox', { name: 'Scope' })).toContainText('Whole house');
-  await expect(
-    formDialog.getByRole('button', { name: 'Ask a Super Admin to publish' })
-  ).toBeVisible();
+  await formDialog.getByRole('button', { name: 'Close' }).click();
+
+  // Only their own house draft is editable; publishing it is a request.
+  const positionRow = page.locator('.adm-row').filter({ hasText: POSITION_FORM.title });
+  await expect(positionRow).toBeVisible();
+  await expect(positionRow.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await page
+    .locator('.adm-row')
+    .filter({ hasText: MY_DRAFT_FORM.title })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  await page.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  const formSave = await callTo(calls, '/rest/v1/rpc/save_lounge_form');
+  expect(JSON.parse(formSave.body).p_form).toMatchObject({
+    id: MY_DRAFT_FORM.id,
+    region_id: null,
+    community_id: null,
+    published_at: null,
+  });
+  const formAsk = await callTo(calls, '/rest/v1/rpc/request_form_publish');
+  expect(JSON.parse(formAsk.body).p_form_id).toBe(MY_DRAFT_FORM.id);
 });
 
 test('Web Ops asks for a student change; Super Admin-only actions stay hidden', async ({
