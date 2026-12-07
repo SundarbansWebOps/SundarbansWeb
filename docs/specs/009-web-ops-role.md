@@ -86,8 +86,9 @@ everything. One forward migration, `20261207130000_web_ops_drafts.sql`:
 | Piece | Rule |
 |---|---|
 | `private.is_my_house_draft` | Also true for Web Ops. This gives them the RC house-draft path everywhere it is used: events insert/update/select policies, `manages_event` (posters, forms on the event, soft delete) and `request_event_publish` |
-| Events | House-wide drafts only (no region, community or PAN BS). Publish through the `event_publish` request; frozen while it is pending; theirs no longer once published |
-| Forms | `manages_form` and `save_lounge_form` accept a house form the Web Ops member drafted, or a form on their own draft event. RCs still cannot make house forms (`is_web_ops()` guard). `form_needs_publish_approval` is true for every Web Ops form, even one tied to a position they hold: a restriction, never a grant |
+| Events | House-wide drafts only (no region or community). The UI never offers PAN BS; the database allows it on a house draft, as for RCs, and a Super Admin still approves it. Publish through the `event_publish` request; frozen while it is pending; theirs no longer once published |
+| Event approval | `approve_event_publish` also publishes the event's unpublished, unarchived forms, for RC and Web Ops drafts alike, and closes any pending `form_publish` request on them. Before this the drafter lost the event on approval and its registration form stayed a draft |
+| Forms | `manages_form` and `save_lounge_form` accept a house form the Web Ops member drafted (checked against the stored creator, so a member who is also an RC cannot move someone else's regional form into house scope), or a form on their own draft event. RCs still cannot make house forms (`is_web_ops()` guard). `form_needs_publish_approval` is true for every Web Ops form, even one tied to a position they hold: a restriction, never a grant |
 | Notices | `save_announcement` saves a Web Ops house notice with `published_at` null, and keeps it null on later saves. They edit and delete only their own drafts. **No request object:** a Super Admin publishes it with Publish on Notices |
 | Member requests | `file_member_request` (deletion, blacklist), `request_member_update` and `lock_request_target` accept Web Ops house-wide. Admin targets stay Super Admin only; status changes stay closed; `lock_request_for_review` stays Super Admin only; audit `actor_role` is `web_ops` |
 
@@ -95,7 +96,13 @@ Frontend:
 
 - Events, Forms and Notices show **New** for Web Ops with the scope fixed to Whole house. Edit and
   delete appear only on their own drafts; other rows stay read-only. Forms merge every
-  `lounge_forms` row with the managed rows from `list_lounge_forms` (`can_manage`).
+  `lounge_forms` row with the managed rows from `list_lounge_forms`, and keep `can_manage` only on
+  their own house drafts and forms on their own draft events.
+- **A member who is also an RC or Head** (rare; the WebAdmin adds them only on request): the
+  dashboard shows only the Web Ops view, which offers only Web Ops actions. Their position powers
+  stay in the database, except that every form they publish needs a Super Admin.
+- Web Ops can bind a new form to their own draft event from Forms; approving the event publishes
+  it. The event editor skips syncing a bound form that is waiting for a Super Admin.
 - Cancel on a pending publish request shows only for the requester (`pending_request_mine`), since
   Web Ops can read every request.
 - The Web Ops notice dialog has one **Save draft** button and no Publish.
@@ -103,7 +110,8 @@ Frontend:
   and Give a position stay Super Admin only.
 - No Add students for Web Ops (roster writes stay closed).
 
-Tests: `supabase/tests/241_web_ops_drafts_test.sql` (57 assertions) and the phase-2 cases in
+Tests: `supabase/tests/241_web_ops_drafts_test.sql` (67 assertions, every denial checked by code
+and message) and the phase-2 cases in
 `e2e/admin-web-ops.spec.js`.
 
 ## Phase 3 — the dev loop (later, separate PRs)
