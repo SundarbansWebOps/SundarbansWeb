@@ -203,7 +203,7 @@ test('filters become RPC arguments, live in the URL and survive a reload', async
 
   await filters.getByRole('button', { name: 'Custom' }).click();
   await filters.getByLabel('From').fill('2026-10-01');
-  await filters.getByLabel('To').fill('2026-10-07');
+  await filters.getByLabel('To', { exact: true }).fill('2026-10-07');
   // The "to" day counts in full: the RPC reads p_to as exclusive, so it is the next midnight.
   await expect.poll(() => lastArgs(calls).p_to).toBe(new Date(2026, 9, 8).toISOString());
   expect(lastArgs(calls).p_from).toBe(new Date(2026, 9, 1).toISOString());
