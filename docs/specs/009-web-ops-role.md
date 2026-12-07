@@ -57,11 +57,22 @@ Frontend:
 
 - `auth.js`: `isWebOps`, `seesHouse` (Super Admin or Web Ops); `canAdmin` includes Web Ops.
 - Admin lounge: Web Ops sees every tab a Super Admin sees except Directory, scoped to the whole
-  house, with every create/edit/approve/export control hidden. The role chip reads **Web Ops**.
+  house, with every create/edit/approve/export control hidden. The role chip reads **Web Ops** and a
+  note says the view is read-only.
+- Events, Forms and Notices list every row with its badges but no actions; editors do not open.
+  Forms come from the `lounge_forms` read policy, since `list_lounge_forms` returns only managed
+  forms. Form responses are not shown to Web Ops in phase 1 (the responses panel is built around
+  managing them).
+- Phones: RLS is per row, so Web Ops sees the phone column on `members` and in Find email, but not
+  `member_private` or the Directory.
 - Positions tab: a **Web Ops** section. The WebAdmin adds by email; Super Admins see an End button.
   Web Ops members see the list read-only.
 
-Tests: `supabase/tests/240_web_ops_role_test.sql` (pgTAP, synthetic identities).
+Audit: `web_ops.add` / `web_ops.end` target the member (`members`), so Activity names them; they
+file under the Roles category, and Web Ops is a role filter.
+
+Tests: `supabase/tests/240_web_ops_role_test.sql` (pgTAP, synthetic identities) and
+`e2e/admin-web-ops.spec.js` (mocked Supabase).
 
 ## Phase 2 — drafts through approval (later)
 
