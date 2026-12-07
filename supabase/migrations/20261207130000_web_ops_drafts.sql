@@ -44,12 +44,13 @@ as $$
      and ((select private.my_rc_region()) is not null or (select private.is_web_ops()));
 $$;
 
--- Approving a house event approves its registration forms too, as they stand: a pending event
--- request freezes its forms (gate_form_publish below), so the Super Admin approves what they see.
--- Before this, the drafter lost the event on approval and its form stayed a draft until a Super
--- Admin found it. Forms that are archived, closed or waiting to be removed stay as they are. A
--- form's own pending publish request is closed against this one and audited.
--- Locks follow the order form saves and form approvals use: requests, then forms, then the event.
+-- Approving a house event publishes its registration forms too, as they stand. The two request
+-- kinds never overlap on one event: an event request is refused while one of its forms has a
+-- pending request, and a form request is refused while its event has one (request_* patches
+-- below). A pending event request also freezes its forms (gate_form_publish below). So approval
+-- touches no form request, and the Super Admin approves the forms they saw. Forms that are
+-- archived, closed or still have a pending request (filed before these rules) stay as they are.
+-- Locks: forms, then the event, the order save_lounge_form uses.
 create or replace function private.approve_event_publish(p_request public.approval_requests, p_note text)
 returns uuid
 language plpgsql
@@ -58,14 +59,8 @@ set search_path = ''
 as $$
 declare
   v_event public.events%rowtype;
-  v_form record;
-  v_req public.approval_requests%rowtype;
-  v_forms jsonb := '[]';
+  v_forms jsonb;
 begin
-  perform 1 from public.approval_requests r
-   where r.status = 'pending' and r.type in ('form_publish', 'form_delete')
-     and r.target_form_id in (select f.id from public.lounge_forms f where f.event_id = p_request.target_event_id)
-   order by r.id for update;
   perform 1 from public.lounge_forms f where f.event_id = p_request.target_event_id order by f.id for update;
   select * into v_event from public.events where id = p_request.target_event_id for update;
 
@@ -81,30 +76,15 @@ begin
 
   update public.events set published_at = now() where id = v_event.id;
 
-  for v_form in
-    select f.id, f.title from public.lounge_forms f
-     where f.event_id = v_event.id and f.published_at is null and f.archived_at is null
+  with published as (
+    update public.lounge_forms f set published_at = now()
+     where f.event_id = v_event.id and f.published_at is null and f.archived_at is null and f.is_open
        and (f.closes_at is null or f.closes_at > now())
        and not exists (select 1 from public.approval_requests r
-                        where r.target_form_id = f.id and r.status = 'pending' and r.type = 'form_delete')
-     order by f.id
-  loop
-    for v_req in
-      update public.approval_requests
-         set status = 'approved', reviewed_by = (select auth.uid()), reviewed_at = now(), executed_at = now(),
-             review_note = 'Published with its event'
-       where target_form_id = v_form.id and type = 'form_publish' and status = 'pending'
-      returning *
-    loop
-      perform private.write_audit('request.approve', 'approval_requests', v_req.id::text,
-        jsonb_build_object('status', 'pending'),
-        jsonb_build_object('type', v_req.type, 'form_id', v_form.id, 'form_title', v_form.title, 'published', true,
-                           'review_note', 'Published with its event', 'event_request_id', p_request.id),
-        v_req.id);
-    end loop;
-    update public.lounge_forms set published_at = now() where id = v_form.id;
-    v_forms := v_forms || jsonb_build_object('id', v_form.id, 'title', v_form.title);
-  end loop;
+                        where r.target_form_id = f.id and r.status = 'pending')
+    returning f.id, f.title
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title) order by id), '[]') into v_forms from published;
 
   update public.approval_requests
      set status = 'approved', reviewed_by = (select auth.uid()), reviewed_at = now(),
@@ -131,6 +111,40 @@ select pg_temp.patch_fn('private.gate_form_publish()'::regprocedure,
              and r.target_event_id in (new.event_id, case when tg_op=''UPDATE'' then old.event_id end)) then
   raise exception ''This form''''s event is waiting for a Super Admin to publish it; cancel that request to edit the form'' using errcode=''PT409'';
  end if;');
+
+-- The filing rules. request_event_publish holds the event row; the form requests hold the form,
+-- then share the event row, so whichever files second waits and then sees the first.
+select pg_temp.patch_fn('public.request_event_publish(uuid,text)'::regprocedure,
+  '  begin
+    insert into public.approval_requests (type, target_member_id, target_event_id,',
+  '  if exists (select 1 from public.approval_requests r join public.lounge_forms f on f.id = r.target_form_id
+              where f.event_id = v_event.id and r.status = ''pending'' and r.type in (''form_publish'', ''form_delete'')) then
+    raise exception ''A form on this event is waiting for a Super Admin; cancel that request first, since approving the event publishes its forms''
+      using errcode = ''PT409'';
+  end if;
+
+  begin
+    insert into public.approval_requests (type, target_member_id, target_event_id,');
+
+select pg_temp.patch_fn('public.request_form_publish(uuid,text)'::regprocedure,
+  ' if v_form.published_at is not null then raise exception ''This form is already published''',
+  ' if v_form.event_id is not null then
+  perform 1 from public.events where id=v_form.event_id for share;
+  if exists(select 1 from public.approval_requests r where r.type=''event_publish'' and r.status=''pending'' and r.target_event_id=v_form.event_id) then
+   raise exception ''This form''''s event is waiting for a Super Admin to publish it; approving the event publishes this form'' using errcode=''PT409'';
+  end if;
+ end if;
+ if v_form.published_at is not null then raise exception ''This form is already published''');
+
+select pg_temp.patch_fn('public.request_form_delete(uuid,text)'::regprocedure,
+  ' select count(*)::int into v_responses from public.form_responses where form_id=v_form.id;',
+  ' if v_form.event_id is not null then
+  perform 1 from public.events where id=v_form.event_id for share;
+  if exists(select 1 from public.approval_requests r where r.type=''event_publish'' and r.status=''pending'' and r.target_event_id=v_form.event_id) then
+   raise exception ''This form''''s event is waiting for a Super Admin to publish it; cancel that request to change the form'' using errcode=''PT409'';
+  end if;
+ end if;
+ select count(*)::int into v_responses from public.form_responses where form_id=v_form.id;');
 
 select pg_temp.patch_fn('public.request_event_publish(uuid,text)'::regprocedure,
   'Only the Regional Coordinator who drafted a house-wide event can ask to publish it',
