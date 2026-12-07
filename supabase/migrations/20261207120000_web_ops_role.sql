@@ -124,8 +124,9 @@ begin
   values (v_member.id, (select auth.uid()))
   returning id into v_id;
 
-  perform private.write_audit('web_ops.add', 'web_ops_members', v_id::text, null,
-    jsonb_build_object('member_id', v_member.id, 'email', v_member.email));
+  -- Targets the member, so the activity feed names who was added.
+  perform private.write_audit('web_ops.add', 'members', v_member.id::text, null,
+    jsonb_build_object('web_ops_id', v_id, 'email', v_member.email));
   return v_id;
 end;
 $$;
@@ -151,8 +152,8 @@ begin
     raise exception 'This member is not on Web Ops' using errcode = 'PT409';
   end if;
 
-  perform private.write_audit('web_ops.end', 'web_ops_members', v_row.id::text,
-    jsonb_build_object('member_id', v_row.member_id, 'started_at', v_row.started_at),
+  perform private.write_audit('web_ops.end', 'members', v_row.member_id::text,
+    jsonb_build_object('web_ops_id', v_row.id, 'started_at', v_row.started_at),
     jsonb_build_object('ended_at', v_row.ended_at));
   return v_row.id;
 end;

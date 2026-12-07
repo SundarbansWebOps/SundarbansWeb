@@ -51,6 +51,8 @@ select is(public.list_web_ops()->>'can_add', 'true', 'The WebAdmin sees the add 
 select is(jsonb_array_length(public.list_web_ops()->'rows'), 1, 'The team lists the new member');
 reset role;
 select is((select actor_role from public.audit_log where action = 'web_ops.add' order by id desc limit 1), 'super_admin', 'The add is audited');
+select is((select target_table || ':' || target_id from public.audit_log where action = 'web_ops.add' order by id desc limit 1),
+  'members:e2400000-0000-4000-8000-000000000003', 'The add audit targets the member, so the feed names them');
 
 -- ── What Web Ops sees ──
 set local role authenticated;
