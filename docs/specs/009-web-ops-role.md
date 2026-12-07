@@ -87,7 +87,7 @@ everything. One forward migration, `20261207130000_web_ops_drafts.sql`:
 |---|---|
 | `private.is_my_house_draft` | Also true for Web Ops. This gives them the RC house-draft path everywhere it is used: events insert/update/select policies, `manages_event` (posters, forms on the event, soft delete) and `request_event_publish` |
 | Events | House-wide drafts only (no region or community). The UI never offers PAN BS; the database allows it on a house draft, as for RCs, and a Super Admin still approves it. Publish through the `event_publish` request; frozen while it is pending; theirs no longer once published |
-| Event approval | `approve_event_publish` also publishes the event's forms as they stand, for RC and Web Ops drafts alike: unpublished ones that are not archived, not closed and not waiting to be removed. A pending `form_publish` request on such a form closes as approved ("Published with its event", audited with the event request id); the event audit lists `forms_published`. While the event request is pending its forms are frozen for everyone but a Super Admin (`gate_form_publish`), so the Super Admin approves what they saw. Locks run requests → forms → event, the order form saves and form approvals use. Before this the drafter lost the event on approval and its registration form stayed a draft |
+| Event approval | `approve_event_publish` also publishes the event's forms as they stand, for RC and Web Ops drafts alike: unpublished ones that are not archived, open (`is_open`) and not past `closes_at`. The event audit lists `forms_published`. Event and form requests never overlap on one event: `request_event_publish` is refused while a form on the event has a pending publish or removal request, and `request_form_publish`/`request_form_delete` are refused while the event has one. While the event request is pending its forms are frozen for everyone but a Super Admin (`gate_form_publish`, both the old and new `event_id`). So approval touches no form request: no self-review or lock cycle with form requests, and the Super Admin approves the forms they saw. A form that still has a pending request (filed before these rules) is skipped. Locks: forms, then the event, as `save_lounge_form`. Before this the drafter lost the event on approval and its registration form stayed a draft |
 | Forms | `manages_form` and `save_lounge_form` accept a house form the Web Ops member drafted (checked against the stored creator, so a member who is also an RC cannot move someone else's regional form into house scope), or a form on their own draft event. RCs still cannot make house forms (`is_web_ops()` guard). `form_needs_publish_approval` is true for every Web Ops form, even one tied to a position they hold: a restriction, never a grant |
 | Notices | `save_announcement` saves a Web Ops house notice with `published_at` null, and keeps it null on later saves. They edit and delete only their own drafts. **No request object:** a Super Admin publishes it with Publish on Notices |
 | Member requests | `file_member_request` (deletion, blacklist), `request_member_update` and `lock_request_target` accept Web Ops house-wide. Admin targets stay Super Admin only; status changes stay closed; `lock_request_for_review` stays Super Admin only; audit `actor_role` is `web_ops` |
@@ -104,7 +104,8 @@ Frontend:
 - Web Ops can bind a new form to their own draft event from Forms; approving the event publishes
   it. Asking to publish a registration event saves its form first, then files the request. A plain
   save skips a bound form that is waiting for a Super Admin; publish and unpublish still try, so a
-  conflict shows. Ask to remove is hidden while the form has any pending request, and a pending
+  conflict shows. When a step after the event write fails, the editor says the event was saved and
+  shows the database's reason (form conflicts are no longer reworded as event conflicts). Ask to remove is hidden while the form has any pending request, and a pending
   form publish shows a note instead of Cancel to anyone but the requester.
 - Cancel on a pending publish request shows only for the requester (`pending_request_mine`), since
   Web Ops can read every request.
@@ -113,7 +114,7 @@ Frontend:
   and Give a position stay Super Admin only.
 - No Add students for Web Ops (roster writes stay closed).
 
-Tests: `supabase/tests/241_web_ops_drafts_test.sql` (84 assertions, every denial checked by code
+Tests: `supabase/tests/241_web_ops_drafts_test.sql` (89 assertions, every denial checked by code
 and message) and the phase-2 cases in
 `e2e/admin-web-ops.spec.js`.
 
