@@ -893,7 +893,8 @@ function friendly(e) {
     return 'Open sessions do not take a registration form.';
   if (/Remove the registration form before making this an open session/.test(m))
     return 'Remove the registration form before making this an open session.';
-  if (/waiting for/.test(m))
+  // Form conflicts name the form and are written for the reader; show those as they are.
+  if (/waiting for/.test(m) && !/form/.test(m))
     return 'This event is waiting for a Super Admin; cancel the request to edit it.';
   if (e?.code === '42501') return 'You cannot change this event.';
   return errorText(e);
@@ -931,6 +932,7 @@ async function save(mode) {
     return;
   busy.value = true;
   formError.value = '';
+  let saved = false;
   try {
     const asking = mode === 'publish' && needsApproval.value;
     const id = await saveEvent(
@@ -938,6 +940,7 @@ async function save(mode) {
       asking ? undefined : { publish: mode === 'publish', unpublish: mode === 'unpublish' }
     );
     form.value.id = id;
+    saved = true;
     // Sync the form before asking: a pending event request freezes its forms, and approving the
     // event publishes them as they stand.
     if (form.value.entry_mode === 'register') {
@@ -954,7 +957,13 @@ async function save(mode) {
     await load();
     emit('changed');
   } catch (e) {
-    formError.value = friendly(e);
+    // The event write commits on its own; say so when a later step (its form, the request) fails.
+    formError.value = saved ? `The event was saved, but: ${errorText(e)}` : friendly(e);
+    if (saved)
+      load().then(
+        () => emit('changed'),
+        () => {}
+      );
   } finally {
     busy.value = false;
   }

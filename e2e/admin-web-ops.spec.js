@@ -277,18 +277,46 @@ test('asking to publish a registration event saves its form first', async ({ pag
   await page.goto('/#/admin?tab=events');
   await page.getByRole('button', { name: 'Drafts' }).click();
   await page.getByRole('button', { name: 'Edit' }).click();
-  await page
-    .getByRole('dialog', { name: 'Edit event' })
-    .getByRole('button', { name: 'Ask a Super Admin to publish' })
-    .click();
-  await callTo(calls, '/rest/v1/rpc/request_event_publish');
+  const dialog = page.getByRole('dialog', { name: 'Edit event' });
+  await dialog.getByLabel('Name').fill('Site launch walkthrough, live');
+  await dialog.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  const asked = await callTo(calls, '/rest/v1/rpc/request_event_publish');
+  expect(JSON.parse(asked.body).p_event_id).toBe(event.id);
+  const eventSave = await callTo(calls, '/rest/v1/events', 'PATCH');
+  expect(JSON.parse(eventSave.body)).toMatchObject({ name: 'Site launch walkthrough, live' });
   const order = calls.map((c) => c.path);
   const saved = order.indexOf('/rest/v1/rpc/save_lounge_form');
   expect(saved).toBeGreaterThan(-1);
   expect(saved).toBeLessThan(order.indexOf('/rest/v1/rpc/request_event_publish'));
   const form = JSON.parse(calls[saved].body).p_form;
-  expect(form).toMatchObject({ id: bound.id, event_id: event.id, published_at: null });
+  expect(form).toMatchObject({
+    id: bound.id,
+    title: 'Site launch walkthrough, live',
+    event_id: event.id,
+    published_at: null,
+  });
   await expect(page.getByRole('status')).toContainText('Sent to a Super Admin.');
+});
+
+test('a refused request after the event saved says the event was saved', async ({ page }) => {
+  await mockSupabase(page, { as: 'webops', data: { events: [MY_DRAFT_EVENT] } });
+  // Registered after the mock, so this route wins.
+  const message =
+    'A form on this event is waiting for a Super Admin; cancel that request first, since approving the event publishes its forms';
+  await page.route('**/rest/v1/rpc/request_event_publish', (route) =>
+    route.fulfill({
+      status: 409,
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'PT409', message }),
+    })
+  );
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'Drafts' }).click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit event' });
+  await dialog.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  await expect(dialog).toContainText(`The event was saved, but: ${message}`);
 });
 
 test('Web Ops asks for a student change; Super Admin-only actions stay hidden', async ({
