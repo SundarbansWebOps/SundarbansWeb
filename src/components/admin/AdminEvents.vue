@@ -31,7 +31,7 @@
           Past
         </button>
       </div>
-      <button type="button" class="adm-btn mari" @click="edit()">New event</button>
+      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">New event</button>
     </div>
 
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
@@ -57,7 +57,7 @@
         </div>
         <div class="adm-chips">
           <button
-            v-if="e.pending_request_id && !isSuperAdmin"
+            v-if="e.pending_request_id && !seesHouse"
             type="button"
             class="adm-btn danger small"
             :disabled="busy"
@@ -540,7 +540,7 @@ import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import AdminCohortSelect from './AdminCohortSelect.vue';
-import { auth, errorText, isRc, isSuperAdmin } from '../../lib/auth.js';
+import { auth, errorText, isRc, isSuperAdmin, isWebOps, seesHouse } from '../../lib/auth.js';
 import {
   applyReviewedEligibility,
   POSTER_MAX_BYTES,
@@ -725,7 +725,10 @@ async function load() {
   loading.value = true;
   error.value = '';
   try {
-    events.value = (await listEvents({ view: view.value })).filter(canManageEvent);
+    // Web Ops reads every event; canManageEvent stays false for them, so no row has actions.
+    events.value = (await listEvents({ view: view.value })).filter(
+      (e) => isWebOps.value || canManageEvent(e)
+    );
   } catch (e) {
     error.value = errorText(e);
   } finally {
@@ -765,6 +768,7 @@ defineExpose({
 });
 
 async function edit(e) {
+  if (isWebOps.value) return;
   formError.value = '';
   boundForm.value = null;
   const start = new Date(Date.now() + 864e5);

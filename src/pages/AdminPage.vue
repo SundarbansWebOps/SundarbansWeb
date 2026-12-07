@@ -2,6 +2,7 @@
   <div class="admin-page">
     <AdminNav
       :members-visible="membersVisible"
+      :read-only="isWebOps"
       :theme="theme"
       :avatar-url="avatarUrl"
       :avatar-failed="avatarFailed"
@@ -33,6 +34,9 @@
             <h1>{{ current.label }}</h1>
             <p>{{ current.description }}</p>
           </header>
+          <p v-if="isWebOps" class="adm-msg" role="note">
+            Web Ops view: you can see everything here, but not change it.
+          </p>
           <p v-if="loadError" class="adm-msg err" role="alert">
             {{ loadError }} <button class="retry" @click="refresh">Try again</button>
           </p>
@@ -75,6 +79,7 @@
         v-if="paletteOpen"
         :tabs="tabs"
         :members-visible="membersVisible"
+        :read-only="isWebOps"
         @close="paletteOpen = false"
         @navigate="navigate"
         @student="openStudent"
@@ -199,6 +204,8 @@ import {
   isHead,
   isRc,
   isSuperAdmin,
+  isWebOps,
+  seesHouse,
   signOut,
 } from '../lib/auth.js';
 import { loadAdminOverview, loadLookups } from '../lib/admin.js';
@@ -206,8 +213,9 @@ import { theme, toggleTheme } from '../lib/theme.js';
 const route = useRoute();
 const router = useRouter();
 // Super Admins and RCs manage student records; a Head or Co-Head also sees Students (their
-// community's tagged students) and Requests (to ask for a tag removal).
-const membersVisible = computed(() => isSuperAdmin.value || isRc.value);
+// community's tagged students) and Requests (to ask for a tag removal). Web Ops sees what a Super
+// Admin sees, read-only, except the house-upload Directory.
+const membersVisible = computed(() => seesHouse.value || isRc.value);
 const studentsVisible = computed(() => membersVisible.value || isHead.value);
 const profileName = computed(() => {
   const metadata = auth.session?.user?.user_metadata ?? {};
@@ -283,7 +291,7 @@ const allTabs = [
     label: 'Positions',
     icon: 'seal',
     component: AdminPositions,
-    sa: true,
+    house: true,
     description: 'Coordinator and community positions. Changes need another Super Admin.',
   },
   {
@@ -291,7 +299,7 @@ const allTabs = [
     label: 'Activity',
     icon: 'chart',
     component: AdminAudit,
-    sa: true,
+    house: true,
     description: 'Every admin action: who did it, to whom, and what changed.',
   },
 ];
@@ -308,7 +316,8 @@ const tabs = computed(() =>
       (t) =>
         (!t.students || studentsVisible.value) &&
         (!t.notices || noticesVisible.value) &&
-        (!t.sa || isSuperAdmin.value)
+        (!t.sa || isSuperAdmin.value) &&
+        (!t.house || seesHouse.value)
     )
     .map((t) =>
       t.id === 'students' && !membersVisible.value
@@ -342,7 +351,7 @@ const createOpen = ref(false);
 const profileOpen = ref(false);
 const helpOpen = ref(false);
 const scope = computed(() =>
-  isSuperAdmin.value
+  seesHouse.value
     ? 'All regions'
     : isRc.value
       ? lookups.value?.regions.find((r) => r.id === auth.dashboard?.region_id)?.name ||
@@ -353,11 +362,13 @@ const scope = computed(() =>
 const roleLabel = computed(() =>
   isSuperAdmin.value
     ? 'Super Admin'
-    : isRc.value
-      ? 'Regional Coordinator'
-      : auth.dashboard?.position === 'co_head'
-        ? 'Co-Head'
-        : 'Head'
+    : isWebOps.value
+      ? 'Web Ops'
+      : isRc.value
+        ? 'Regional Coordinator'
+        : auth.dashboard?.position === 'co_head'
+          ? 'Co-Head'
+          : 'Head'
 );
 async function navigate(id, recordId = null) {
   if (!tabs.value.some((t) => t.id === id)) return;

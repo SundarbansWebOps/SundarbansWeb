@@ -59,7 +59,11 @@ import LineIcon from '../site/LineIcon.vue';
 import { searchMembers } from '../../lib/admin.js';
 import { errorText } from '../../lib/auth.js';
 import { nameOf } from '../../lib/admin-display.js';
-const props = defineProps({ tabs: { type: Array, required: true }, membersVisible: Boolean });
+const props = defineProps({
+  tabs: { type: Array, required: true },
+  membersVisible: Boolean,
+  readOnly: Boolean,
+});
 const emit = defineEmits(['close', 'navigate', 'student', 'create']);
 const dialog = ref(null);
 const query = ref('');
@@ -87,7 +91,10 @@ const items = computed(() =>
       action: 'navigate',
       id: t.id,
     })),
-    ...['events', 'forms', ...(props.membersVisible ? ['notices', 'students'] : [])].map((id) => ({
+    ...(props.readOnly
+      ? []
+      : ['events', 'forms', ...(props.membersVisible ? ['notices', 'students'] : [])]
+    ).map((id) => ({
       key: `create-${id}`,
       label: id === 'students' ? 'Add students' : `New ${id.slice(0, -1)}`,
       group: 'Create',

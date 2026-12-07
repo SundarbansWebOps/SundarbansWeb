@@ -129,7 +129,7 @@
     <section
       v-if="membersVisible"
       class="adm-card"
-      :class="isSuperAdmin ? 'span4' : 'span6'"
+      :class="seesHouse ? 'span4' : 'span6'"
       aria-labelledby="notices-h"
     >
       <header class="card-head">
@@ -152,7 +152,7 @@
     </section>
     <section
       class="adm-card"
-      :class="isSuperAdmin ? 'span4' : membersVisible ? 'span6' : 'span12'"
+      :class="seesHouse ? 'span4' : membersVisible ? 'span6' : 'span12'"
       aria-labelledby="forms-h"
     >
       <header class="card-head">
@@ -179,7 +179,7 @@
       </div>
     </section>
 
-    <section v-if="isSuperAdmin" class="adm-card span4" aria-labelledby="activity-h">
+    <section v-if="seesHouse" class="adm-card span4" aria-labelledby="activity-h">
       <header class="card-head">
         <h2 id="activity-h">Recent changes</h2>
         <button class="link" @click="emit('navigate', 'audit')">
@@ -199,12 +199,12 @@
       </div>
     </section>
 
-    <AdminRegionRank v-if="isSuperAdmin" class="adm-card span12" />
+    <AdminRegionRank v-if="seesHouse" class="adm-card span12" />
   </div>
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { auth, isRc, isSuperAdmin } from '../../lib/auth.js';
+import { auth, isRc, seesHouse } from '../../lib/auth.js';
 import { REQUEST_LABEL } from '../../lib/admin.js';
 import { ageOf, dateOf, nameOf } from '../../lib/admin-display.js';
 import LineIcon from '../site/LineIcon.vue';
@@ -216,7 +216,7 @@ const props = defineProps({
   data: { type: Object, required: true },
 });
 const emit = defineEmits(['navigate']);
-const membersVisible = computed(() => isSuperAdmin.value || isRc.value);
+const membersVisible = computed(() => seesHouse.value || isRc.value);
 const waiting = ref(false);
 const yourRequests = computed(() => (props.data.requests || []).filter((r) => r.can_decide));
 const otherRequests = computed(() => (props.data.requests || []).filter((r) => !r.can_decide));

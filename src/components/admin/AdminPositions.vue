@@ -1,6 +1,8 @@
-<!-- Positions (Super Admin): 0–2 RCs per region, a Head and up to two Co-Heads per community. International
-     has no RC. Revoking or giving a position is a request another Super Admin approves; give one
-     from the Students tab. Super Admin accounts are fixed — there is no add/remove here. -->
+<!-- Positions (Super Admin; Web Ops read-only): 0–2 RCs per region, a Head and up to two Co-Heads per
+     community. International has no RC. Revoking or giving a position is a request another Super
+     Admin approves; give one from the Students tab. Super Admin accounts are fixed — there is no
+     add/remove here. Web Ops (spec 009) is not a position: the WebAdmin adds members directly and any
+     Super Admin ends it; list_web_ops says which of the two controls this account gets. -->
 <template>
   <div class="grid">
     <section class="position-group" aria-labelledby="regional-coordinators-title">
@@ -42,7 +44,7 @@
                 <span class="assignment-date">Assigned {{ day(p.started_at) }}</span>
               </div>
               <button
-                v-if="p.member?.id"
+                v-if="p.member?.id && !isWebOps"
                 type="button"
                 class="adm-btn danger small"
                 :aria-label="`Revoke ${fullName(p.member)} as Regional Coordinator for ${r.name}`"
@@ -94,7 +96,7 @@
                   <span class="assignment-date">Assigned {{ day(h.started_at) }}</span>
                 </div>
                 <button
-                  v-if="h.member?.id"
+                  v-if="h.member?.id && !isWebOps"
                   type="button"
                   class="adm-btn danger small"
                   :aria-label="`Revoke ${fullName(h.member)} as ${POSITION_LABEL[p]} for ${c.name}`"
@@ -119,6 +121,63 @@
         To fill a vacant post, open the student on the Students tab and choose Give a position.
         Super Admin login emails stay the three fixed accounts.
       </p>
+    </section>
+    <section v-if="webOps" class="position-group wide" aria-labelledby="web-ops-title">
+      <header class="group-head">
+        <div>
+          <p id="web-ops-title" class="adm-kicker">Web Ops</p>
+          <p class="adm-note">
+            The web team sees the admin lounge house-wide, read-only, to check their work. The
+            WebAdmin adds members; any Super Admin can end access.
+          </p>
+        </div>
+        <span class="adm-badge mari">{{ webOps.rows.length }} active</span>
+      </header>
+      <form v-if="webOps.can_add" class="web-ops-add" @submit.prevent="addMember">
+        <label class="adm-field">
+          <span>Member email</span>
+          <input
+            v-model.trim="email"
+            type="email"
+            class="adm-input"
+            required
+            autocomplete="off"
+            placeholder="21f1000000@ds.study.iitm.ac.in"
+          />
+        </label>
+        <button type="submit" class="adm-btn mari" :disabled="busy || !email">
+          Add to Web Ops
+        </button>
+      </form>
+      <div v-if="webOps.rows.length" class="holder-list web-ops-list">
+        <div v-for="m in webOps.rows" :key="m.member_id" class="position-holder">
+          <span class="person-avatar" aria-hidden="true">{{ initials(m) }}</span>
+          <div class="person-info">
+            <b>{{ fullName(m) }}</b>
+            <span class="person-detail">{{
+              [m.member_code, m.email].filter(Boolean).join(' · ')
+            }}</span>
+            <span class="assignment-date"
+              >Added {{ day(m.started_at)
+              }}<template v-if="m.added_by"> by {{ fullName(m.added_by) }}</template></span
+            >
+          </div>
+          <button
+            v-if="webOps.can_end"
+            type="button"
+            class="adm-btn danger small"
+            :disabled="busy"
+            :aria-label="`End Web Ops access for ${fullName(m)}`"
+            @click="endMember(m)"
+          >
+            End
+          </button>
+        </div>
+      </div>
+      <div v-else class="vacant-slot">
+        <span class="vacant-dot" aria-hidden="true"></span>
+        No one is on Web Ops yet
+      </div>
     </section>
     <p v-if="error" class="adm-msg err wide" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok wide" role="status">{{ notice }}</p>
@@ -145,11 +204,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import AdminDialog from './AdminDialog.vue';
-import { errorText } from '../../lib/auth.js';
+import { errorText, isWebOps } from '../../lib/auth.js';
+import { askConfirm } from '../../lib/admin-confirm.js';
 import {
   POSITION_LABEL,
+  addWebOps,
+  endWebOps,
   isInternationalRegion,
   listPositions,
+  listWebOps,
   requestPosition,
 } from '../../lib/admin.js';
 
@@ -164,6 +227,9 @@ const reason = ref('');
 const formError = ref('');
 const busy = ref(false);
 const dlg = ref(null);
+// { can_add, can_end, rows } from list_web_ops; null hides the section (e.g. before the migration).
+const webOps = ref(null);
+const email = ref('');
 
 const regionalCount = computed(() => positions.value.filter((p) => p.position === 'rc').length);
 const communityCount = computed(
@@ -197,7 +263,52 @@ async function load() {
     error.value = errorText(e);
   }
 }
-onMounted(load);
+async function loadWebOps() {
+  try {
+    webOps.value = await listWebOps();
+  } catch (e) {
+    webOps.value = null;
+    // A database without the Web Ops migration has no list_web_ops: hide the section quietly.
+    if (e?.code !== 'PGRST202') error.value = errorText(e);
+  }
+}
+onMounted(() => Promise.all([load(), loadWebOps()]));
+
+async function addMember() {
+  busy.value = true;
+  error.value = notice.value = '';
+  try {
+    await addWebOps(email.value);
+    notice.value = `${email.value} is on Web Ops now.`;
+    email.value = '';
+    await loadWebOps();
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function endMember(m) {
+  const yes = await askConfirm({
+    title: `End Web Ops access for ${fullName(m)}?`,
+    message: 'They lose the admin lounge at once. The WebAdmin can add them again later.',
+    confirmLabel: 'End access',
+    danger: true,
+  });
+  if (!yes) return;
+  busy.value = true;
+  error.value = notice.value = '';
+  try {
+    await endWebOps(m.member_id);
+    notice.value = `${fullName(m)} is off Web Ops.`;
+    await loadWebOps();
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
+}
 
 function ask(p) {
   target.value = p;
@@ -331,6 +442,20 @@ async function submit() {
 }
 .wide {
   grid-column: 1 / -1;
+}
+.web-ops-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.web-ops-add .adm-field {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.web-ops-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
 }
 .spaced {
   margin-top: 14px;
