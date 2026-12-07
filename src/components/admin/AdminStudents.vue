@@ -240,7 +240,7 @@
           </div>
         </template>
 
-        <template v-if="detail.full && !isWebOps">
+        <template v-if="detail.full">
           <p class="adm-kicker spaced">Ask for a change</p>
           <div class="ask-grid">
             <button v-if="canEdit" type="button" class="adm-btn mari" @click="startEdit">
@@ -439,15 +439,7 @@ import AdminCommunityAdd from './AdminCommunityAdd.vue';
 import AdminRosterAdd from './AdminRosterAdd.vue';
 import LineIcon from '../site/LineIcon.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
-import {
-  auth,
-  errorText,
-  isHead,
-  isRc,
-  isSuperAdmin,
-  isWebOps,
-  seesHouse,
-} from '../../lib/auth.js';
+import { auth, errorText, isHead, isRc, isSuperAdmin, seesHouse } from '../../lib/auth.js';
 import {
   GENDER_OPTIONS,
   POSITION_LABEL,

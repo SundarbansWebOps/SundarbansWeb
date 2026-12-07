@@ -43,7 +43,9 @@ const FORM = {
   created_at: '2026-11-01T00:00:00Z',
 };
 
-test('Web Ops sees the whole admin lounge read-only, without the Directory', async ({ page }) => {
+test("Web Ops sees the whole admin lounge, without the Directory or others' actions", async ({
+  page,
+}) => {
   const calls = await mockSupabase(page, {
     as: 'webops',
     data: { events: [EVENT], lounge_forms: [FORM], list_web_ops: TEAM() },
@@ -63,21 +65,21 @@ test('Web Ops sees the whole admin lounge read-only, without the Directory', asy
   ])
     await expect(nav.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible();
   await expect(nav.getByRole('button', { name: /^Directory/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('note')).toContainText('you can see everything here');
+  await expect(page.getByRole('button', { name: 'Add students' })).toHaveCount(0);
+  await expect(page.getByRole('note')).toContainText('What you create stays a draft');
 
   await nav.getByRole('button', { name: /^Events/ }).click();
   await expect(page.getByText('Durga Puja meetup')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New event' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New event' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
   await nav.getByRole('button', { name: /^Forms/ }).click();
   await expect(page.getByText('Cultural night sign-up')).toBeVisible();
   await expect(page.getByText('1 form in the house.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New form' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New form' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-  // Forms come from the read policy on lounge_forms, not the managed-forms RPC.
-  expect(calls.some((c) => c.path === '/rest/v1/rpc/list_lounge_forms')).toBe(false);
+  // Every form comes from the read policy on lounge_forms; the managed-forms RPC marks their own.
+  await callTo(calls, '/rest/v1/lounge_forms');
 
   await nav.getByRole('button', { name: /^Positions/ }).click();
   await expect(page.getByText('Kabir Sen')).toBeVisible();
@@ -106,4 +108,139 @@ test('the WebAdmin adds a Web Ops member by email; a Super Admin ends access', a
   await page.getByRole('dialog').getByRole('button', { name: 'End access' }).click();
   const ended = await callTo(calls, '/rest/v1/rpc/end_web_ops');
   expect(JSON.parse(ended.body)).toEqual({ p_member_id: PEOPLE.webops.id });
+});
+
+// Web Ops' own unpublished house-wide records: they edit these and ask a Super Admin to publish.
+const MY_DRAFT_EVENT = {
+  ...EVENT,
+  id: 'e0000000-0000-4000-8000-000000000002',
+  name: 'Site launch walkthrough',
+  published_at: null,
+  community_id: null,
+  entry_mode: 'open',
+  gmail_link: 'https://meet.google.com/abc-defg-hij',
+  created_by: PEOPLE.webops.id,
+};
+const MY_DRAFT_NOTICE = {
+  id: 'a1000000-0000-4000-8000-000000000001',
+  title: 'New site is live',
+  body: 'Tell us what breaks.',
+  region_id: null,
+  community_id: null,
+  audience_cohorts: [],
+  starts_at: '2026-12-01T00:00:00Z',
+  ends_at: null,
+  published_at: null,
+  created_by: PEOPLE.webops.id,
+};
+const SA_NOTICE = {
+  ...MY_DRAFT_NOTICE,
+  id: 'a1000000-0000-4000-8000-000000000002',
+  title: 'Holiday schedule',
+  published_at: '2026-12-01T00:00:00Z',
+  created_by: PEOPLE.sa.id,
+};
+
+test('Web Ops drafts house-wide events, notices and forms for a Super Admin to publish', async ({
+  page,
+}) => {
+  const calls = await mockSupabase(page, {
+    as: 'webops',
+    data: {
+      events: [MY_DRAFT_EVENT, { ...EVENT, published_at: null }],
+      announcements: [MY_DRAFT_NOTICE, SA_NOTICE],
+      request_event_publish: 'b0000000-0000-4000-8000-000000000041',
+      save_announcement: 'a1000000-0000-4000-8000-000000000003',
+    },
+  });
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'Drafts' }).click();
+  await expect(page.getByText('Durga Puja meetup')).toBeVisible();
+  // Only their own draft has actions.
+  await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const eventDialog = page.getByRole('dialog', { name: 'Edit event' });
+  await expect(eventDialog).toContainText('Web Ops drafts house-wide events.');
+  await eventDialog.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  const asked = await callTo(calls, '/rest/v1/rpc/request_event_publish');
+  expect(JSON.parse(asked.body).p_event_id).toBe(MY_DRAFT_EVENT.id);
+  const saved = await callTo(calls, '/rest/v1/events', 'PATCH');
+  expect(JSON.parse(saved.body)).toMatchObject({ region_id: null, community_id: null });
+  expect(JSON.parse(saved.body)).not.toHaveProperty('published_at');
+
+  await adminSections(page)
+    .getByRole('button', { name: /^Notices/ })
+    .click();
+  await expect(page.getByText('Holiday schedule')).toBeVisible();
+  // Their draft: Edit and Delete, never Publish. The Super Admin's notice: nothing.
+  await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'New notice' }).click();
+  const noticeDialog = page.getByRole('dialog', { name: 'New notice' });
+  await noticeDialog.getByLabel('Title').fill('Bug bash on Friday');
+  await noticeDialog.getByLabel('Body').fill('Join the web team.');
+  await expect(noticeDialog.getByRole('button', { name: 'Publish now' })).toHaveCount(0);
+  await noticeDialog.getByRole('button', { name: 'Save draft' }).click();
+  const notice = await callTo(calls, '/rest/v1/rpc/save_announcement');
+  expect(JSON.parse(notice.body).p_announcement).toMatchObject({
+    title: 'Bug bash on Friday',
+    region_id: null,
+    community_id: null,
+  });
+  await expect(page.getByRole('status')).toContainText('A Super Admin publishes it.');
+
+  // A new form starts house-wide, and publishing it is a request.
+  await adminSections(page)
+    .getByRole('button', { name: /^Forms/ })
+    .click();
+  await page.getByRole('button', { name: 'New form' }).click();
+  const formDialog = page.getByRole('dialog', { name: 'New form' });
+  await expect(formDialog.getByRole('combobox', { name: 'Scope' })).toContainText('Whole house');
+  await expect(
+    formDialog.getByRole('button', { name: 'Ask a Super Admin to publish' })
+  ).toBeVisible();
+});
+
+test('Web Ops asks for a student change; Super Admin-only actions stay hidden', async ({
+  page,
+}) => {
+  const kavya = {
+    id: 'b0000000-0000-4000-8000-000000000020',
+    member_code: '21f1000020',
+    full_name: 'Kavya Iyer',
+    preferred_name: 'Kavya',
+    email: '21f1000020@ds.study.iitm.ac.in',
+    phone: null,
+    gender: 'Female',
+    region_id: 2,
+    account_status: 'active',
+    deleted_at: null,
+    created_at: '2026-10-20T00:00:00Z',
+    last_login_at: null,
+  };
+  const calls = await mockSupabase(page, {
+    as: 'webops',
+    data: {
+      list_students: {
+        total: 1,
+        rows: [{ ...kavya, kind: 'member', joined_at: kavya.created_at, communities: [] }],
+      },
+      members: [kavya],
+      request_member_deletion: 'b0000000-0000-4000-8000-000000000032',
+    },
+  });
+  await page.goto('/#/admin?tab=students');
+  await page.getByRole('button', { name: 'Open Kavya' }).click();
+  await expect(page.getByText('Ask for a change')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Blacklist' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change login email' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Give a position' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByLabel('Why').fill('Duplicate account');
+  await page.getByRole('button', { name: 'Ask to delete' }).click();
+  const filed = await callTo(calls, '/rest/v1/rpc/request_member_deletion');
+  expect(JSON.parse(filed.body).p_member_id).toBe(kavya.id);
 });

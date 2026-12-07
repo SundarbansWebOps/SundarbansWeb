@@ -1,13 +1,12 @@
 <!-- Notices for the house, a region or a community, with optional cohort targeting.
      Starts-at in the future keeps a notice off student banners until that time.
-     Group applications belong on Forms (invite after submit). -->
+     Group applications belong on Forms (invite after submit). Web Ops drafts house notices; a
+     Super Admin publishes them here (there is no notice request). -->
 <template>
   <div>
     <div class="adm-toolbar between">
       <p class="adm-note">{{ rows.length }} notice{{ rows.length === 1 ? '' : 's' }}.</p>
-      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">
-        New notice
-      </button>
+      <button type="button" class="adm-btn mari" @click="edit()">New notice</button>
     </div>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
@@ -27,9 +26,10 @@
             }}</span>
           </div>
         </div>
-        <div v-if="!isWebOps" class="adm-chips">
+        <div v-if="canEdit(n)" class="adm-chips">
           <button type="button" class="adm-btn ghost small" @click="edit(n)">Edit</button>
           <button
+            v-if="!isWebOps"
             type="button"
             class="adm-btn small"
             :class="n.published_at ? 'danger' : 'mari'"
@@ -114,7 +114,15 @@
         <p v-if="form.published_at" class="adm-note wide">
           Saving changes updates this published record immediately.
         </p>
-        <div class="wide adm-actions">
+        <p v-if="isWebOps" class="adm-note wide">
+          Saved as a draft. A Super Admin publishes it from Notices.
+        </p>
+        <div v-if="isWebOps" class="wide adm-actions">
+          <button type="button" class="adm-btn mari" :disabled="busy" @click="saveFuture">
+            Save draft
+          </button>
+        </div>
+        <div v-else class="wide adm-actions">
           <button type="button" class="adm-btn ghost" :disabled="busy" @click="saveFuture">
             Save scheduled
           </button>
@@ -135,6 +143,7 @@ import { auth, errorText, isRc, isSuperAdmin, isWebOps } from '../../lib/auth.js
 import {
   deleteNotice,
   getAvailableCohorts,
+  isMyHouseDraft,
   listNoticesAdmin,
   membersOnlyAudience,
   saveNotice,
@@ -152,7 +161,7 @@ const isHead = computed(
 );
 const scopeOptions = computed(() =>
   [
-    isSuperAdmin.value && { value: 'house', label: 'Whole house' },
+    (isSuperAdmin.value || isWebOps.value) && { value: 'house', label: 'Whole house' },
     (isSuperAdmin.value || isRc.value) && { value: 'region', label: 'Region' },
     (isSuperAdmin.value || isHead.value) && { value: 'community', label: 'Community' },
   ].filter(Boolean)
@@ -225,8 +234,12 @@ onMounted(async () => {
   if (row) edit(row);
 });
 
+// Web Ops sees every notice but edits only their own unpublished house drafts.
+const canEdit = (n) => !isWebOps.value || isMyHouseDraft(n);
+
 function defaultScope() {
-  if (isSuperAdmin.value) return { scope: 'house', region_id: null, community_id: null };
+  if (isSuperAdmin.value || isWebOps.value)
+    return { scope: 'house', region_id: null, community_id: null };
   if (isRc.value)
     return { scope: 'region', region_id: auth.dashboard.region_id, community_id: null };
   return { scope: 'community', region_id: null, community_id: auth.dashboard.community_id };
@@ -242,7 +255,7 @@ defineExpose({
 });
 
 function edit(n) {
-  if (isWebOps.value) return;
+  if (n && !canEdit(n)) return;
   formError.value = '';
   const start = new Date();
   start.setMinutes(0, 0, 0);
@@ -302,7 +315,7 @@ async function write(startsAt) {
       ends_at: fromLocal(form.value.ends),
     });
     dlg.value?.close();
-    notice.value = 'Saved.';
+    notice.value = isWebOps.value ? 'Saved as a draft. A Super Admin publishes it.' : 'Saved.';
     await load();
     emit('changed');
   } catch (e) {

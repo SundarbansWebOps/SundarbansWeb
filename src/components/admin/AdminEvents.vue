@@ -1,4 +1,4 @@
-<!-- Events in the organizer's scope. RCs own their region and may draft house-wide events, which a
+<!-- Events in the organizer's scope. RCs own their region; RCs and Web Ops draft house-wide events, which a
      Super Admin publishes (event_publish request); Heads/Co-Heads own their community; Super Admins
      manage house, any region, and any community. Save keeps a draft; Publish sets published_at.
      "Public" lists an upcoming event on the public Events page. Posters upload to Cloudinary. -->
@@ -31,7 +31,7 @@
           Past
         </button>
       </div>
-      <button v-if="!isWebOps" type="button" class="adm-btn mari" @click="edit()">New event</button>
+      <button type="button" class="adm-btn mari" @click="edit()">New event</button>
     </div>
 
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
@@ -57,7 +57,7 @@
         </div>
         <div class="adm-chips">
           <button
-            v-if="e.pending_request_id && !seesHouse"
+            v-if="e.pending_request_mine"
             type="button"
             class="adm-btn danger small"
             :disabled="busy"
@@ -540,7 +540,7 @@ import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import AdminCohortSelect from './AdminCohortSelect.vue';
-import { auth, errorText, isRc, isSuperAdmin, isWebOps, seesHouse } from '../../lib/auth.js';
+import { auth, errorText, isRc, isSuperAdmin, isWebOps } from '../../lib/auth.js';
 import {
   applyReviewedEligibility,
   POSTER_MAX_BYTES,
@@ -627,6 +627,7 @@ const attend = reactive({
 });
 
 const lockedScope = computed(() => {
+  if (isWebOps.value) return 'Web Ops drafts house-wide events. A Super Admin publishes them.';
   if (isRc.value) {
     const name = props.lookups.regions.find((r) => r.id === auth.dashboard?.region_id)?.name;
     return `This event belongs to ${name || 'your region'}.`;
@@ -672,12 +673,11 @@ const columnOptions = computed(() => [
   { value: -1, label: 'Not in this file' },
   ...attend.headers.map((h, i) => ({ value: i, label: h })),
 ]);
-// An RC publishing a house-wide or PAN BS event files a request instead.
+// An RC publishing a house-wide or PAN BS event, or Web Ops publishing anything, files a request.
 const needsApproval = computed(
   () =>
-    isRc.value &&
     !isSuperAdmin.value &&
-    ['house', 'panbs'].includes(form.value?.scope) &&
+    (isWebOps.value || (isRc.value && ['house', 'panbs'].includes(form.value?.scope))) &&
     !form.value?.published_at
 );
 const posterPreview = (url) => img.thumb(url) ?? url;
@@ -725,7 +725,7 @@ async function load() {
   loading.value = true;
   error.value = '';
   try {
-    // Web Ops reads every event; canManageEvent stays false for them, so no row has actions.
+    // Web Ops reads every event; only their own drafts have actions (canManageEvent).
     events.value = (await listEvents({ view: view.value })).filter(
       (e) => isWebOps.value || canManageEvent(e)
     );
@@ -752,7 +752,8 @@ function show(v) {
 }
 
 function defaultScope() {
-  if (isSuperAdmin.value) return { scope: 'house', region_id: null, community_id: null };
+  if (isSuperAdmin.value || isWebOps.value)
+    return { scope: 'house', region_id: null, community_id: null };
   if (isRc.value)
     return { scope: 'region', region_id: auth.dashboard.region_id, community_id: null };
   return { scope: 'community', region_id: null, community_id: auth.dashboard.community_id };
@@ -768,7 +769,8 @@ defineExpose({
 });
 
 async function edit(e) {
-  if (isWebOps.value) return;
+  // Web Ops lists every event (deep links too) but edits only their own drafts.
+  if (e && !canManageEvent(e)) return;
   formError.value = '';
   boundForm.value = null;
   const start = new Date(Date.now() + 864e5);

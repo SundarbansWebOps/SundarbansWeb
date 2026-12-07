@@ -127,8 +127,9 @@
         <div>
           <p id="web-ops-title" class="adm-kicker">Web Ops</p>
           <p class="adm-note">
-            The web team sees the admin lounge house-wide, read-only, to check their work. The
-            WebAdmin adds members; any Super Admin can end access.
+            The web team sees the admin lounge house-wide to check their work. They draft events,
+            forms and notices and file requests; a Super Admin publishes and approves. The WebAdmin
+            adds members; any Super Admin can end access.
           </p>
         </div>
         <span class="adm-badge mari">{{ webOps.rows.length }} active</span>
