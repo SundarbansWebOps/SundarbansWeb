@@ -41,6 +41,12 @@ const routes = [
     meta: { member: true },
   },
   {
+    path: '/lounge/tutor',
+    name: 'LoungeTutor',
+    component: () => import('../pages/TutorPage.vue'),
+    meta: { member: true },
+  },
+  {
     path: '/lounge/forms/:id',
     name: 'LoungeForm',
     component: () => import('../pages/FormPage.vue'),
