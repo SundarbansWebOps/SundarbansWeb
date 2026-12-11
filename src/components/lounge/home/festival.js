@@ -37,3 +37,17 @@ export function diwaliOn(now = new Date(), search = location.search) {
   const offset = (today - Date.UTC(y, m - 1, d)) / DAY_MS;
   return offset >= -DAYS_BEFORE && offset <= DAYS_AFTER;
 }
+
+/* Christmas on the river (ChristmasLayer.vue, XmasTrim.vue): Santa's sleigh by the moon or
+   sun, fairy lights across the water, ornaments hung in the day sky, and the lantern, kite,
+   boat, mangrove and ticket dressed for it. 1 December to 1 January in India; it falls inside
+   winter (season.js), so the snow is already falling. ?christmas=1 forces it on (to preview it
+   any day), ?christmas=0 forces it off. */
+export function christmasOn(now = new Date(), search = location.search) {
+  const force = new URLSearchParams(search).get('christmas');
+  if (force === '1') return true;
+  if (force === '0') return false;
+  const ist = new Date(now.getTime() + IST_MS);
+  const month = ist.getUTCMonth();
+  return month === 11 || (month === 0 && ist.getUTCDate() === 1);
+}

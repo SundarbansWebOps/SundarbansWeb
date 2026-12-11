@@ -755,6 +755,18 @@ onBeforeUnmount(() => {
 }
 
 /* ---------- Sun and moon ---------- */
+/* Christmas (LoungeHome's .xmas, festival.js): ChristmasLayer paints a full moon and a plain
+   golden winter sun in their place, so the year-round sprites step aside (their glow, rays
+   and switch choreography stay). By day the sky holds Christmas ornaments, not everyone's
+   kites; their lanterns still float on the water by night. */
+.xmas .sun,
+.xmas .moon {
+  visibility: hidden;
+}
+:root[data-theme='light'] .xmas .fb-k {
+  visibility: hidden;
+}
+
 .sky {
   position: absolute;
   left: var(--sx);

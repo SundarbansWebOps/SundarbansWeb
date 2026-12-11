@@ -13,6 +13,7 @@
     class="home"
     :class="{
       phone,
+      xmas: christmas,
       intro: phase === 'intro',
       'from-door': fromDoor,
       arrive: phase === 'arrive',
@@ -28,10 +29,17 @@
           :visible="heroOn"
           :class="phase && !fromDoor ? `is-${phase}` : ''"
         />
-        <div class="h-mangrove"><Mangrove :phone="phone" :calm="calm" :visible="heroOn" /></div>
+        <ChristmasLayer v-if="ChristmasLayer" :phone="phone" :delay="festiveDelay" />
+        <div class="h-mangrove">
+          <Mangrove :phone="phone" :calm="calm" :visible="heroOn"
+            ><XmasTrim v-if="XmasTrim" kind="mangrove"
+          /></Mangrove>
+        </div>
         <div ref="boatEl" class="h-boat">
           <div class="h-boat-in">
-            <RiverBoat tappable :lamp-delay="lampDelay" :catch-lamp="loadEntry === 'name'" />
+            <RiverBoat tappable :lamp-delay="lampDelay" :catch-lamp="loadEntry === 'name'"
+              ><XmasTrim v-if="XmasTrim" kind="boat"
+            /></RiverBoat>
           </div>
         </div>
         <div ref="ripHost" class="h-ripples"></div>
@@ -45,7 +53,10 @@
       <div class="h-mine">
         <div class="h-mine-in">
           <span class="h-refl" aria-hidden="true"><i></i><i></i><i></i></span>
-          <NameBeacon ref="beacon" :name="name" :lit="lit" string @name="openNameCard" />
+          <NameBeacon ref="beacon" :name="name" :lit="lit" string @name="openNameCard">
+            <template v-if="XmasTrim" #lantern><XmasTrim kind="lantern" /></template>
+            <template v-if="XmasTrim" #kite><XmasTrim kind="kite" /></template>
+          </NameBeacon>
         </div>
       </div>
 
@@ -84,7 +95,7 @@ import MooredBoats from './home/MooredBoats.vue';
 import NameBeacon from './home/NameBeacon.vue';
 import RiverBoat from './home/RiverBoat.vue';
 import { PLATE } from './home/art.js';
-import { diwaliOn } from './home/festival.js';
+import { christmasOn, diwaliOn } from './home/festival.js';
 import { animate, motionHeld, motionTimeout, onScreen, reduced, vLoop } from './home/motion.js';
 import { groupsSection } from './session.js';
 import { nameFlight, openNameCard, shownName } from './state.js';
@@ -107,6 +118,13 @@ const name = computed(() => shownName.value);
 const DiwaliLayer = diwaliOn()
   ? defineAsyncComponent(() => import('./home/DiwaliLayer.vue'))
   : null;
+/* Christmas (1 Dec to 1 Jan): the sky and river layer plus the trim on the lantern or kite, the
+   boat and the mangrove, fetched only inside the window. */
+const christmas = christmasOn();
+const ChristmasLayer = christmas
+  ? defineAsyncComponent(() => import('./home/ChristmasLayer.vue'))
+  : null;
+const XmasTrim = christmas ? defineAsyncComponent(() => import('./home/XmasTrim.vue')) : null;
 const heroOn = () => onScreen(heroEl.value);
 
 /* ---------- Geometry: the plate box, horizon and sun/moon, as px CSS variables ---------- */
