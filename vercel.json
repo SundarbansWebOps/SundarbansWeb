@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "https://load-balancer-demo-five.vercel.app/api/v1/:path*"
+    },
+    {
+      "source": "/api/visuals/:path*",
+      "destination": "https://load-balancer-demo-five.vercel.app/api/v1/visuals/:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
