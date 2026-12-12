@@ -7,6 +7,7 @@
     <NameBeacon :name="draft" />                       follows the theme
     <NameBeacon :name="draft" kind="lantern" :cta="false" :halo="false" />
   Size it with its wrapper's width (the box has the lantern's aspect ratio).
+  Slots #lantern and #kite: art laid over that paper in its pixel space (Home's Christmas trim).
   Emits: name (the chip, the crest, or Edit on the full-name tag), tap.
   Exposes: faceEl() (the name's element, for flights), light() (the lamp catches),
            kind (the shown object).
@@ -39,6 +40,7 @@
               alt=""
               draggable="false"
             />
+            <slot name="lantern" />
             <span
               v-if="words"
               ref="faceL"
@@ -66,6 +68,7 @@
               <path d="M100 0 C 78 38, 48 74, 0 100" pathLength="1" />
             </svg>
             <img class="nb-art" :src="KITE_MINE.src" data-art alt="" draggable="false" />
+            <slot name="kite" />
             <span
               v-if="words"
               ref="faceK"

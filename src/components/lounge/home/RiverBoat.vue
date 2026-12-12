@@ -29,6 +29,7 @@
           <source type="image/avif" :srcset="BOAT.avif[mode]" />
           <img :src="BOAT[mode]" data-art alt="" draggable="false" />
         </picture>
+        <slot />
       </span>
     </span>
     <span ref="reflEl" class="rb-refl" aria-hidden="true"><i></i><i></i><i></i></span>

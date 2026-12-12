@@ -4,6 +4,7 @@
 
 ## In progress / next
 
+- **Lounge Christmas theme — uncommitted.** Sleigh, river lights, day ornaments, dressed lantern/kite/boat/mangrove/ticket; 1 Dec–1 Jan IST, `?christmas=1|0`. See `sessions/2026-12-11.md`.
 - **Custom scrollbars (try)** — branch `feat/ui-custom-scrollbars`, worktree `../SundarbansWeb-wt/custom-scrollbars`. Public + Lounge scrollbars; Raja verifies locally, then ship. See `sessions/2026-11-20.md`.
 - **PAN BS registration — PRs #236–#239 merged (last `191eb54`), migration `20261120180000_panbs_registration_invite.sql` live.** Guests get the form's WhatsApp invite as the last step; signed-in Register opens the Lounge form. Open question for Raja: show the invite on "Already registered" too (today only a fresh registration returns it).
 - **Lounge winter season — PR #235 merged (`e93da1d`).** Next: Raja is weighing a site-wide winter theme (public site deferred so far); decide scope before building. See `sessions/2026-11-19.md`.

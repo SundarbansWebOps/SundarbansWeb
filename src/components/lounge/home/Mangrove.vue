@@ -11,6 +11,7 @@
       <source type="image/avif" :srcset="MANGROVE.avif[mode]" />
       <img :src="MANGROVE[mode]" data-art alt="" draggable="false" decoding="async" />
     </picture>
+    <slot />
     <!-- The mud bank the tree stands in: it runs in from the right edge of the screen, the
          stilt roots sink into it and breathing roots poke up through it. Drawn over the
          sprite's root ends, in the roots' own colours (day browns, night plums). -->
