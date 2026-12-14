@@ -299,23 +299,23 @@ const bulbs = computed(() => {
   return out;
 });
 
-/* [x % of the hero, thread length as a fraction of the sky, kind, sway period]: clear of your
-   kite, the sun and the ticket. */
+/* [x % of the hero, thread length as a fraction of the sky, kind, sway period]: clear of every
+   kite (yours and the house's, phone to wide), the sun and the ticket. */
 const DESK = [
   [5.5, 0.5, 'red', 5.2],
-  [12, 0.24, 'star', 6.1],
+  [13.5, 0.24, 'star', 6.1],
   [19, 0.66, 'bell', 5.6],
-  [24, 0.34, 'star', 6.6],
-  [50, 0.2, 'green', 5.9],
+  [26.5, 0.34, 'star', 6.6],
+  [53, 0.2, 'green', 5.9],
   [56, 0.4, 'star', 6.3],
   [72.5, 0.42, 'drop', 5.5],
   [92, 0.64, 'bell', 6.0],
-  [95.5, 0.28, 'star', 5.7],
+  [97, 0.28, 'star', 5.7],
 ];
 const PHONE = [
-  [7, 0.42, 'red', 5.2],
-  [17, 0.22, 'star', 6.1],
-  [93, 0.62, 'star', 5.6],
+  [25, 0.42, 'red', 5.2],
+  [66, 0.15, 'star', 6.1],
+  [93, 0.5, 'star', 5.6],
 ];
 const hangs = computed(() =>
   (props.phone ? PHONE : DESK).map(([x, len, k, sd]) => ({ x, len, k, sd }))
