@@ -3,12 +3,13 @@
   changing it, inside the scene: over the sky and the water, under the boat, the mangrove and
   your lantern or kite. Five pieces:
   - A plain golden winter sun by day, in place of the painted sun face (HomeWorld hides the
-    sprite and everyone's kites over Christmas; its glow and turning rays stay).
+    sprite over Christmas; its glow and turning rays stay).
   - A full moon for Christmas Eve, painted over the year-round crescent (HomeWorld's moon and
     the plate's): a cream disc with soft seas and craters and a wide glow. Night only; it
     swings away with the moon at daybreak and returns at nightfall.
   - Santa's sleigh and four reindeer, by night only (Santa does not fly by day): dark against
-    the moon, with a trail of gold dust. It glides in across the sky once per page load, then
+    the moon, with a trail of gold dust. It glides in across the sky once per page load (at
+    the first nightfall when the page opens by day), then
     rides at the moon on a slow bob; the reindeer's legs gallop, through a few moonlit cloud
     wisps (behind it and in front of the runners) drifting on their own. It fades at daybreak
     and comes back at nightfall, like the stars.
@@ -672,7 +673,8 @@ const hangs = computed(() =>
 :root[data-theme='light'] .xm-sleigh * {
   animation-play-state: paused;
 }
-.xm-sleigh.fly {
+/* Night only: by day the glide's keyframes would override the opacity 0 above. */
+:root[data-theme='dark'] .xm-sleigh.fly {
   animation: xm-glide 3400ms var(--ease-out) var(--xm-d) backwards;
 }
 @keyframes xm-glide {

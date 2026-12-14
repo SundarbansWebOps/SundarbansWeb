@@ -118,7 +118,7 @@ const name = computed(() => shownName.value);
 const DiwaliLayer = diwaliOn()
   ? defineAsyncComponent(() => import('./home/DiwaliLayer.vue'))
   : null;
-/* Christmas (1 Dec to 1 Jan): the sky and river layer plus the trim on the lantern or kite, the
+/* Christmas (20 to 28 Dec): the sky and river layer plus the trim on the lantern or kite, the
    boat and the mangrove, fetched only inside the window. */
 const christmas = christmasOn();
 const ChristmasLayer = christmas
