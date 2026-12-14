@@ -3,7 +3,7 @@
   changing it, inside the scene: over the sky and the water, under the boat, the mangrove and
   your lantern or kite. Five pieces:
   - A plain golden winter sun by day, in place of the painted sun face (HomeWorld hides the
-    sprite over Christmas; its glow and turning rays stay).
+    sprite and everyone's kites over Christmas; its glow and turning rays stay).
   - A full moon for Christmas Eve, painted over the year-round crescent (HomeWorld's moon and
     the plate's): a cream disc with soft seas and craters and a wide glow. Night only; it
     swings away with the moon at daybreak and returns at nightfall.
@@ -299,23 +299,23 @@ const bulbs = computed(() => {
   return out;
 });
 
-/* [x % of the hero, thread length as a fraction of the sky, kind, sway period]: clear of every
-   kite (yours and the house's, phone to wide), the sun and the ticket. */
+/* [x % of the hero, thread length as a fraction of the sky, kind, sway period]: clear of your
+   kite, the sun and the ticket. */
 const DESK = [
   [5.5, 0.5, 'red', 5.2],
-  [13.5, 0.24, 'star', 6.1],
+  [12, 0.24, 'star', 6.1],
   [19, 0.66, 'bell', 5.6],
-  [26.5, 0.34, 'star', 6.6],
-  [53, 0.2, 'green', 5.9],
+  [24, 0.34, 'star', 6.6],
+  [50, 0.2, 'green', 5.9],
   [56, 0.4, 'star', 6.3],
   [72.5, 0.42, 'drop', 5.5],
   [92, 0.64, 'bell', 6.0],
-  [97, 0.28, 'star', 5.7],
+  [95.5, 0.28, 'star', 5.7],
 ];
 const PHONE = [
-  [25, 0.42, 'red', 5.2],
-  [66, 0.15, 'star', 6.1],
-  [93, 0.5, 'star', 5.6],
+  [7, 0.42, 'red', 5.2],
+  [17, 0.22, 'star', 6.1],
+  [93, 0.62, 'star', 5.6],
 ];
 const hangs = computed(() =>
   (props.phone ? PHONE : DESK).map(([x, len, k, sd]) => ({ x, len, k, sd }))
