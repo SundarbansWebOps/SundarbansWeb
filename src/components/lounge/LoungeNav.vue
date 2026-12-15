@@ -19,6 +19,7 @@
         <a href="#/lounge?view=events" :aria-current="view === 'events' ? 'page' : undefined"
           >Events</a
         >
+        <a href="#/lounge/tutor">AI Tutor</a>
         <a class="lnav-site" href="#/" aria-label="Back to the website">
           <span>Website</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
@@ -88,6 +89,10 @@
     <a href="#/lounge?view=events" :aria-current="view === 'events' ? 'page' : undefined">
       <LineIcon name="cal" />
       <span>Events</span>
+    </a>
+    <a href="#/lounge/tutor">
+      <LineIcon name="spark" />
+      <span>AI Tutor</span>
     </a>
     <a href="#/">
       <LineIcon name="door" />
@@ -518,7 +523,7 @@ html:where(.lounge-active).vt-page .lnav-strip {
     inset: auto 0 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--bg) 92%, transparent);

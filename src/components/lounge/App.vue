@@ -39,6 +39,7 @@
   <FormDialog v-if="formOpen" :form="formOpen" @close="formOpen = null" />
   <CertificatesPopup v-if="certsOpen" :start="certStart" @close="certsOpen = false" />
   <NoticesPanel v-if="noticesOpen" :focus="noticeFocus" @close="noticesOpen = false" />
+  <TutorFloatingLauncher v-if="showHome" />
 </template>
 
 <script setup>
@@ -52,6 +53,7 @@ import NoticesPanel from './NoticesPanel.vue';
 import ProfileEdit from './ProfileEdit.vue';
 import ProfileMenu from './ProfileMenu.vue';
 import RegionSelect from './RegionSelect.vue';
+import TutorFloatingLauncher from '../tutor/TutorFloatingLauncher.vue';
 import { member } from './fixtures.js';
 import { errorText } from '../../lib/auth.js';
 import { formById } from './session.js';
