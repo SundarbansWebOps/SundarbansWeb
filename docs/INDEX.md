@@ -50,5 +50,6 @@
 | sessions/2026-10-16.md                                                                 | Contributors board moved to the bottom of Teams with Codex pat art and firefly motion; /contributors redirects                                               |
 | sessions/2026-10-17.md                                                                 | Legacy Board portrait repair, corrected year assignments, complete photo grid and verification                                                               |
 | sessions/2026-10-19.md                                                                 | Admin prototype port, overview data limits, palette restoration and consolidated navigation                                                                  |
+| sessions/2026-12-15.md | Lounge Christmas art preview on the reviewed PR #255 branch |
 | sessions/                                                                              | One append-only log per day                                                                                                                                  |
 | ../design/landing-concepts-2026-09-13/README.md                                        | Five replacement homepage viewport concepts, exact imagegen prompts, corrected scope; awaiting selection                                                     |

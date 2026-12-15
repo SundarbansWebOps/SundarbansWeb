@@ -54,11 +54,25 @@
         <span class="tk-no">No. {{ serial }}</span>
       </div>
     </article>
+    <!-- Christmas: holly pinned to the ticket's corners (outside the masked paper). -->
+    <template v-if="HollySprig">
+      <svg
+        v-for="c in ['tl', 'bl', 'br']"
+        :key="c"
+        class="tk-holly"
+        :class="c"
+        viewBox="-30 -30 60 60"
+        aria-hidden="true"
+      >
+        <HollySprig :r="c === 'tl' ? -30 : c === 'bl' ? 200 : 150" :s="1.25" />
+      </svg>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, defineAsyncComponent } from 'vue';
+import { christmasOn } from './festival.js';
 import { vLoop } from './motion.js';
 import {
   clock as now,
@@ -71,6 +85,9 @@ import {
   until,
   whenOf,
 } from '../events.js';
+
+/* Christmas (festival.js): holly on the corners, fetched only inside the window. */
+const HollySprig = christmasOn() ? defineAsyncComponent(() => import('./HollySprig.vue')) : null;
 
 /* Minutes are enough (events.js's minute clock): seconds ticking in the periphery is the
    most distracting thing on B's Home. */
@@ -102,6 +119,26 @@ function scope(e) {
   transform: rotate(-0.8deg);
   transform-origin: 20% 100%;
   transition: transform 360ms var(--ease-out);
+}
+.tk-holly {
+  position: absolute;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  overflow: visible;
+  pointer-events: none;
+}
+.tk-holly.tl {
+  left: -14px;
+  top: -16px;
+}
+.tk-holly.bl {
+  left: -12px;
+  bottom: -16px;
+}
+.tk-holly.br {
+  right: 44px;
+  bottom: -18px;
 }
 .tkw:hover {
   transform: rotate(0deg) translate3d(0, -3px, 0);
