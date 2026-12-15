@@ -5,7 +5,7 @@
   - A plain golden winter sun by day, in place of the painted sun face (HomeWorld hides the
     sprite and everyone's kites over Christmas; its glow and turning rays stay).
   - A full moon for Christmas Eve, painted over the year-round crescent (HomeWorld's moon and
-    the plate's): a cream disc with soft seas and craters and a wide glow. Night only; it
+    the plate's): a pearl disc with a gilded petal border and a wide glow. Night only; it
     swings away with the moon at daybreak and returns at nightfall.
   - Santa's sleigh and four reindeer, by night only (Santa does not fly by day): dark against
     the moon, with a trail of gold dust. It glides in across the sky once per page load (at
@@ -43,28 +43,17 @@
     <div class="xm-moon" :class="{ rise: firstVisit }">
       <svg viewBox="-50 -50 100 100">
         <defs>
-          <radialGradient id="xm-moon-face" cx="0.42" cy="0.38" r="0.62">
-            <stop offset="0" stop-color="#fdf4dc" />
-            <stop offset="0.68" stop-color="#f0e0b6" />
-            <stop offset="1" stop-color="#d6bd8a" />
+          <radialGradient id="xm-moon-face" cx=".4" cy=".35" r=".68">
+            <stop stop-color="#fffce3" />
+            <stop offset=".72" stop-color="#ffedbe" />
+            <stop offset="1" stop-color="#efb962" />
           </radialGradient>
         </defs>
-        <circle class="mn-face" r="49" fill="url(#xm-moon-face)" />
-        <g class="mn-sea">
-          <ellipse cx="-14" cy="-12" rx="16" ry="11" transform="rotate(-20 -14 -12)" />
-          <ellipse cx="12" cy="-19" rx="10" ry="7.5" />
-          <ellipse cx="16" cy="9" rx="14" ry="9.5" transform="rotate(25 16 9)" />
-          <ellipse cx="-8" cy="17" rx="12" ry="7.5" />
-          <ellipse cx="-29" cy="6" rx="6.5" ry="9" />
-        </g>
-        <g class="mn-crater">
-          <circle cx="23" cy="-4" r="4" />
-          <circle cx="-20" cy="-24" r="3" />
-          <circle cx="4" cy="27" r="3.4" />
-          <circle cx="-31" cy="19" r="2.4" />
-          <circle cx="31" cy="21" r="2.2" />
-          <circle cx="7" cy="-35" r="2.6" />
-          <circle cx="-3" cy="2" r="1.8" />
+        <circle r="49" fill="url(#xm-moon-face)" stroke="#ffe4a1" />
+        <circle r="40" fill="none" stroke="#bc792f" stroke-width=".65" />
+        <g v-for="n in 32" :key="n" :transform="`rotate(${n * 11.25})`">
+          <path d="M0-41Q-6-45 0-48Q6-45 0-41Z" fill="#fff8d2" stroke="#aa6423" stroke-width=".7" />
+          <circle cx="4.3" cy="-44" r="1.1" fill="#9b5726" />
         </g>
       </svg>
     </div>
@@ -91,6 +80,28 @@
 
     <!-- Ornaments on threads (day) -->
     <div class="xm-hang">
+      <svg width="100%" height="36" class="xm-pine">
+        <defs>
+          <pattern id="xm-festoon" width="180" height="36" patternUnits="userSpaceOnUse">
+            <path d="M0 0Q90 40 180 0" fill="none" stroke="#173e26" stroke-width="10" />
+            <g
+              v-for="n in 30"
+              :key="n"
+              :transform="`translate(${n * 6 - 3} ${20 * (1 - ((n - 15.5) / 15) ** 2)}) rotate(${(15 - n) * 1.6})`"
+            >
+              <path
+                d="M-10-10Q-7 1 7 2Q-1-9-10-10ZM-9 10Q-7 0 7 0Q1 10-9 10Z"
+                :fill="n % 2 ? '#547b34' : '#295534'"
+                stroke="#143626"
+              />
+              <circle v-if="n % 3 === 0" r="2.6" fill="#ffcf51" stroke="#663413" />
+            </g>
+            <path :d="BOW" transform="translate(90 19) scale(1.2)" class="o-red" />
+            <circle cx="90" cy="19" r="3" fill="#ffca51" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="36" fill="url(#xm-festoon)" />
+      </svg>
       <span
         v-for="(o, i) in hangs"
         :key="i"
@@ -375,15 +386,13 @@ const hangs = computed(() =>
 }
 
 /* ---------- The full moon (night) ---------- */
-/* Centred on HomeWorld's sky body (--sx/--sy/--ss), a quarter larger than it, as a full Christmas moon, covering the crescent sprite
-   and the plate's painted one. */
 .xm-moon {
   position: absolute;
   left: var(--sx, 80%);
-  top: var(--sy, 90px);
-  width: calc(var(--ss, 150px) * 1.25);
-  height: calc(var(--ss, 150px) * 1.25);
-  margin: calc(var(--ss, 150px) * -0.625) 0 0 calc(var(--ss, 150px) * -0.625);
+  top: max(var(--sy, 90px), calc(var(--ss, 150px) * 0.5 + 6px));
+  width: var(--ss, 150px);
+  aspect-ratio: 1;
+  margin: calc(var(--ss, 150px) * -0.5) 0 0 calc(var(--ss, 150px) * -0.5);
   transition:
     opacity 600ms linear 350ms,
     transform 900ms var(--ease-swing) 350ms;
@@ -406,19 +415,6 @@ const hangs = computed(() =>
   width: 100%;
   height: 100%;
   overflow: visible;
-}
-.mn-face {
-  stroke: #c9ad78;
-  stroke-width: 0.8;
-}
-.mn-sea ellipse {
-  fill: #c7ae82;
-  opacity: 0.5;
-}
-.mn-crater circle {
-  fill: #e6d4a8;
-  stroke: #bfa271;
-  stroke-width: 0.7;
 }
 /* Daybreak: it goes with the moon (HomeWorld's spin-away), quickly. */
 :root[data-theme='light'] .xm-moon {
@@ -545,6 +541,9 @@ const hangs = computed(() =>
   position: absolute;
   inset: 0 0 auto 0;
   height: var(--hz, 40%);
+}
+:root[data-theme='dark'] .xm-pine {
+  display: none;
 }
 .xm-orn {
   position: absolute;

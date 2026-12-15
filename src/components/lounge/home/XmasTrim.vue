@@ -4,8 +4,8 @@
     kind="lantern"  holly crown on the cap, a ring of lights round the foot (lit by night)
     kind="kite"     a pine wreath round the diamond, bows top and bottom, a bell on a tassel
     kind="boat"     Santa's hat on the boatman, garland swags and bows along the gunwale
-    kind="mangrove" baubles hung from the branch tips
-  Static art: the only loop is the lantern lights' slow twinkle by night (paused off screen
+    kind="mangrove" bows, baubles and warm lights across the canopy
+  Static art: the only loop is the lights’ slow twinkle by night (paused off screen
   with the hero, off for reduced motion and lite).
 -->
 <template>
@@ -96,7 +96,27 @@
     </template>
 
     <template v-else-if="kind === 'mangrove'">
-      <g v-for="(b, i) in TREE_BAUBLES" :key="i" :transform="`translate(${b[0]} ${b[1]})`">
+      <g v-for="(strand, row) in treeLights" :key="row">
+        <polyline :points="strand.join(' ')" fill="none" stroke="#653c1a" stroke-width="5" />
+        <g v-for="([x, y], i) in strand" :key="i" :transform="`translate(${x} ${y})`">
+          <path
+            v-if="i === 0 || i === strand.length - 1"
+            :d="BOW"
+            class="xt-bow"
+            transform="scale(2.6)"
+          />
+          <g v-else class="c2">
+            <circle class="xt-glow" r="31" :style="{ '--i': i }" />
+            <circle class="xt-bulb" r="10" />
+            <circle r="6" fill="#fff6ca" />
+          </g>
+        </g>
+      </g>
+      <g
+        v-for="(b, i) in TREE_BAUBLES"
+        :key="i"
+        :transform="`translate(${b[0]} ${b[1]}) scale(1.5)`"
+      >
         <path class="xt-thread" d="M0 -26V-12" />
         <rect class="xt-cap" x="-4" y="-14" width="8" height="5" rx="1" />
         <circle :class="['xt-ball', b[2]]" r="13" />
@@ -179,6 +199,7 @@ const kiteBaubles = [
 ];
 
 /* Branch tips of the sundari (mangrove-*.webp, in its 640 x 1047 box). */
+const treeLights = [swag([152, 90], [488, 60], 94, 9), swag([62, 238], [568, 213], 100, 13)];
 const TREE_BAUBLES = [
   [84, 352, 'red'],
   [186, 232, 'gold'],
@@ -296,7 +317,7 @@ const TREE_BAUBLES = [
   stroke-width: 1.8;
 }
 
-/* Lantern lights: red, green, gold, ice. Lit by night; painted beads by day. */
+/* Lantern and tree lights: red, green, gold, ice. Lit by night; painted beads by day. */
 .c0 {
   --c: #e2412f;
 }
