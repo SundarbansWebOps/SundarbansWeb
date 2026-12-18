@@ -186,9 +186,39 @@ export function isRecruitmentVisibleToMember(form, now = Date.now()) {
   const state = recruitmentState(form, now);
   return state !== 'preview-draft' && state !== 'preview-closed';
 }
+// A form link carries the form's full UUID. Chat apps that fold long messages ("Read more")
+// can cut it short; a prefix is never resolved to a form, so it only ever shows recovery help.
+const FORM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isFormUuid = (value) => typeof value === 'string' && FORM_UUID.test(value);
+
+// Who can open a form, from its placement: shown live in the admin editor. `community` is the
+// lookup row ({ name, members_only }), `region` the region's name.
+export function formAudienceSummary({ scope, kind, community, region, cohorts } = {}) {
+  let who = 'All Sundarbans members';
+  if (scope === 'event') who = 'Event registrants / audience';
+  else if (scope === 'region') who = `${region || 'Region'} members only`;
+  else if (scope === 'community' && community?.members_only) {
+    who = `${community.name} community members only`;
+  }
+  const hasCohorts = Array.isArray(cohorts) && cohorts.length > 0;
+  if (hasCohorts) who += ', filtered by selected cohorts';
+  let review = '';
+  if (scope === 'community' && kind === 'recruitment' && community) {
+    const applicants = community.members_only
+      ? hasCohorts
+        ? `Eligible ${community.name} community members`
+        : `${community.name} community members`
+      : hasCohorts
+        ? 'Sundarbans members in the selected cohorts'
+        : 'All Sundarbans members';
+    review = `${applicants} can apply; ${community.name} heads review applications.`;
+  }
+  return { who, review };
+}
+
 export function formUnavailableMessage(form, regionId, cohort) {
   if (!form) {
-    return 'This form is unavailable to your account. It may be unpublished or restricted to another region or cohort.';
+    return 'We couldn’t find this form. It may be closed, unpublished, or restricted to another region or cohort.';
   }
   if (form.archived_at) return 'This form is archived.';
   if (!form.published_at) return 'This form is not published.';

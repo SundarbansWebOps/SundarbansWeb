@@ -16,28 +16,52 @@
       <figure v-if="form?.banner_url" class="banner">
         <img :src="form.banner_url" :alt="form.banner_alt || ''" decoding="async" />
       </figure>
-      <header class="head">
+      <header v-if="form" class="head">
         <div class="head-top">
           <div>
             <p class="kicker">{{ isRecruitment ? 'Recruitment' : 'House form' }}</p>
-            <h1>{{ form?.group_label || form?.title || 'Form' }}</h1>
+            <h1>{{ form.group_label || form.title }}</h1>
           </div>
-          <ShareLink v-if="form" :to="formShareTo(form)" :label="form.group_label || form.title" />
+          <ShareLink :to="formShareTo(form)" :label="form.group_label || form.title" />
         </div>
-        <p class="sub">
-          {{
-            form?.group_purpose ||
-            form?.description ||
-            'Signed-in members only. Answers are saved on your account.'
-          }}
+        <p v-if="form.group_purpose || form.description" class="sub">
+          {{ form.group_purpose || form.description }}
         </p>
       </header>
 
       <p v-if="loadError" class="msg err" role="alert">{{ loadError }}</p>
       <p v-else-if="!ready" class="msg" role="status">Opening the form…</p>
-      <p v-else-if="!form" class="msg err" role="alert">
-        {{ unavailableMessage }}
-      </p>
+      <section
+        v-else-if="!form"
+        class="lost rise"
+        style="--i: 0"
+        aria-labelledby="form-lost-heading"
+      >
+        <svg class="lost-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="lost-disc" cx="32" cy="32" r="30" />
+          <path class="lost-link" d="M16 24h4a8 8 0 0 1 0 16h-4a8 8 0 0 1 0-16z" />
+          <path class="lost-link cut" d="M42 24h4a8 8 0 0 1 0 16h-4a8 8 0 0 1 0-16z" />
+          <path class="lost-snap" d="M31 13v6M24.5 15.5l2.5 4.5M37.5 15.5l-2.5 4.5" />
+        </svg>
+        <div class="lost-body">
+          <p class="kicker">{{ badLink ? 'Form link' : 'House form' }}</p>
+          <h1 id="form-lost-heading" class="lost-h">
+            {{ badLink ? 'This form link looks incomplete' : 'Form not found' }}
+          </h1>
+          <p v-if="badLink" class="lost-text">
+            Long messages in WhatsApp and other chats fold behind <em>Read more</em>, and a folded
+            message can cut a link in half. Expand the original message and open the full link, or
+            find the open forms in the Lounge.
+          </p>
+          <p v-else class="lost-text">{{ unavailableMessage }}</p>
+          <div class="acts">
+            <RouterLink class="go" :to="{ path: '/lounge', query: { room: 'recruitment' } }"
+              >Browse recruitment</RouterLink
+            >
+            <RouterLink class="ghost" to="/lounge">Back to the Lounge</RouterLink>
+          </div>
+        </div>
+      </section>
 
       <form v-else :key="form.id" class="slip" novalidate @submit.prevent="send">
         <p v-if="rejected" class="msg" role="status">
@@ -92,7 +116,7 @@
         </p>
         <p v-else-if="locked && inviteError && addState !== 'added'" class="msg err" role="alert">
           {{ inviteError }}
-          <button class="text-action" type="button" @click="loadInvite">Try again</button>
+          <button class="text-action" type="button" @click="loadInvite()">Try again</button>
         </p>
         <p
           v-else-if="locked && form.form_kind === 'group' && addState !== 'added'"
@@ -146,7 +170,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
 import { theme } from '../components/lounge/state.js';
 import { setTheme, theme as siteTheme } from '../lib/theme.js';
@@ -169,6 +193,7 @@ import {
   formShareTo,
   formUnavailableMessage,
   groupAddState,
+  isFormUuid,
   isLocked,
   reviewOf,
 } from '../lib/lounge.js';
@@ -189,7 +214,13 @@ const inviteError = ref('');
 const questions = ref(null);
 const uploadsBusy = computed(() => questions.value?.uploadsBusy ?? false);
 
-const form = computed(() => formById(route.params.id));
+/* A link cut short (a folded chat message) or with no id never names a form: it gets recovery
+   help straight away, with no Lounge load and no guess at which form the prefix meant. */
+const formId = computed(() =>
+  typeof route.params.id === 'string' ? route.params.id.trim().toLowerCase() : ''
+);
+const badLink = computed(() => !isFormUuid(formId.value));
+const form = computed(() => (badLink.value ? null : formById(formId.value)));
 const isRecruitment = computed(() => form.value?.form_kind === 'recruitment');
 /* Submitted and not rejected: final. A rejected response can be filled in again. */
 const locked = computed(() => isLocked(form.value));
@@ -225,52 +256,96 @@ onBeforeUnmount(() => {
   root.dataset.theme = siteTheme.value;
 });
 
-onMounted(async () => {
+let loadToken = 0;
+
+/* Rerun when the id changes in place: pasting the full link over a cut one in the same tab is a
+   same-page hash change, so the page is not mounted again. */
+watch(formId, load, { immediate: true });
+
+async function load() {
+  const token = ++loadToken;
+  savePhone.value = false;
+  submitting.value = false;
+  error.value = '';
+  done.value = false;
+  invite.value = '';
+  inviteError.value = '';
+  loadError.value = '';
+  if (badLink.value) {
+    ready.value = true;
+    return;
+  }
   if (!auth.session || !auth.profile) return;
+  ready.value = false;
   try {
     // Also refresh a cached Lounge that predates this form opening (say, arriving from Register
     // on the Events page after visiting the Lounge earlier).
     if (!lounge.ready || !canSubmit.value) await hydrateLounge();
-    if (locked.value) await loadInvite();
+    if (token !== loadToken) return;
+    if (locked.value) await loadInvite(token);
   } catch (err) {
+    if (token !== loadToken) return;
     loadError.value = errorText(err);
   } finally {
-    ready.value = true;
+    if (token === loadToken) ready.value = true;
+  }
+}
+
+watch(locked, (nowLocked, wasLocked) => {
+  if (
+    nowLocked &&
+    !wasLocked &&
+    ready.value &&
+    !submitting.value &&
+    !badLink.value &&
+    !invite.value
+  ) {
+    loadInvite();
   }
 });
 
-async function loadInvite() {
-  if (!locked.value) return;
+async function loadInvite(token = loadToken) {
+  if (!locked.value || !form.value) return;
   inviteError.value = '';
   try {
-    invite.value = (await fetchInvite(form.value.id)) || '';
+    const next = (await fetchInvite(form.value.id)) || '';
+    if (token !== loadToken) return;
+    invite.value = next;
   } catch (err) {
+    if (token !== loadToken) return;
     inviteError.value = errorText(err) || 'The invite could not be loaded.';
   }
 }
+
+let submitSeq = 0;
+const latestSubmitByForm = new Map();
 
 async function send() {
   if (submitting.value || uploadsBusy.value || !form.value || locked.value || !canSubmit.value)
     return;
   if (!questions.value?.isLast) return questions.value?.next();
-  if (!(await questions.value.validate())) return;
+  const token = loadToken;
+  const targetId = form.value.id;
+  const key = targetId.toLowerCase();
+  const seq = ++submitSeq;
+  latestSubmitByForm.set(key, seq);
+  if (!(await questions.value.validate()) || token !== loadToken) return;
   submitting.value = true;
   error.value = '';
   try {
-    const result = await submitLoungeForm(
-      form.value.id,
-      questions.value.answers(),
-      savePhone.value
-    );
+    const result = await submitLoungeForm(targetId, questions.value.answers(), savePhone.value);
+    if (formId.value !== key || latestSubmitByForm.get(key) !== seq) return;
     done.value = true;
     invite.value = result?.invite_url || '';
     if (!invite.value && result?.response_id) {
-      await loadInvite();
+      await loadInvite(loadToken);
     }
   } catch (err) {
-    error.value = errorText(err);
+    if (formId.value === key && latestSubmitByForm.get(key) === seq) {
+      error.value = errorText(err);
+    }
   } finally {
-    submitting.value = false;
+    if (token === loadToken) submitting.value = false;
   }
 }
 </script>
@@ -384,6 +459,75 @@ h1 {
   font-size: 17px;
   line-height: 1.45;
   white-space: pre-line;
+}
+.lost {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px 22px;
+  align-items: start;
+  padding: 26px 28px 24px;
+  border: var(--kw) solid var(--keyline);
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--t-1);
+  box-shadow: var(--sheet-shadow);
+}
+.lost-mark {
+  width: 64px;
+  height: 64px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lost-disc {
+  fill: var(--paper-2);
+  stroke: var(--keyline);
+  stroke-width: 1.5;
+}
+.lost-link {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.lost-link.cut {
+  stroke: var(--t-3);
+  stroke-dasharray: 4 4;
+}
+.lost-snap {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.lost-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.lost-body .kicker {
+  margin: 0;
+  color: var(--accent);
+}
+.lost-h {
+  font-size: clamp(26px, 3vw, 32px);
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.lost-text {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--t-2);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.lost-text em {
+  font-style: normal;
+  font-weight: 650;
+  color: var(--t-1);
+}
+.lost .acts {
+  margin-top: 6px;
+}
+.lost .ghost {
+  border-color: var(--keyline);
+  color: var(--t-1);
 }
 .slip {
   display: grid;
@@ -539,6 +683,14 @@ h1 {
 @media (max-width: 560px) {
   .banner {
     aspect-ratio: 16 / 9;
+  }
+  .lost {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 18px 20px;
+  }
+  .lost-mark {
+    width: 52px;
+    height: 52px;
   }
 }
 </style>

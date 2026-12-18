@@ -161,7 +161,10 @@ const isHead = computed(
 );
 const scopeOptions = computed(() =>
   [
-    (isSuperAdmin.value || isWebOps.value) && { value: 'house', label: 'Whole house' },
+    (isSuperAdmin.value || isWebOps.value) && {
+      value: 'house',
+      label: 'House (all Sundarbans members)',
+    },
     (isSuperAdmin.value || isRc.value) && { value: 'region', label: 'Region' },
     (isSuperAdmin.value || isHead.value) && { value: 'community', label: 'Community' },
   ].filter(Boolean)
@@ -186,7 +189,7 @@ const scopeOf = (n) => {
     return `${communityOf(n.community_id)} publisher · ${only || 'all matching house members'}`;
   }
   if (n.region_id) return `${regionOf(n.region_id)} members`;
-  return 'House-wide';
+  return 'All Sundarbans members';
 };
 const day = (iso) =>
   new Date(iso).toLocaleString('en-IN', {

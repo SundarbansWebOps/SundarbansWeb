@@ -1,7 +1,7 @@
 // Recruitment section on Lounge Home, role-gated Copy link, and AdminForms recruitment UX.
 // Supabase is mocked.
 import { test, expect } from '@playwright/test';
-import { mockSupabase } from './supabase-mock.js';
+import { callTo, mockSupabase, pick } from './supabase-mock.js';
 
 const ESPORTS_RECRUIT = 'b4f071c2-3155-404a-9ac2-a5293e97537c';
 const CULTURAL_RECRUIT = 'fcfd8fb1-fbdb-54e8-9ef6-d46f67615153';
@@ -328,7 +328,7 @@ test('AdminForms recruitment editor hides event/joins_community and offers Copy 
   await expect(dlg.getByText(/Short card title/)).toBeVisible();
 });
 
-test('leaving Lounge clears an open form and unavailable ?form links show an explanation', async ({
+test('leaving Lounge clears an open form and missing ?form links show a soft not-found notice', async ({
   page,
 }) => {
   await mockSupabase(page, {
@@ -356,7 +356,138 @@ test('leaving Lounge clears an open form and unavailable ?form links show an exp
 
   await page.goto('/#/lounge?form=00000000-0000-4000-8000-000000000099');
   await expect(page).toHaveURL(/\/#\/lounge\/forms\/00000000-0000-4000-8000-000000000099$/);
-  await expect(page.getByRole('alert')).toContainText('unavailable');
+  await expect(page.getByRole('heading', { name: 'Form not found' })).toBeVisible();
+  await expect(page.getByText('We couldn’t find this form.')).toBeVisible();
+  await expect(page.getByText(/unavailable to your account/)).toHaveCount(0);
+  await expect(page.getByText(/Signed-in members only/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Form', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Browse recruitment' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Back to the Lounge' })
+  ).toBeVisible();
+});
+
+// A WhatsApp message folded behind "Read more" cuts the link: the id is only a UUID prefix.
+const CUT_ID = 'b4f071c2-3155-404a';
+
+test('a cut-off form link shows recovery help and never opens the form it starts like', async ({
+  page,
+}) => {
+  await mockSupabase(page, {
+    data: {
+      list_lounge_forms: [
+        recruit(
+          ESPORTS_RECRUIT,
+          '🎮Sundarbans E-Sports Community | Core Fun Team Recruitment Form 2026-27'
+        ),
+      ],
+    },
+  });
+  const incomplete = page.getByRole('heading', { name: 'This form link looks incomplete' });
+
+  await page.goto(`/#/lounge/forms/${CUT_ID}`);
+  await expect(incomplete).toBeVisible();
+  await expect(page.getByText(/Read more/)).toBeVisible();
+  await expect(page.getByText(/Core Fun Team Recruitment/)).toHaveCount(0);
+  await expect(page.getByText(/Signed-in members only/)).toHaveCount(0);
+  await expect(page.getByText('House form', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/unavailable to your account|couldn’t find/)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // The shared ?form= link, cut the same way, lands on the same help.
+  await page.goto('/#/');
+  await page.goto(`/#/lounge?form=${CUT_ID}`);
+  await expect(page).toHaveURL(new RegExp(`/#/lounge/forms/${CUT_ID}$`));
+  await expect(incomplete).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // Cut right after /forms: still the help, not a 404.
+  await page.goto('/#/');
+  await page.goto('/#/lounge/forms');
+  await expect(incomplete).toBeVisible();
+
+  const browse = page.getByRole('link', { name: 'Browse recruitment' });
+  await expect(browse).toHaveAttribute('href', '#/lounge?room=recruitment');
+  await browse.click();
+  await expect(page.locator('#recruitment')).toBeVisible();
+  await expect(page.locator('#recruitment')).toContainText('Core Fun Team Recruitment');
+  await expect(page).toHaveURL(/\/#\/lounge$/);
+
+  // Pasting the full link over the cut one in the same tab opens the form.
+  await page.goto(`/#/lounge/forms/${CUT_ID}`);
+  await expect(incomplete).toBeVisible();
+  await page.goto(`/#/lounge/forms/${ESPORTS_RECRUIT}`);
+  await expect(incomplete).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Core Fun Team Recruitment/ })).toBeVisible();
+});
+
+test('AdminForms separates who manages a form from who can open it', async ({ page }) => {
+  await mockSupabase(page, {
+    as: 'sa',
+    data: {
+      list_events: [],
+      list_lounge_forms: [],
+      get_available_cohorts: { current: '26F3', next: '27F1', options: ['26F3', '27F1'] },
+    },
+  });
+  await page.goto('/#/admin?tab=forms');
+  await page.getByRole('button', { name: 'New form' }).click();
+  const dlg = page.getByRole('dialog', { name: 'New form' });
+  await expect(dlg.getByRole('heading', { name: 'Placement & ownership' })).toBeVisible();
+  await expect(dlg.getByRole('combobox', { name: 'Scope' })).toContainText(
+    'House (all Sundarbans members)'
+  );
+  await expect(dlg.getByText('Who can open it: All Sundarbans members')).toBeVisible();
+
+  await pick(dlg, 'Scope', 'Community');
+  await expect(dlg.getByRole('combobox', { name: 'Community' })).toContainText('E-Sports');
+  await expect(dlg.getByText('Who can open it: All Sundarbans members')).toBeVisible();
+  await pick(dlg, 'Form kind', 'Recruitment');
+  await expect(
+    dlg.getByText('All Sundarbans members can apply; E-Sports heads review applications.')
+  ).toBeVisible();
+
+  await pick(dlg, 'Scope', 'Region');
+  await expect(dlg.getByText('Who can open it: Patna members only')).toBeVisible();
+  await expect(dlg.getByText(/heads review applications/)).toHaveCount(0);
+});
+
+test('a Super Admin confirms before moving a saved form to another owner', async ({ page }) => {
+  const calls = await mockSupabase(page, {
+    as: 'sa',
+    data: {
+      list_events: [],
+      list_lounge_forms: [
+        recruit(ESPORTS_RECRUIT, 'E-Sports core team', { community_id: 1, can_manage: true }),
+      ],
+      save_lounge_form: ESPORTS_RECRUIT,
+      get_available_cohorts: { current: '26F3', next: '27F1', options: ['26F3', '27F1'] },
+    },
+  });
+  await page.goto('/#/admin?tab=forms');
+  const row = page.locator('.adm-row').filter({ hasText: 'E-Sports core team' });
+  await expect(row).toContainText('E-Sports community · all Sundarbans members');
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const dlg = page.locator('dialog[open]');
+  const warning = dlg.getByText(/E-Sports community Heads and Co-Heads will lose access/);
+  await expect(warning).toHaveCount(0);
+
+  await pick(dlg, 'Community', 'Technical');
+  await expect(warning).toBeVisible();
+  await expect(dlg.getByText(/to the Technical community/)).toBeVisible();
+
+  const saves = () => calls.filter((c) => c.path === '/rest/v1/rpc/save_lounge_form');
+  await dlg.getByRole('button', { name: 'Save changes' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Change who manages this form?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(saves()).toHaveLength(0);
+
+  await dlg.getByRole('button', { name: 'Save changes' }).click();
+  await confirm.getByRole('button', { name: 'Change owner and save' }).click();
+  const saved = JSON.parse((await callTo(calls, '/rest/v1/rpc/save_lounge_form')).body);
+  expect(saved.p_form).toMatchObject({ id: ESPORTS_RECRUIT, community_id: 2, region_id: null });
 });
 
 test('copied ?form link waits for initial region selection and closes cleanly', async ({
@@ -514,4 +645,231 @@ test('open dialog for a shared scheduled link unlocks in place after opens_at', 
   await page.clock.fastForward(31_000);
   await expect(dlg.getByRole('textbox', { name: 'Name' })).toBeVisible();
   await expect(dlg.getByRole('button', { name: 'Send' })).toBeVisible();
+});
+
+test('FormPage clears prior invites across forms, supports uppercase UUIDs, and recovers from failed hydration on cut links', async ({
+  page,
+}) => {
+  let failList = false;
+  await mockSupabase(page, {
+    data: {
+      list_lounge_forms: [
+        recruit(ESPORTS_RECRUIT, 'E-Sports Core Team', {
+          submitted: true,
+          review_status: 'pending',
+        }),
+        recruit(CULTURAL_RECRUIT, 'Cultural Core Team', {
+          submitted: false,
+          accepting_responses: true,
+        }),
+      ],
+      get_lounge_form_invite: ({ p_form_id }) =>
+        p_form_id === ESPORTS_RECRUIT ? 'https://chat.whatsapp.com/esports-invite' : null,
+    },
+  });
+  await page.route('**/rest/v1/rpc/list_lounge_forms', (route) =>
+    failList
+      ? route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Offline' }),
+        })
+      : route.fallback()
+  );
+
+  // Open submitted form A (loads invite), cut link, then open form B: B must not leak A's invite.
+  await page.goto(`/#/lounge/forms/${ESPORTS_RECRUIT}`);
+  await expect(page.getByRole('link', { name: /Open WhatsApp invite/i })).toBeVisible();
+
+  await page.goto(`/#/lounge/forms/${CUT_ID}`);
+  await expect(
+    page.getByRole('heading', { name: 'This form link looks incomplete' })
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open WhatsApp invite/i })).toHaveCount(0);
+
+  await page.goto(`/#/lounge/forms/${CULTURAL_RECRUIT.toUpperCase()}`);
+  await expect(page.getByRole('heading', { name: 'Cultural Core Team' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open WhatsApp invite/i })).toHaveCount(0);
+
+  // Uppercase ?form= links open cleanly too.
+  await page.goto(`/#/lounge?form=${CULTURAL_RECRUIT.toUpperCase()}`);
+  await expect(page.locator('dialog[open]')).toContainText('Cultural Core Team');
+
+  // Even when Lounge hydration would fail, a cut ?form= link lands on recovery help immediately.
+  failList = true;
+  await page.goto(`/#/lounge?form=${CUT_ID}`);
+  await expect(
+    page.getByRole('heading', { name: 'This form link looks incomplete' })
+  ).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('editing a standalone draft stays unlocked when previewing Bound to an event', async ({
+  page,
+}) => {
+  await mockSupabase(page, {
+    as: 'sa',
+    data: {
+      list_events: [
+        {
+          id: 'e9000000-0000-4000-8000-000000000001',
+          name: 'House Townhall',
+          description: 'Monthly catch-up.',
+          entry_mode: 'register',
+          published_at: '2026-10-01T00:00:00Z',
+          starts_at: '2099-01-01T10:00:00Z',
+          ends_at: '2099-01-01T12:00:00Z',
+          archive: false,
+          cancelled_at: null,
+        },
+      ],
+      list_lounge_forms: [
+        {
+          id: DRAFT_RECRUIT,
+          title: 'Standalone General Draft',
+          description: 'Draft note.',
+          form_kind: 'general',
+          community_id: null,
+          region_id: null,
+          event_id: null,
+          published_at: null,
+          opens_at: null,
+          closes_at: null,
+          is_open: true,
+          joins_community: false,
+          can_manage: true,
+          fields: baseFields,
+        },
+      ],
+      get_available_cohorts: { current: '26F3', next: '27F1', options: ['26F3', '27F1'] },
+    },
+  });
+
+  await page.goto('/#/admin?tab=forms');
+  const row = page.locator('.adm-row').filter({ hasText: 'Standalone General Draft' });
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const dlg = page.locator('dialog[open]');
+
+  await pick(dlg, 'Scope', 'Bound to an event');
+  await expect(dlg.getByRole('combobox', { name: 'Scope' })).toBeEnabled();
+  await expect(dlg.getByRole('combobox', { name: 'Event' })).toBeEnabled();
+
+  await pick(dlg, 'Scope', 'Community');
+  await expect(dlg.getByRole('combobox', { name: 'Community' })).toBeVisible();
+});
+
+test('FormPage invite Try again works and a delayed submit cannot overwrite the next form', async ({
+  page,
+}) => {
+  let inviteFails = true;
+  let esportsSubmitted = false;
+  let markStarted;
+  let releaseSubmit;
+  const submitStarted = new Promise((resolve) => {
+    markStarted = resolve;
+  });
+  const submitPending = new Promise((resolve) => {
+    releaseSubmit = resolve;
+  });
+
+  await mockSupabase(page, {
+    data: {
+      list_lounge_forms: () => [
+        recruit(ESPORTS_RECRUIT, 'E-Sports Core Team', {
+          submitted: esportsSubmitted,
+          review_status: esportsSubmitted ? 'pending' : null,
+          accepting_responses: true,
+        }),
+        recruit(CULTURAL_RECRUIT, 'Cultural Core Team', {
+          submitted: false,
+          accepting_responses: true,
+        }),
+        recruit(SCHEDULED_RECRUIT, 'Editorial Team Recruitment', {
+          submitted: true,
+          review_status: 'pending',
+        }),
+      ],
+    },
+  });
+  await page.route('**/rest/v1/rpc/get_lounge_form_invite', (route) => {
+    if (inviteFails) {
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Invite lookup failed' }),
+      });
+    }
+    const { p_form_id } = JSON.parse(route.request().postData() || '{}');
+    const url =
+      p_form_id === ESPORTS_RECRUIT
+        ? 'https://chat.whatsapp.com/late-esports'
+        : 'https://chat.whatsapp.com/retry-ok';
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(url),
+    });
+  });
+  await page.route('**/rest/v1/rpc/submit_lounge_form', async (route) => {
+    markStarted();
+    await submitPending;
+    esportsSubmitted = true;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        response_id: 'r1',
+        invite_url: 'https://chat.whatsapp.com/late-esports',
+      }),
+    });
+  });
+
+  // 1. Failed invite lookup recovers when clicking "Try again".
+  await page.goto(`/#/lounge/forms/${SCHEDULED_RECRUIT}`);
+  const retryBtn = page.getByRole('button', { name: 'Try again' });
+  await expect(retryBtn).toBeVisible();
+  inviteFails = false;
+  await retryBtn.click();
+  await expect(page.getByRole('link', { name: /Open WhatsApp invite/i })).toHaveAttribute(
+    'href',
+    'https://chat.whatsapp.com/retry-ok'
+  );
+
+  // 2. Navigating A -> B while A is in flight must not corrupt B; returning to A before completion still reveals A's invite.
+  await page.goto(`/#/lounge/forms/${ESPORTS_RECRUIT}`);
+  await page.getByRole('button', { name: 'Send' }).click();
+  await submitStarted;
+
+  await page.goto(`/#/lounge/forms/${CULTURAL_RECRUIT}`);
+  await expect(page.getByRole('heading', { name: 'Cultural Core Team' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+
+  await page.goto(`/#/lounge/forms/${ESPORTS_RECRUIT}`);
+  await expect(page.getByRole('heading', { name: 'E-Sports Core Team' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+
+  // Fail the post-submit Lounge refresh so recovery relies on preserving the submit response itself.
+  await page.route('**/rest/v1/rpc/list_lounge_forms', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Offline' }),
+    })
+  );
+
+  const submitDone = page.waitForResponse((res) =>
+    res.url().includes('/rest/v1/rpc/submit_lounge_form')
+  );
+  const refreshDone = page.waitForResponse((res) =>
+    res.url().includes('/rest/v1/rpc/list_lounge_forms')
+  );
+  releaseSubmit();
+  await submitDone;
+  await refreshDone;
+
+  await expect(page.getByRole('button', { name: 'Send' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Open WhatsApp invite/i })).toHaveAttribute(
+    'href',
+    'https://chat.whatsapp.com/late-esports'
+  );
 });

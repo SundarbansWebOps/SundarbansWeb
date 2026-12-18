@@ -185,7 +185,7 @@
         </section>
 
         <section class="grp" aria-labelledby="form-audience-heading">
-          <h3 id="form-audience-heading" class="adm-kicker">Who sees it</h3>
+          <h3 id="form-audience-heading" class="adm-kicker">Placement &amp; ownership</h3>
           <div class="adm-form">
             <label class="adm-field">
               <span>Form kind</span>
@@ -246,10 +246,27 @@
                 label-key="name"
                 :disabled="isHead"
               />
-              <small v-if="membersOnlyAudience(lookups, form.community_id)"
-                >{{ membersOnlyAudience(lookups, form.community_id) }} see it.</small
-              >
             </label>
+            <label v-if="form.scope === 'event'" class="adm-field">
+              <span>Event</span>
+              <AdminSelect
+                v-model="form.event_id"
+                :options="eventSelectOptions"
+                :disabled="eventBoundLock"
+              />
+              <small>{{
+                bindableEvents.length
+                  ? 'No-form events do not take a registration form.'
+                  : 'No event can take a form. No-form events do not take one.'
+              }}</small>
+            </label>
+            <p class="adm-note wide">
+              <b>Who can open it:</b> {{ audience.who
+              }}<template v-if="audience.review"><br />{{ audience.review }}</template>
+            </p>
+            <p v-if="ownershipChange" class="adm-msg err wide">
+              {{ ownershipChange }}
+            </p>
             <label
               v-if="form.scope === 'community' && form.form_kind !== 'recruitment'"
               class="adm-check wide"
@@ -266,19 +283,6 @@
               General forms are link-only. Choose Group application above if you also want this
               listed under Your WhatsApp groups.
             </p>
-            <label v-if="form.scope === 'event'" class="adm-field">
-              <span>Event</span>
-              <AdminSelect
-                v-model="form.event_id"
-                :options="eventSelectOptions"
-                :disabled="eventBoundLock"
-              />
-              <small>{{
-                bindableEvents.length
-                  ? 'No-form events do not take a registration form.'
-                  : 'No event can take a form. No-form events do not take one.'
-              }}</small>
-            </label>
           </div>
         </section>
 
@@ -847,7 +851,7 @@ import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import AdminCohortSelect from './AdminCohortSelect.vue';
 import AdminOptionList from './AdminOptionList.vue';
-import { formShareTo, isHouseRow } from '../../lib/lounge.js';
+import { formAudienceSummary, formShareTo, isHouseRow } from '../../lib/lounge.js';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { decodeFileAnswer, fetchFormFileBlob, uploadFormBanner } from '../../lib/form-files.js';
 import {
@@ -980,7 +984,10 @@ const kindHint = computed(() => {
 });
 const scopeOptions = computed(() =>
   [
-    (isSuperAdmin.value || isWebOps.value) && { value: 'house', label: 'Whole house' },
+    (isSuperAdmin.value || isWebOps.value) && {
+      value: 'house',
+      label: 'House (all Sundarbans members)',
+    },
     (isSuperAdmin.value || isRc.value) && { value: 'region', label: 'Region' },
     (isSuperAdmin.value || isHead.value) && { value: 'community', label: 'Community' },
     (!standaloneKind.value || eventBoundLock.value) && {
@@ -1014,9 +1021,10 @@ const pendingFormNote = computed(() => {
     ? 'A Head asked to publish this form. Approve or reject it in Requests.'
     : 'Waiting for a Super Admin to publish it. Cancel the request to edit it.';
 });
-const eventBoundLock = computed(
-  () => !!openedFromEvent.value || !!(form.value?.id && form.value.event_id)
+const savedForm = computed(() =>
+  form.value?.id ? (forms.value.find((row) => row.id === form.value.id) ?? null) : null
 );
+const eventBoundLock = computed(() => !!openedFromEvent.value || !!savedForm.value?.event_id);
 const dlg = ref(null);
 const responsesFor = ref(null);
 // PANBS guests (spec 007): everyone who registered signed out on the public event page. They are
@@ -1228,13 +1236,58 @@ const eventStatus = (event) => {
 const eventSelectOptions = computed(() =>
   eventOptions.value.map((e) => ({ value: e.id, label: `${e.name} · ${eventStatus(e)}` }))
 );
+const communityName = (id) => props.lookups.communities.find((c) => c.id === id)?.name ?? '';
+const regionName = (id) => props.lookups.regions.find((r) => r.id === id)?.name ?? '';
 const scopeOf = (f) => {
   if (f.event_id) return 'Event form';
   if (f.community_id)
-    return `${props.lookups.communities.find((c) => c.id === f.community_id)?.name ?? ''} community${membersOnlyAudience(props.lookups, f.community_id) ? ' · members only' : ''}`;
-  if (f.region_id) return props.lookups.regions.find((r) => r.id === f.region_id)?.name ?? 'Region';
-  return 'House-wide';
+    return `${communityName(f.community_id)} community · ${membersOnlyAudience(props.lookups, f.community_id) ? 'members only' : 'all Sundarbans members'}`;
+  if (f.region_id) return regionName(f.region_id) || 'Region';
+  return 'All Sundarbans members';
 };
+// Who manages a form (edits it, reviews its responses) is its placement; who can open it follows.
+const audience = computed(() =>
+  formAudienceSummary({
+    scope: form.value?.scope,
+    kind: form.value?.form_kind,
+    community: props.lookups.communities.find((c) => c.id === form.value?.community_id),
+    region: regionName(form.value?.region_id),
+    cohorts: form.value?.audience_cohorts,
+  })
+);
+const placementOf = (f) =>
+  f.event_id ? 'event' : f.community_id ? 'community' : f.region_id ? 'region' : 'house';
+const ownerLabel = (scope, f) =>
+  scope === 'community'
+    ? `the ${communityName(f.community_id) || 'chosen'} community`
+    : scope === 'region'
+      ? `the ${regionName(f.region_id) || 'chosen'} region`
+      : scope === 'event'
+        ? 'its event'
+        : 'the house';
+// A Super Admin moving a saved form to another owner: the old owner's admins lose it.
+const ownershipChange = computed(() => {
+  const f = form.value;
+  const saved = isSuperAdmin.value && f?.id ? forms.value.find((row) => row.id === f.id) : null;
+  if (!saved) return '';
+  const before = placementOf(saved);
+  if (
+    f.scope === before &&
+    (before !== 'community' || f.community_id === saved.community_id) &&
+    (before !== 'region' || f.region_id === saved.region_id)
+  )
+    return '';
+  const managers = {
+    community: `${communityName(saved.community_id) || 'The old'} community Heads and Co-Heads`,
+    region: `${regionName(saved.region_id) || 'The old region’s'} Regional Coordinators`,
+    event: 'The event’s organizers',
+  }[before];
+  return `This moves the form from ${ownerLabel(before, saved)} to ${ownerLabel(f.scope, f)}. ${
+    managers
+      ? `${managers} will lose access to edit it and review its responses.`
+      : 'The new owner’s admins will be able to edit it and review its responses.'
+  } Forms that already have responses keep their original placement.`;
+});
 const formStatus = (f) => {
   const now = Date.now();
   if (!f.published_at) return 'draft';
@@ -1623,6 +1676,15 @@ async function save(mode) {
         : 'Open sessions do not take a form.';
       return;
     }
+  }
+  if (ownershipChange.value) {
+    const yes = await askConfirm({
+      title: 'Change who manages this form?',
+      message: ownershipChange.value,
+      confirmLabel: 'Change owner and save',
+      danger: true,
+    });
+    if (!yes) return;
   }
   busy.value = true;
   try {

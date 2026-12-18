@@ -16,7 +16,7 @@ test('an RC asks a Super Admin to publish a house-wide event', async ({ page }) 
   await page.goto('/#/admin?tab=events');
   await page.getByRole('button', { name: 'New event' }).click();
   await page.getByLabel('Name', { exact: true }).fill('House fest');
-  await pick(page, 'Scope', 'Whole house');
+  await pick(page, 'Scope', 'House (all Sundarbans members)');
   await expect(page.getByText('A Super Admin approves house-wide events.')).toBeVisible();
   await pick(page, 'Registration', 'No form');
   await page.getByLabel("Members' meeting link").fill('https://meet.google.com/abc-defg-hij');

@@ -398,13 +398,16 @@ export const recruitmentForms = computed(() => {
 export const recruitmentSection = computed(() => ({ show: recruitmentForms.value.length > 0 }));
 
 export const formByEvent = (eventId) => lounge.forms.find((f) => f.event_id === eventId) ?? null;
-export const formById = (id) => lounge.forms.find((f) => f.id === id) ?? null;
+export const formById = (id) => {
+  const key = typeof id === 'string' ? id.trim().toLowerCase() : '';
+  return key ? (lounge.forms.find((f) => f.id?.toLowerCase() === key) ?? null) : null;
+};
 const activeFormId = ref(null);
 export const activeForm = computed(() =>
   activeFormId.value ? formById(activeFormId.value) : null
 );
 export function openLoungeForm(id) {
-  activeFormId.value = formById(id) ? id : null;
+  activeFormId.value = formById(id)?.id ?? null;
 }
 export function closeLoungeForm() {
   activeFormId.value = null;
