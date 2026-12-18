@@ -224,7 +224,9 @@ test('Web Ops drafts house-wide events, notices and forms for a Super Admin to p
     .click();
   await page.getByRole('button', { name: 'New form' }).click();
   const formDialog = page.getByRole('dialog', { name: 'New form' });
-  await expect(formDialog.getByRole('combobox', { name: 'Scope' })).toContainText('Whole house');
+  await expect(formDialog.getByRole('combobox', { name: 'Scope' })).toContainText(
+    'House (all Sundarbans members)'
+  );
   await formDialog.getByRole('button', { name: 'Close' }).click();
 
   // Only their own house draft is editable; publishing it is a request.

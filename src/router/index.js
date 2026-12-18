@@ -1,6 +1,7 @@
 import { nextTick } from 'vue';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { auth, authReady, canAdmin } from '../lib/auth.js';
+import { isFormUuid } from '../lib/lounge.js';
 
 // Every route is lazy so a visitor to "/" downloads only the homepage chunk.
 // Paths must stay literal strings — Vite needs them statically analysable to
@@ -41,7 +42,8 @@ const routes = [
     meta: { member: true },
   },
   {
-    path: '/lounge/forms/:id',
+    // Optional id: a link cut at /lounge/forms still lands on the form page's recovery help.
+    path: '/lounge/forms/:id?',
     name: 'LoungeForm',
     component: () => import('../pages/FormPage.vue'),
     meta: { member: true },
@@ -191,6 +193,16 @@ router.beforeEach(async (to) => {
   await authReady();
   if (!auth.session || !auth.profile) return { path: '/login', query: { next: to.fullPath } };
   if (to.meta.admin && !canAdmin.value) return { path: '/lounge' };
+  if (to.name === 'Lounge' && 'form' in to.query) {
+    const raw = Array.isArray(to.query.form) ? to.query.form[0] : to.query.form;
+    const id = typeof raw === 'string' ? raw.trim() : '';
+    if (!isFormUuid(id)) {
+      return {
+        path: id ? `/lounge/forms/${encodeURIComponent(id)}` : '/lounge/forms',
+        replace: true,
+      };
+    }
+  }
 });
 
 // Page changes cross-fade where the browser supports view transitions. The old page is

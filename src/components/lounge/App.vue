@@ -59,6 +59,7 @@ import ProfileMenu from './ProfileMenu.vue';
 import RegionSelect from './RegionSelect.vue';
 import { member } from './fixtures.js';
 import { errorText } from '../../lib/auth.js';
+import { isFormUuid } from '../../lib/lounge.js';
 import { activeForm, closeLoungeForm, formById, lounge, openLoungeForm } from './session.js';
 import { eventsTab } from './events.js';
 import { loungeArrived, markTourSeen, nameCardOpen, resetTour, tourSeen } from './state.js';
@@ -121,13 +122,29 @@ watch(
   { immediate: true }
 );
 
+/* ?form=<id>, normalized: a repeated key keeps its first value; no key at all is null. */
+const formQuery = () => {
+  const raw = Array.isArray(route.query.form) ? route.query.form[0] : route.query.form;
+  if (raw === undefined) return null;
+  return typeof raw === 'string' ? raw.trim() : '';
+};
+
 watch(
-  () => [route.query.form, lounge.ready, showHome.value, needRegion.value],
+  () => [formQuery(), lounge.ready, showHome.value, needRegion.value],
   async ([id, ready, home, regionNeeded]) => {
-    if (typeof id !== 'string' || !ready || !home || regionNeeded) return;
+    if (id === null) return;
+    /* A cut-off or empty id never names a form: the form page explains it right away, with no
+       wait for the Lounge to load. */
+    if (!isFormUuid(id)) {
+      await router.replace({
+        path: id ? `/lounge/forms/${encodeURIComponent(id)}` : '/lounge/forms',
+      });
+      return;
+    }
+    if (!ready || !home || regionNeeded) return;
     // Let any closing dialog (like RegionSelect) finish popping its history entry before replacing.
     await new Promise((resolve) => setTimeout(resolve));
-    if (needRegion.value || route.query.form !== id) return;
+    if (needRegion.value || formQuery() !== id) return;
     if (!formById(id)) {
       await router.replace({ path: `/lounge/forms/${encodeURIComponent(id)}` });
       return;

@@ -649,14 +649,14 @@ const PANBS_SCOPE = { value: 'panbs', label: 'PAN BS (every IITM BS student)' };
 const PANBS_NOTE =
   'On the public Events page. Anyone with an IITM student email registers on the event page.';
 const saScopes = computed(() => [
-  { value: 'house', label: 'House (every region)' },
+  { value: 'house', label: 'House (all Sundarbans members)' },
   { value: 'region', label: 'A region' },
   { value: 'community', label: 'A community' },
   ...(canPanbs.value ? [PANBS_SCOPE] : []),
 ]);
 const rcScopes = computed(() => [
   { value: 'region', label: `My region (${myRegionName.value})` },
-  { value: 'house', label: 'Whole house' },
+  { value: 'house', label: 'House (all Sundarbans members)' },
   ...(canPanbs.value ? [PANBS_SCOPE] : []),
 ]);
 const ATTENDANCE_MODES = [
@@ -686,10 +686,11 @@ const needsApproval = computed(
 const posterPreview = (url) => img.thumb(url) ?? url;
 
 const scopeOf = (e) => {
+  if (e.panbs) return 'Every IITM BS student';
   if (e.community_id)
     return `${props.lookups.communities.find((c) => c.id === e.community_id)?.name ?? ''} community${membersOnlyAudience(props.lookups, e.community_id) ? ' · members only' : ''}`;
   if (e.region_id) return props.lookups.regions.find((r) => r.id === e.region_id)?.name ?? 'Region';
-  return 'House-wide';
+  return 'All Sundarbans members';
 };
 const isLive = (e) =>
   e.starts_at &&
