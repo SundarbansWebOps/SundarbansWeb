@@ -936,6 +936,12 @@ export const REJECT_REASONS = [
   'Wrong region for this group',
   'Answers incomplete or incorrect',
 ];
+export const RECRUITMENT_REJECT_REASONS = [
+  'Not shortlisted this round',
+  'Answers incomplete or unclear',
+  'Not a Sundarbans House member',
+  'Missing required link or attachment',
+];
 export const REVIEW_REASON_MAX = 500;
 export const REVIEW_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
 

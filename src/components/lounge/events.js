@@ -5,13 +5,13 @@ import CREST from '../../assets/crest.webp';
 import { MONTH, parseDate } from '../../lib/events.js';
 import { reviewOf } from '../../lib/lounge.js';
 import { lounge, dismissNotice, readAllNotices, readNotice } from './session.js';
-import { liveOn } from './state.js';
+import { liveOn, loungeClock } from './state.js';
 
 /* ---------- The minute clock ----------
    Countdowns read in minutes ("ends in 1 h 04 min"), so the page re-renders once a minute,
    on the minute, not every second. A hidden tab doesn't tick; it catches up when shown. */
 
-export const clock = ref(Date.now());
+export const clock = loungeClock;
 let tick = 0;
 function schedule() {
   clearTimeout(tick);

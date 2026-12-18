@@ -17,8 +17,13 @@
         <img :src="form.banner_url" :alt="form.banner_alt || ''" decoding="async" />
       </figure>
       <header class="head">
-        <p class="kicker">House form</p>
-        <h1>{{ form?.group_label || form?.title || 'Form' }}</h1>
+        <div class="head-top">
+          <div>
+            <p class="kicker">{{ isRecruitment ? 'Recruitment' : 'House form' }}</p>
+            <h1>{{ form?.group_label || form?.title || 'Form' }}</h1>
+          </div>
+          <ShareLink v-if="form" :to="formShareTo(form)" :label="form.group_label || form.title" />
+        </div>
         <p class="sub">
           {{
             form?.group_purpose ||
@@ -42,14 +47,29 @@
         </p>
         <p v-else-if="addState" class="msg" role="status">{{ ADD_STATE_TEXT[addState] }}</p>
         <p
-          v-else-if="form.review_status === 'pending' && form.form_kind === 'group'"
+          v-else-if="!done && form.review_status === 'approved' && isRecruitment"
+          class="msg"
+          role="status"
+        >
+          Approved. The team will reach out.
+        </p>
+        <p
+          v-else-if="
+            !done &&
+            form.review_status === 'pending' &&
+            (form.form_kind === 'group' || isRecruitment)
+          "
           class="msg"
           role="status"
         >
           Under review.
         </p>
-        <p v-if="locked && !isSuperAdmin && !invite" class="msg" role="status">
-          Your application is saved. Sending this form is not WhatsApp admission.
+        <p v-if="locked && !done && !isSuperAdmin && !invite" class="msg" role="status">
+          {{
+            isRecruitment
+              ? 'Your application is saved. The team reviews every response; the result shows in the Lounge.'
+              : 'Your application is saved. Sending this form is not WhatsApp admission.'
+          }}
         </p>
         <template v-if="canViewFields">
           <FormQuestions
@@ -83,8 +103,11 @@
           application does not confirm admission.
         </p>
         <p v-else-if="done" class="msg" role="status">
-          Saved. If this form has a WhatsApp group, the invite appears after the database confirms
-          your response.
+          {{
+            isRecruitment
+              ? 'Application sent. The team reviews every response; the result shows in the Lounge.'
+              : 'Saved. If this form has a WhatsApp group, the invite appears after the database confirms your response.'
+          }}
         </p>
         <div class="acts">
           <button
@@ -132,6 +155,7 @@ import '../components/lounge/panels.css';
 import '../components/lounge/tokens.css';
 import FormQuestions from '../components/lounge/FormQuestions.vue';
 import FormSubmittedFiles from '../components/lounge/FormSubmittedFiles.vue';
+import ShareLink from '../components/lounge/ShareLink.vue';
 import {
   fetchInvite,
   formById,
@@ -142,6 +166,7 @@ import {
 import { auth, errorText, isSuperAdmin } from '../lib/auth.js';
 import {
   ADD_STATE_TEXT,
+  formShareTo,
   formUnavailableMessage,
   groupAddState,
   isLocked,
@@ -165,6 +190,7 @@ const questions = ref(null);
 const uploadsBusy = computed(() => questions.value?.uploadsBusy ?? false);
 
 const form = computed(() => formById(route.params.id));
+const isRecruitment = computed(() => form.value?.form_kind === 'recruitment');
 /* Submitted and not rejected: final. A rejected response can be filled in again. */
 const locked = computed(() => isLocked(form.value));
 const addState = computed(() => groupAddState(form.value));
@@ -324,6 +350,17 @@ async function send() {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.head-top > div {
+  flex: 1 1 18rem;
+  min-width: 0;
 }
 .kicker {
   margin: 0 0 8px;

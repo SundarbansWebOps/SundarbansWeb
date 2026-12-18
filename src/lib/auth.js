@@ -35,6 +35,10 @@ export const isWebOps = computed(() => auth.dashboard?.role === 'web_ops');
 export const seesHouse = computed(() => isSuperAdmin.value || isWebOps.value);
 // Heads and Co-Heads can open Admin; the admin page hides student tabs for them.
 export const canAdmin = computed(() => seesHouse.value || isRc.value || isHead.value);
+// Community owners (Heads/Co-Heads) and admins (RCs, Super Admins) can copy shareable form links.
+export const canShareForms = computed(() =>
+  ['admin', 'super_admin'].includes(auth.dashboard?.role)
+);
 
 function friendly(message) {
   const m = String(message ?? '');

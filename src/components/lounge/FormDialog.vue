@@ -10,7 +10,7 @@
           <p class="gp-kicker">{{ kicker }}</p>
           <h2 id="ff-h" class="evd-h">{{ form.group_label || form.title }}</h2>
         </div>
-        <ShareLink :to="shareTo" />
+        <ShareLink :to="shareTo" :label="form.group_label || form.title" />
       </div>
       <p v-if="form.group_purpose || form.description" class="evd-desc">
         {{ form.group_purpose || form.description }}
@@ -24,14 +24,27 @@
         {{ ADD_STATE_TEXT[addState] }}
       </p>
       <p
-        v-else-if="form.review_status === 'pending' && form.form_kind === 'group'"
+        v-else-if="!done && form.review_status === 'approved' && isRecruitment"
+        class="evd-small"
+        role="status"
+      >
+        Approved. The team will reach out.
+      </p>
+      <p
+        v-else-if="
+          !done && form.review_status === 'pending' && (form.form_kind === 'group' || isRecruitment)
+        "
         class="evd-small"
         role="status"
       >
         Under review.
       </p>
-      <p v-if="locked && !isSuperAdmin && !invite" class="evd-done">
-        Your application is saved. Sending this form is not WhatsApp admission.
+      <p v-if="locked && !done && !isSuperAdmin && !invite" class="evd-done">
+        {{
+          isRecruitment
+            ? 'Your application is saved. The team reviews every response; the result shows in the Lounge.'
+            : 'Your application is saved. Sending this form is not WhatsApp admission.'
+        }}
       </p>
       <FormQuestions
         v-if="canViewFields"
@@ -53,8 +66,11 @@
         Open the invite and request to join. An admin adds you after checking.
       </p>
       <p v-else-if="done" class="ff-invite" role="status">
-        Saved. If this form has a WhatsApp group, the invite appears after the database confirms
-        your response. An admin still checks membership before they add you.
+        {{
+          isRecruitment
+            ? 'Application sent. The team reviews every response; the result shows in the Lounge.'
+            : 'Saved. If this form has a WhatsApp group, the invite appears after the database confirms your response. An admin still checks membership before they add you.'
+        }}
       </p>
       <div class="evd-acts">
         <button
@@ -103,6 +119,7 @@ import { computed, ref } from 'vue';
 import { errorText, isSuperAdmin } from '../../lib/auth.js';
 import {
   ADD_STATE_TEXT,
+  formShareTo,
   formUnavailableMessage,
   groupAddState,
   isLocked,
@@ -123,12 +140,9 @@ const props = defineProps({
 const emit = defineEmits(['close', 'done']);
 
 const dlg = ref(null);
+const isRecruitment = computed(() => props.form.form_kind === 'recruitment');
 /* An event's registration opens in its event sheet; any other form opens in this dialog. */
-const shareTo = computed(() =>
-  props.form.event_id
-    ? { path: '/lounge', query: { view: 'events', register: props.form.event_id } }
-    : { path: '/lounge', query: { form: props.form.id } }
-);
+const shareTo = computed(() => formShareTo(props.form));
 const done = ref(false);
 /* Submitted and not rejected: final. A rejected response can be filled in again. */
 const locked = computed(() => isLocked(props.form));

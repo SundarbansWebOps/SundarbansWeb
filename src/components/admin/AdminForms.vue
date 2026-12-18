@@ -31,11 +31,22 @@
               open to audience
             </span>
             <span v-else class="adm-badge">closed</span>
+            <span v-if="f.form_kind && f.form_kind !== 'general'" class="adm-badge">{{
+              KIND_LABEL[f.form_kind] || f.form_kind
+            }}</span>
             <span v-if="f.event_id" class="adm-badge">event registration</span>
-            <span v-if="f.joins_community" class="adm-badge">join form</span>
+            <span v-if="f.joins_community" class="adm-badge">adds to community</span>
           </div>
         </div>
         <div class="adm-chips">
+          <button
+            v-if="canShareForms && f.published_at && !f.archived_at"
+            type="button"
+            class="adm-btn ghost small"
+            @click="copyFormLink(f)"
+          >
+            {{ copiedFormId === f.id ? 'Link copied' : 'Copy link' }}
+          </button>
           <button
             v-if="f.pending_request_mine"
             type="button"
@@ -88,6 +99,11 @@
       :title="form.id ? 'Edit form' : 'New form'"
       @close="onEditorClose"
     >
+      <template v-if="canShareForms && form.id && form.published_at && !form.archived_at" #head>
+        <button type="button" class="adm-btn ghost small" @click="copyFormLink(form)">
+          {{ copiedFormId === form.id ? 'Link copied' : 'Copy link' }}
+        </button>
+      </template>
       <form :id="editorId" class="editor" @submit.prevent="save(false)">
         <p v-if="form.archived_at" class="adm-note">
           Archived forms stay available to organizers and can be restored.
@@ -173,7 +189,8 @@
           <div class="adm-form">
             <label class="adm-field">
               <span>Form kind</span>
-              <AdminSelect v-model="form.form_kind" :options="FORM_KINDS" />
+              <AdminSelect v-model="form.form_kind" :options="formKindOptions" />
+              <small>{{ kindHint }}</small>
             </label>
             <label class="adm-field">
               <span>Scope</span>
@@ -184,16 +201,31 @@
                 @change="onScope"
               />
             </label>
-            <label v-if="form.form_kind === 'group'" class="adm-field">
-              <span>Group label</span>
+            <label
+              v-if="form.form_kind === 'group' || form.form_kind === 'recruitment'"
+              class="adm-field"
+            >
+              <span>{{
+                form.form_kind === 'recruitment' ? 'Short card title (optional)' : 'Group label'
+              }}</span>
               <input v-model.trim="form.group_label" class="adm-input" maxlength="80" />
-            </label>
-            <label v-if="form.form_kind === 'group'" class="adm-field wide">
-              <span>Group purpose</span>
-              <input v-model.trim="form.group_purpose" class="adm-input" maxlength="300" />
-              <small
-                >Copy from the verified source. Applicants see it beside the group label.</small
+              <small v-if="form.form_kind === 'recruitment'"
+                >Shown on the Recruitment card instead of the full title.</small
               >
+            </label>
+            <label
+              v-if="form.form_kind === 'group' || form.form_kind === 'recruitment'"
+              class="adm-field wide"
+            >
+              <span>{{
+                form.form_kind === 'recruitment' ? 'Short card summary (optional)' : 'Group purpose'
+              }}</span>
+              <input v-model.trim="form.group_purpose" class="adm-input" maxlength="300" />
+              <small>{{
+                form.form_kind === 'recruitment'
+                  ? 'Shown on the Recruitment card below the title.'
+                  : 'Copy from the verified source. Applicants see it beside the group label.'
+              }}</small>
             </label>
             <label v-if="form.scope === 'region'" class="adm-field">
               <span>Region</span>
@@ -218,10 +250,22 @@
                 >{{ membersOnlyAudience(lookups, form.community_id) }} see it.</small
               >
             </label>
-            <label v-if="form.scope === 'community'" class="adm-check wide">
+            <label
+              v-if="form.scope === 'community' && form.form_kind !== 'recruitment'"
+              class="adm-check wide"
+            >
               <input v-model="form.joins_community" type="checkbox" />
               <span>Joins the community: approving a response adds the student to it</span>
             </label>
+            <p
+              v-if="
+                form.scope === 'community' && form.form_kind === 'general' && form.joins_community
+              "
+              class="adm-note wide"
+            >
+              General forms are link-only. Choose Group application above if you also want this
+              listed under Your WhatsApp groups.
+            </p>
             <label v-if="form.scope === 'event'" class="adm-field">
               <span>Event</span>
               <AdminSelect
@@ -253,7 +297,13 @@
               <span>Closes</span>
               <input v-model="form.closes" class="adm-input" type="datetime-local" />
             </label>
-            <p class="adm-note wide">Leave a date empty for no limit.</p>
+            <p class="adm-note wide">
+              Times follow your device clock (India time). Leave a date empty for no limit.{{
+                form.form_kind === 'recruitment' && !form.closes
+                  ? " Without a closing time, the card says 'Open until the team closes it'."
+                  : ''
+              }}
+            </p>
           </div>
         </section>
 
@@ -275,8 +325,11 @@
                 placeholder="https://chat.whatsapp.com/…"
               />
               <small>
-                Students see it only after they submit. Use a chat.whatsapp.com or wa.me HTTPS link.
-                A saved invite stays private; enter a new link to replace it.
+                {{
+                  form.form_kind === 'recruitment'
+                    ? 'Every applicant sees this link right after submitting, before review. Leave empty if only selected people should join a team group later. Use a chat.whatsapp.com or wa.me HTTPS link.'
+                    : 'Students see it only after they submit. Use a chat.whatsapp.com or wa.me HTTPS link. A saved invite stays private; enter a new link to replace it.'
+                }}
               </small>
             </label>
             <label v-if="form.id" class="adm-check wide" :class="{ danger: form.remove_invite }">
@@ -744,7 +797,7 @@
         </p>
         <div class="adm-chips" role="group" aria-label="Common rejection reasons">
           <button
-            v-for="reason in REJECT_REASONS"
+            v-for="reason in rejectPresets"
             :key="reason"
             type="button"
             class="adm-chip"
@@ -789,14 +842,23 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import AdminCohortSelect from './AdminCohortSelect.vue';
 import AdminOptionList from './AdminOptionList.vue';
-import { isHouseRow } from '../../lib/lounge.js';
+import { formShareTo, isHouseRow } from '../../lib/lounge.js';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { decodeFileAnswer, fetchFormFileBlob, uploadFormBanner } from '../../lib/form-files.js';
-import { auth, errorText, isRc, isSuperAdmin, isWebOps } from '../../lib/auth.js';
+import {
+  auth,
+  canShareForms,
+  errorText,
+  isHead,
+  isRc,
+  isSuperAdmin,
+  isWebOps,
+} from '../../lib/auth.js';
 import {
   BS_LEVELS,
   FORM_FIELD_TYPES,
@@ -806,6 +868,7 @@ import {
   cancelRequest,
   deleteLoungeForm,
   PREFILL_KEYS,
+  RECRUITMENT_REJECT_REASONS,
   REJECT_REASONS,
   REVIEW_LABEL,
   REVIEW_REASON_MAX,
@@ -873,24 +936,61 @@ const FORM_KINDS = [
   { value: 'group', label: 'Group application' },
   { value: 'recruitment', label: 'Recruitment' },
 ];
+const formKindOptions = computed(() =>
+  eventBoundLock.value || form.value?.scope === 'event'
+    ? FORM_KINDS.filter((k) => k.value === 'general')
+    : FORM_KINDS
+);
+const KIND_LABEL = { general: 'Form', group: 'Group form', recruitment: 'Recruitment' };
 const SORT_ORDERS = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
 ];
+const router = useRouter();
 const editorId = useId();
 const rejectId = useId();
 const STATUS_TONE = { pending: '', approved: 'mari', rejected: 'verm' };
 
-const isHead = computed(
-  () => auth.dashboard?.position === 'head' || auth.dashboard?.position === 'co_head'
+const copiedFormId = ref('');
+let copyTimer = 0;
+async function copyFormLink(f) {
+  clearTimeout(copyTimer);
+  const url = new URL(router.resolve(formShareTo(f)).href, location.href).href;
+  try {
+    await navigator.clipboard.writeText(url);
+    copiedFormId.value = f.id;
+    copyTimer = setTimeout(() => (copiedFormId.value = ''), 1800);
+  } catch {
+    notice.value = `Copy link: ${url}`;
+  }
+}
+
+const standaloneKind = computed(
+  () => form.value?.form_kind === 'recruitment' || form.value?.form_kind === 'group'
 );
+const kindHint = computed(() => {
+  const kind = form.value?.form_kind;
+  if (kind === 'group') return 'Shows as a boat under Your WhatsApp groups on Lounge Home.';
+  if (kind === 'recruitment') {
+    return approvalScope.value
+      ? 'Shows in the Lounge Recruitment section. You approve or reject every application; a Super Admin approves publishing before it opens.'
+      : 'Shows in the Lounge Recruitment section. You approve or reject every application.';
+  }
+  return 'Not listed in the Lounge. Members reach it only through its link or an event.';
+});
 const scopeOptions = computed(() =>
   [
     (isSuperAdmin.value || isWebOps.value) && { value: 'house', label: 'Whole house' },
     (isSuperAdmin.value || isRc.value) && { value: 'region', label: 'Region' },
     (isSuperAdmin.value || isHead.value) && { value: 'community', label: 'Community' },
-    { value: 'event', label: 'Bound to an event' },
+    (!standaloneKind.value || eventBoundLock.value) && {
+      value: 'event',
+      label: 'Bound to an event',
+    },
   ].filter(Boolean)
+);
+const rejectPresets = computed(() =>
+  responsesFor.value?.form_kind === 'recruitment' ? RECRUITMENT_REJECT_REASONS : REJECT_REASONS
 );
 const forms = ref([]);
 const events = ref([]);
@@ -1341,6 +1441,22 @@ function edit(f) {
 }
 
 watch(
+  () => form.value?.form_kind,
+  (kind) => {
+    if (!form.value) return;
+    if (kind === 'recruitment') form.value.joins_community = false;
+    if (
+      (kind === 'recruitment' || kind === 'group') &&
+      form.value.scope === 'event' &&
+      !eventBoundLock.value
+    ) {
+      Object.assign(form.value, defaultScope());
+      onScope();
+    }
+  }
+);
+
+watch(
   () => form.value?.event_id,
   (id) => {
     if (!form.value || form.value.id || form.value.scope !== 'event' || !id) return;
@@ -1491,6 +1607,14 @@ async function save(mode) {
     formError.value = layoutProblem.value || optionsProblem.value;
     return;
   }
+  if (
+    form.value.opens &&
+    form.value.closes &&
+    fromLocal(form.value.closes) <= fromLocal(form.value.opens)
+  ) {
+    formError.value = 'Closing time must be after opening time.';
+    return;
+  }
   if (form.value.scope === 'event') {
     const bound = events.value.find((event) => event.id === form.value.event_id);
     if (!form.value.event_id || bound?.entry_mode === 'open') {
@@ -1508,6 +1632,8 @@ async function save(mode) {
         : mode === 'unpublish'
           ? null
           : form.value.published_at || null;
+    const isRecruitment = form.value.form_kind === 'recruitment';
+    const hasCardCopy = form.value.form_kind === 'group' || isRecruitment;
     const payload = {
       id: form.value.id,
       title: form.value.title,
@@ -1519,15 +1645,16 @@ async function save(mode) {
       region_id: form.value.scope === 'region' ? form.value.region_id : null,
       community_id: form.value.scope === 'community' ? form.value.community_id : null,
       event_id: form.value.scope === 'event' ? form.value.event_id : null,
-      joins_community: form.value.scope === 'community' && !!form.value.joins_community,
+      joins_community:
+        !isRecruitment && form.value.scope === 'community' && !!form.value.joins_community,
       is_open: !!form.value.is_open,
       published_at,
       opens_at: fromLocal(form.value.opens),
       closes_at: fromLocal(form.value.closes),
       audience_cohorts: form.value.audience_cohorts ?? [],
       form_kind: form.value.form_kind || 'general',
-      group_label: form.value.form_kind === 'group' ? form.value.group_label || null : null,
-      group_purpose: form.value.form_kind === 'group' ? form.value.group_purpose || null : null,
+      group_label: hasCardCopy ? form.value.group_label || null : null,
+      group_purpose: hasCardCopy ? form.value.group_purpose || null : null,
       archived_at: form.value.archived_at || null,
       source_url: form.value.source_url || null,
     };
@@ -1537,7 +1664,11 @@ async function save(mode) {
     if (form.value.remove_invite) payload.invite_url = null;
     else if (form.value.invite_url) payload.invite_url = form.value.invite_url;
     if (mode === 'publish' && approvalScope.value) {
-      const id = await saveForm({ ...payload, published_at: null });
+      let id = form.value.id;
+      if (!form.value.pending_request_id) {
+        id = await saveForm({ ...payload, published_at: null });
+        form.value.id = id;
+      }
       await requestFormPublish(id);
       notice.value = 'Sent to a Super Admin. The form opens once they approve it.';
     } else {
@@ -1555,6 +1686,19 @@ async function save(mode) {
     dlg.value?.close();
     await load();
   } catch (e) {
+    if (mode === 'publish' && approvalScope.value && form.value?.id) {
+      try {
+        await load();
+        const refreshed = forms.value.find((row) => row.id === form.value.id);
+        if (refreshed?.pending_request_id) {
+          form.value.pending_request_id = refreshed.pending_request_id;
+          form.value.pending_request_mine = refreshed.pending_request_mine;
+          form.value.pending_request_type = refreshed.pending_request_type;
+        }
+      } catch {
+        /* Keep surfacing the original error if refresh fails. */
+      }
+    }
     const m = e?.message ?? '';
     formError.value = /Open sessions do not take a registration form/.test(m)
       ? 'Open sessions do not take a registration form.'

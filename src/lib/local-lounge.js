@@ -2,7 +2,8 @@
 // Unsupported operations fail visibly rather than pretending that the real backend passed.
 const params = new URLSearchParams(location.search);
 const guest = params.get('local-guest') === '1'; // start signed out, as a public visitor
-const KEY = `sundarbans-local-lounge:v3:${params.get('local-region') || '1'}:${params.get('local-tour') || '0'}:${guest ? 'guest' : 'member'}`;
+const localRole = params.get('local-role') || 'normal';
+const KEY = `sundarbans-local-lounge:v4:${params.get('local-region') || '1'}:${params.get('local-tour') || '0'}:${guest ? 'guest' : localRole}`;
 const regions = [
   { id: 1, code: 'region_01', name: 'Patna' },
   { id: 2, code: 'region_02', name: 'Delhi NCR' },
@@ -102,10 +103,164 @@ const defaults = {
       region_id: i === 3 ? 1 : null,
       community_id: [2, 3, 1, null][i],
       event_id: null,
+      published_at: iso(-48),
       is_open: true,
       accepting_responses: true,
       submitted: false,
     })),
+    {
+      id: 'b4f071c2-3155-404a-9ac2-a5293e97537c',
+      title: '🎮Sundarbans E-Sports Community | Core Fun Team Recruitment Form 2026-27',
+      group_label: 'E-Sports Core Fun Team 2026-27',
+      group_purpose:
+        'Apply to join the E-Sports Core Fun Team — tournament ops, scrims, and community nights.',
+      description: 'Apply to join the E-Sports Core Fun Team.',
+      form_kind: 'recruitment',
+      community_id: 1,
+      community_code: 'esports',
+      community_name: 'E-Sports',
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: iso(-72),
+      opens_at: iso(-1),
+      closes_at: iso(20),
+      is_open: true,
+      accepting_responses: true,
+      submitted: false,
+      invite_url: null,
+      fields: [
+        ...fields,
+        {
+          key: 'role_pref',
+          label: 'Preferred team track',
+          type: 'select',
+          required: true,
+          options: ['Tournament Ops', 'Broadcast & Casting', 'Community Nights'],
+        },
+        { key: 'why_join', label: 'Why would you like to join?', type: 'textarea', required: true },
+      ],
+    },
+    {
+      id: 'fcfd8fb1-fbdb-54e8-9ef6-d46f67615153',
+      title: 'Sundarbans House Cultural Core Team Recruitement Form',
+      group_label: 'Cultural Core Team',
+      group_purpose: 'Lead cultural showcases, open mics, and inter-house fests.',
+      form_kind: 'recruitment',
+      community_id: 3,
+      community_code: 'cultural',
+      community_name: 'Cultural',
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: iso(-48),
+      opens_at: iso(-24),
+      closes_at: iso(24 * 8),
+      is_open: true,
+      accepting_responses: true,
+      submitted: true,
+      review_status: 'pending',
+      invite_url: null,
+      fields,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000003',
+      title: 'Technical Core Team Recruitment',
+      description: 'Web, tooling, and automation volunteers for the house.',
+      form_kind: 'recruitment',
+      community_id: 2,
+      community_code: 'technical',
+      community_name: 'Technical',
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: iso(-48),
+      opens_at: null,
+      closes_at: iso(24 * 5),
+      is_open: true,
+      accepting_responses: true,
+      submitted: true,
+      review_status: 'rejected',
+      review_reason: 'Add your GitHub link and send again.',
+      invite_url: null,
+      fields: [
+        ...fields,
+        { key: 'github', label: 'GitHub profile URL', type: 'text', required: true },
+      ],
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000004',
+      title: 'Sports Core Team Recruitment',
+      description: 'House-wide sports coordinators and match organizers.',
+      form_kind: 'recruitment',
+      community_id: null,
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: iso(-120),
+      opens_at: null,
+      closes_at: iso(-12),
+      is_open: false,
+      accepting_responses: false,
+      submitted: true,
+      review_status: 'approved',
+      invite_url: null,
+      fields,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000005',
+      title: 'House Editorial & Design Recruitment',
+      description: 'Opens next week for illustrators, writers, and newsletter editors.',
+      form_kind: 'recruitment',
+      community_id: null,
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: iso(-12),
+      opens_at: iso(24 * 4),
+      closes_at: iso(24 * 14),
+      is_open: true,
+      accepting_responses: false,
+      submitted: false,
+      invite_url: null,
+      fields,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000006',
+      title: 'Regional Coordinator Recruitment (Closed)',
+      description: 'Closed house-wide form, visible as a preview to Super Admins.',
+      form_kind: 'recruitment',
+      community_id: null,
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: iso(-240),
+      opens_at: null,
+      closes_at: iso(-24),
+      is_open: false,
+      accepting_responses: false,
+      submitted: false,
+      invite_url: null,
+      fields,
+    },
+    {
+      id: '91000000-0000-4000-8000-000000000007',
+      title: 'Quiz Club Core Team (Draft)',
+      description: 'Unpublished draft visible only to Super Admins.',
+      form_kind: 'recruitment',
+      community_id: null,
+      region_id: null,
+      event_id: null,
+      archived_at: null,
+      published_at: null,
+      opens_at: null,
+      closes_at: null,
+      is_open: true,
+      accepting_responses: false,
+      submitted: false,
+      invite_url: null,
+      fields,
+    },
     {
       id: '44444444-4444-4444-8444-444444444444',
       title: 'Local build night registration',
@@ -114,6 +269,7 @@ const defaults = {
       fields,
       event_id: '33333333-3333-4333-8333-333333333333',
       region_id: null,
+      published_at: iso(-48),
       is_open: true,
       accepting_responses: true,
       submitted: false,
@@ -126,6 +282,7 @@ const defaults = {
       fields: panbsFields,
       event_id: e.id,
       region_id: null,
+      published_at: iso(-48),
       is_open: true,
       accepting_responses: true,
       submitted: false,
@@ -237,6 +394,15 @@ const persist = () => {
 const ok = (data) => ({ data: structuredClone(data), error: null });
 const fail = (message) => ({ data: null, error: { message: `Local fixture: ${message}` } });
 const eligible = (row) => row.region_id == null || row.region_id === state.profile.region_id;
+const isWindowOpen = (f, t = Date.now()) => {
+  if (!f || f.archived_at || f.is_open === false) return false;
+  const pub = f.published_at ? Date.parse(f.published_at) : NaN;
+  if (!Number.isFinite(pub) || pub > t) return false;
+  const opens = f.opens_at ? Date.parse(f.opens_at) : NaN;
+  if (Number.isFinite(opens) && opens > t) return false;
+  const closes = f.closes_at ? Date.parse(f.closes_at) : NaN;
+  return !Number.isFinite(closes) || closes > t;
+};
 const session = () =>
   state.signedIn ? { user: { id: state.profile.id, email: state.profile.email } } : null;
 
@@ -343,11 +509,49 @@ export const localSupabase = {
     let value;
     switch (name) {
       case 'get_my_dashboard':
+        if (localRole === 'super_admin')
+          return ok({ role: 'super_admin', position: null, region_id: null, community_id: null });
+        if (localRole === 'web_ops')
+          return ok({ role: 'web_ops', position: null, region_id: null, community_id: null });
+        if (localRole === 'rc')
+          return ok({
+            role: 'admin',
+            position: 'rc',
+            region_id: state.profile.region_id,
+            community_id: null,
+          });
+        if (localRole === 'head' || localRole === 'co_head')
+          return ok({ role: 'admin', position: localRole, region_id: null, community_id: 1 });
         return ok({ role: 'normal', position: null, region_id: state.profile.region_id });
       case 'list_lounge_events':
         return ok(state.events.filter((e) => e.archive || eligible(e)));
-      case 'list_lounge_forms':
-        return ok(state.forms.filter(eligible));
+      case 'list_lounge_forms': {
+        const cur = Date.now();
+        return ok(
+          state.forms
+            .filter((f) => {
+              const manages =
+                localRole === 'super_admin' ||
+                ((localRole === 'head' || localRole === 'co_head') &&
+                  f.community_id === 1 &&
+                  !f.event_id) ||
+                (localRole === 'rc' && f.region_id === state.profile.region_id && !f.event_id);
+              if (manages) return true;
+              const pub = f.published_at ? Date.parse(f.published_at) : NaN;
+              return eligible(f) && (f.submitted || (Number.isFinite(pub) && pub <= cur));
+            })
+            .map((f) => ({
+              ...f,
+              accepting_responses: eligible(f) && isWindowOpen(f, cur),
+              can_manage:
+                localRole === 'super_admin' ||
+                ((localRole === 'head' || localRole === 'co_head') &&
+                  f.community_id === 1 &&
+                  !f.event_id) ||
+                (localRole === 'rc' && f.region_id === state.profile.region_id && !f.event_id),
+            }))
+        );
+      }
       case 'list_my_notices':
         return ok(state.notices);
       case 'list_my_certificates':
@@ -400,8 +604,13 @@ export const localSupabase = {
       }
       case 'submit_lounge_form': {
         const form = state.forms.find((f) => f.id === args.p_form_id && eligible(f));
-        if (!form || form.submitted) return fail('form unavailable or already submitted');
+        if (!form || !isWindowOpen(form) || (form.submitted && form.review_status !== 'rejected'))
+          return fail('form unavailable or already submitted');
         form.submitted = true;
+        if (form.form_kind === 'recruitment' || form.form_kind === 'group') {
+          form.review_status = 'pending';
+          form.review_reason = null;
+        }
         if (args.p_save_phone) state.profile.phone = args.p_answers.phone || null;
         const event = state.events.find((e) => e.id === form.event_id);
         if (event) event.registration = { event_id: event.id };
@@ -411,20 +620,22 @@ export const localSupabase = {
           invite_url:
             form.invite_url !== undefined
               ? form.invite_url
-              : event
+              : event || form.form_kind === 'recruitment'
                 ? null
                 : 'https://example.invalid/local-whatsapp',
         };
         break;
       }
-      case 'get_lounge_form_invite':
+      case 'get_lounge_form_invite': {
+        const form = state.forms.find((f) => f.id === args.p_form_id && eligible(f) && f.submitted);
+        if (!form || form.review_status === 'rejected') return ok(null);
+        if (form.invite_url !== undefined) return ok(form.invite_url);
         return ok(
-          state.forms.some(
-            (f) => f.id === args.p_form_id && eligible(f) && f.submitted && !f.event_id
-          )
+          !form.event_id && form.form_kind !== 'recruitment'
             ? 'https://example.invalid/local-whatsapp'
-            : (state.forms.find((f) => f.id === args.p_form_id && f.submitted)?.invite_url ?? null)
+            : null
         );
+      }
       case 'set_my_notice_state': {
         const notice = state.notices.find((n) => n.id === args.p_announcement_id);
         if (!notice) return fail('notice unavailable');

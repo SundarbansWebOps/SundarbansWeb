@@ -26,9 +26,12 @@
   >
     <header class="adm-dialog-head">
       <h2 :id="`${uid}-h`" class="head">{{ title }}</h2>
-      <button type="button" class="adm-dialog-close" aria-label="Close" @click="requestClose">
-        <LineIcon name="close" />
-      </button>
+      <div class="adm-dialog-actions">
+        <slot name="head" />
+        <button type="button" class="adm-dialog-close" aria-label="Close" @click="requestClose">
+          <LineIcon name="close" />
+        </button>
+      </div>
     </header>
     <div class="body" @input="dirty = true" @change="dirty = true" @submit="dirty = false">
       <slot />
@@ -175,6 +178,12 @@ defineExpose({ close });
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid var(--line);
+}
+.adm-dialog-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
 }
 .adm-menu .adm-dialog-head {
   padding-top: 10px;

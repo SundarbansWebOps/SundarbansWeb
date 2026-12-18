@@ -64,11 +64,20 @@
         >{{ groupsSection.rejectedOnly ? 'A group form needs you' : 'Your WhatsApp groups' }}
         <span aria-hidden="true">↓</span></a
       >
+      <a
+        v-else-if="recruitmentSection.show"
+        class="h-cue"
+        href="#recruitment"
+        @click.prevent="toRecruitment"
+        >Teams are recruiting <span aria-hidden="true">↓</span></a
+      >
     </section>
 
     <LiveTicket class="h-ticket" />
 
     <MooredBoats />
+
+    <RecruitmentBoard />
 
     <footer class="h-foot">
       <img :src="CREST" alt="" width="40" height="40" />
@@ -93,11 +102,12 @@ import LiveTicket from './home/LiveTicket.vue';
 import Mangrove from './home/Mangrove.vue';
 import MooredBoats from './home/MooredBoats.vue';
 import NameBeacon from './home/NameBeacon.vue';
+import RecruitmentBoard from './home/RecruitmentBoard.vue';
 import RiverBoat from './home/RiverBoat.vue';
 import { PLATE } from './home/art.js';
 import { christmasOn, diwaliOn } from './home/festival.js';
 import { animate, motionHeld, motionTimeout, onScreen, reduced, vLoop } from './home/motion.js';
-import { groupsSection } from './session.js';
+import { groupsSection, recruitmentSection } from './session.js';
 import { nameFlight, openNameCard, shownName } from './state.js';
 
 const props = defineProps({ entry: { type: [String, Object], default: 'none' } });
@@ -359,6 +369,12 @@ function ripple(ev) {
 
 function toGroups() {
   document.getElementById('groups')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+}
+
+function toRecruitment() {
+  document
+    .getElementById('recruitment')
+    ?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
 }
 
 onMounted(async () => {

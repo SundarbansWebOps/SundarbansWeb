@@ -421,6 +421,7 @@ html:where(.lounge-active).theme-move .h-mine {
 
 :where(html.lounge-active) .intro .h-cue,
 :where(html.lounge-active) .intro > .moor,
+:where(html.lounge-active) .intro > .rec,
 :where(html.lounge-active) .intro > .h-foot {
   animation: m-fade-in 600ms 3900ms linear backwards;
 }

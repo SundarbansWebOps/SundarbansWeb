@@ -107,6 +107,10 @@ export async function getOwnFormResponse(formId, memberId) {
   );
 }
 export const getFormInvite = (id) => rpc('get_lounge_form_invite', { p_form_id: id });
+export const formShareTo = (form) =>
+  form?.event_id
+    ? { path: '/lounge', query: { view: 'events', register: form.event_id } }
+    : { path: '/lounge', query: { form: form?.id } };
 export const groupFormsForMember = (forms, regionId) =>
   forms.filter(
     (form) =>
@@ -115,6 +119,8 @@ export const groupFormsForMember = (forms, regionId) =>
       !form.event_id &&
       (form.region_id == null || form.region_id === regionId)
   );
+export const recruitmentFormsForMember = (forms) =>
+  forms.filter((form) => form.form_kind === 'recruitment' && !form.archived_at && !form.event_id);
 // The admin review of a student's response: 'pending' | 'approved' | 'rejected', or null when
 // not submitted (or when the database predates review, which behaves as before).
 export const reviewOf = (form) => form?.review_status ?? null;
@@ -136,11 +142,50 @@ export const ADD_STATE_TEXT = {
 // A response is final unless an admin rejected it; a rejected one can be sent again.
 export const isLocked = (form) => !!form?.submitted && reviewOf(form) !== 'rejected';
 // Whether the form takes responses right now (the backend's verdict, else the open flag).
+// Kept single-argument so array callbacks like `forms.some(isFixable)` never pass an index.
 export const canSubmitForm = (form) =>
   !!form && (form.accepting_responses ?? form.is_open ?? false);
+// Schedule-aware check used by live views that tick against a clock.
+export function canSubmitFormAt(form, now = Date.now()) {
+  if (!form || form.archived_at || form.is_open === false) return false;
+  const pub = form.published_at ? Date.parse(form.published_at) : NaN;
+  if (form.published_at !== undefined && (!Number.isFinite(pub) || pub > now)) return false;
+  const opens = form.opens_at ? Date.parse(form.opens_at) : NaN;
+  if (Number.isFinite(opens) && opens > now) return false;
+  const closes = form.closes_at ? Date.parse(form.closes_at) : NaN;
+  if (Number.isFinite(closes) && closes <= now) return false;
+  return form.accepting_responses ?? true;
+}
 // A rejected response the student can still fix: the form has to be taking responses.
 export const isFixable = (form) =>
   !!form?.submitted && reviewOf(form) === 'rejected' && canSubmitForm(form);
+export function recruitmentState(form, now = Date.now()) {
+  if (!form) return 'preview-closed';
+  if (form.submitted) {
+    const review = reviewOf(form);
+    if (review === 'approved') return 'approved';
+    if (review === 'rejected')
+      return canSubmitFormAt(form, now) ? 'rejected-fixable' : 'rejected-closed';
+    return 'pending';
+  }
+  if (canSubmitFormAt(form, now)) return 'open';
+  const pub = form.published_at ? Date.parse(form.published_at) : NaN;
+  const opens = form.opens_at ? Date.parse(form.opens_at) : NaN;
+  const closes = form.closes_at ? Date.parse(form.closes_at) : NaN;
+  if (!Number.isFinite(pub) || pub > now) return 'preview-draft';
+  if (
+    form.is_open !== false &&
+    Number.isFinite(opens) &&
+    (!Number.isFinite(closes) || closes > now)
+  ) {
+    return 'opens-later';
+  }
+  return 'preview-closed';
+}
+export function isRecruitmentVisibleToMember(form, now = Date.now()) {
+  const state = recruitmentState(form, now);
+  return state !== 'preview-draft' && state !== 'preview-closed';
+}
 export function formUnavailableMessage(form, regionId, cohort) {
   if (!form) {
     return 'This form is unavailable to your account. It may be unpublished or restricted to another region or cohort.';
