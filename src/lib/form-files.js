@@ -213,6 +213,8 @@ export const BANNER_MAX_BYTES = 10 * 1024 * 1024;
 const BANNER_DELIVERY = 'f_auto,q_auto:good,w_1600,c_limit';
 export const bannerThumbnail = (url) =>
   url?.replace(BANNER_DELIVERY, 'f_auto,q_auto,w_80,h_80,c_fill,g_auto');
+export const bannerCard = (url) =>
+  url?.replace(BANNER_DELIVERY, 'f_auto,q_auto:good,w_720,c_limit');
 
 // Returns the banner's secure delivery URL (what lounge_forms.banner_url stores).
 export async function uploadFormBanner(formId, file) {

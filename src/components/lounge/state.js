@@ -8,6 +8,8 @@ export { boot };
 
 // Document lifetime only: route returns stay settled; a browser refresh replays arrival.
 export const loungeArrived = ref(false);
+// Shared minute clock updated by events.js so Home sections react to opens_at/closes_at.
+export const loungeClock = ref(Date.now());
 // True while the sign-in door still covers the Lounge. The Lounge (or its tour) is mounted and
 // rests in its first pose underneath; it starts moving when this turns false.
 export const doorHold = ref(false);

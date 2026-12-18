@@ -1,6 +1,6 @@
 // Live Lounge payload: one hydrate from loadLounge(), then member UI reads these arrays.
 // Visual art stays in events.js / home; this file holds no sample notices, groups or certificates.
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { auth, errorText, isSuperAdmin } from '../../lib/auth.js';
 import { lower } from '../../lib/house.js';
 import {
@@ -9,10 +9,12 @@ import {
   getFormInvite,
   groupFormsForMember,
   isFixable,
+  isRecruitmentVisibleToMember,
   listGroups,
   loadLounge,
   listNotices,
   markTourSeen as persistTour,
+  recruitmentFormsForMember,
   requestCertificateNameChange,
   requestRegionChange,
   isJoined,
@@ -24,7 +26,7 @@ import {
   updateProfile,
 } from '../../lib/lounge.js';
 import { member } from './fixtures.js';
-import { applyProfile, certName, preferredName, tourSeen } from './state.js';
+import { applyProfile, certName, loungeClock, preferredName, tourSeen } from './state.js';
 
 export const lounge = reactive({
   ready: false,
@@ -66,6 +68,7 @@ function clearMemberData() {
   lounge.groups = [];
   lounge.regions = [];
   lounge.inviteByForm = {};
+  activeFormId.value = null;
   Object.assign(member, {
     id: '',
     full_name: '',
@@ -258,6 +261,7 @@ export async function chooseInitialRegion(regionId) {
   const row = await selectInitialRegion(regionId);
   const region = lounge.regions.find((item) => Number(item.id) === Number(regionId));
   const profile = { ...auth.profile, ...row, region: region ?? row.region ?? auth.profile?.region };
+  lounge.ready = false;
   auth.profile = profile;
   fillMember(profile);
   await refreshLounge();
@@ -381,5 +385,27 @@ export const groupsSection = computed(() => {
   return { show: !emptiedByJoining, rejectedOnly: false };
 });
 
+// Standalone recruitment forms: open calls, scheduled (published + upcoming), and anything the
+// member already applied to (pending, approved, rejected). Heads/RCs receive their own drafts
+// through `can_manage`; filter those out so drafts never look live on their Lounge board.
+export const recruitmentForms = computed(() => {
+  const now = loungeClock.value;
+  const all = recruitmentFormsForMember(lounge.forms);
+  if (isSuperAdmin.value) return all;
+  return all.filter((f) => isRecruitmentVisibleToMember(f, now));
+});
+
+export const recruitmentSection = computed(() => ({ show: recruitmentForms.value.length > 0 }));
+
 export const formByEvent = (eventId) => lounge.forms.find((f) => f.event_id === eventId) ?? null;
 export const formById = (id) => lounge.forms.find((f) => f.id === id) ?? null;
+const activeFormId = ref(null);
+export const activeForm = computed(() =>
+  activeFormId.value ? formById(activeFormId.value) : null
+);
+export function openLoungeForm(id) {
+  activeFormId.value = formById(id) ? id : null;
+}
+export function closeLoungeForm() {
+  activeFormId.value = null;
+}
