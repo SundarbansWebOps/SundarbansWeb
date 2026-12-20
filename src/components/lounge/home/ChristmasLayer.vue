@@ -7,12 +7,11 @@
   - A full moon for Christmas Eve, painted over the year-round crescent (HomeWorld's moon and
     the plate's): a cream disc with soft seas and craters and a wide glow. Night only; it
     swings away with the moon at daybreak and returns at nightfall.
-  - Santa's sleigh and four reindeer, by night only (Santa does not fly by day): dark against
-    the moon, with a trail of gold dust. It glides in across the sky once per page load (at
-    the first nightfall when the page opens by day), then
-    rides at the moon on a slow bob; the reindeer's legs gallop, through a few moonlit cloud
-    wisps (behind it and in front of the runners) drifting on their own. It fades at daybreak
-    and comes back at nightfall, like the stars.
+  - Santa's colourful sleigh and two reindeer, by night only (Santa does not fly by day):
+    against the moon, with a trail of gold dust. It glides in across the sky once per page
+    load (at the first nightfall when the page opens by day), then rides at the moon on a slow
+    bob, through a few moonlit cloud wisps (behind it and in front of the runners) drifting on
+    their own. It fades at daybreak and comes back at nightfall, like the stars.
   - Fairy lights strung across the river in shallow swags: they glow and twinkle by night and
     hang as painted beads by day.
   - By day, ornaments on long threads from the top of the sky (baubles, bells, stars), each
@@ -186,49 +185,15 @@
               :style="{ '--o': `${d.o}s` }"
             />
           </g>
-          <g class="xm-sil">
-            <!-- reins -->
-            <path class="xm-rein" d="M72 46Q110 60 152 60L190 52L228 44L266 36" />
-            <!-- sleigh -->
-            <path
-              d="M8 66C5 52 11 44 22 44C27 44 29 48 29 54L96 54C102 54 104 50 106 46L113 47C111 62 101 74 83 74L22 74C13 74 9 72 8 66Z"
-            />
-            <path class="xm-line" d="M8 66C3 56 7 42 19 41" />
-            <path
-              class="xm-line"
-              d="M0 86L96 86C108 86 117 80 114 71M24 74L22 86M60 74L60 86M92 74L95 86"
-            />
-            <!-- sack and Santa -->
-            <circle cx="33" cy="42" r="11" />
-            <path d="M29 33L33 27L37 33Z" />
-            <circle cx="56" cy="44" r="12" />
-            <circle cx="59" cy="28" r="7.5" />
-            <path d="M52 25L67 23L60 11L47 17Z" />
-            <circle cx="46" cy="18" r="3.2" />
-            <path class="xm-line xm-arm" d="M61 42L73 46" />
-            <!-- reindeer, leader last -->
-            <g
-              v-for="(p, i) in DEER"
-              :key="i"
-              :transform="`translate(${p[0]} ${p[1]})`"
-              :style="{ '--g': `${i * -0.13}s` }"
-            >
-              <ellipse rx="13" ry="5.6" />
-              <path d="M8-2L15-11L17-13L23-13L25.5-10L20-9L16-5L12 2Z" />
-              <path d="M17-13L15-17L18.5-14Z" />
-              <path d="M-13-2L-17.5-6L-15-1Z" />
-              <path
-                class="xm-line xm-antler"
-                d="M17-13L14-22M15.3-18.6L11-21M19-13L20-23M19.6-19L24-21.5"
-              />
-              <g class="xm-legs f"><path class="xm-line" d="M9 3L16 9L21 8M7 4L11 12L15 13" /></g>
-              <g class="xm-legs b">
-                <path class="xm-line" d="M-9 3L-18 7L-24 4M-7 4L-13 12L-18 13" />
-              </g>
-            </g>
-          </g>
-          <circle class="xm-nose-glow" cx="280" cy="28" r="6" />
-          <circle class="xm-nose" cx="280" cy="28" r="2.4" />
+          <image
+            class="xm-santa-img"
+            :href="SANTA_SLEIGH"
+            x="-5"
+            y="-4"
+            width="290"
+            height="116.14"
+            preserveAspectRatio="xMidYMid meet"
+          />
         </svg>
       </div>
       <i class="xm-cloud c-front c-c"></i>
@@ -244,6 +209,7 @@ let glided = false;
 
 <script setup>
 import { computed } from 'vue';
+import SANTA_SLEIGH from './art/santa-sleigh.webp';
 import { BOW, seq } from './xmas-art.js';
 
 const props = defineProps({
@@ -269,14 +235,6 @@ function sunRays(n, r0, r1, w, turn) {
 
 const firstVisit = !glided;
 glided = true;
-
-/* Reindeer body centres, climbing towards the leader. */
-const DEER = [
-  [140, 62],
-  [178, 54],
-  [216, 46],
-  [254, 38],
-];
 
 /* Gold dust behind the runners, widening and fading back along the way it came. */
 const dust = (() => {
@@ -727,11 +685,9 @@ const hangs = computed(() =>
   width: 100%;
   overflow: visible;
 }
-/* A silhouette against the moon. */
-.xm-sil {
-  --sil: #1a2140;
-  fill: var(--sil);
-  transition: fill 600ms linear;
+/* Soft moonlight rim around the colourful Santa artwork against the night sky. */
+:root[data-theme='dark'] .xm-santa-img {
+  filter: drop-shadow(0 0 3px rgb(255 236 196 / 0.35));
 }
 /* Night cloud round the sleigh: soft puffs of moonlit blue-grey, each a few radial
    gradients painted once (no blur filter), lit along their tops, drifting slowly apart. */
@@ -791,55 +747,6 @@ const hangs = computed(() =>
   }
 }
 
-/* A rim of moonlight so the silhouette reads off the moon's disc too. */
-:root[data-theme='dark'] .xm-sleigh svg {
-  filter: drop-shadow(0 0 1.5px rgb(214 224 255 / 0.55));
-}
-.xm-line {
-  fill: none;
-  stroke: var(--sil);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.xm-arm {
-  stroke-width: 4.5;
-}
-.xm-antler {
-  stroke-width: 1.7;
-}
-.xm-rein {
-  fill: none;
-  stroke: var(--sil);
-  stroke-width: 1.1;
-  opacity: 0.85;
-}
-.xm-legs {
-  transform-box: fill-box;
-  animation: xm-gallop 520ms ease-in-out var(--g) infinite alternate;
-}
-.xm-legs.f {
-  transform-origin: 0 0;
-}
-.xm-legs.b {
-  transform-origin: 100% 0;
-  animation-direction: alternate-reverse;
-}
-@keyframes xm-gallop {
-  from {
-    transform: rotate(-12deg);
-  }
-  to {
-    transform: rotate(10deg);
-  }
-}
-.xm-nose {
-  fill: #ff4b33;
-}
-.xm-nose-glow {
-  fill: #ff4b33;
-  opacity: 0.35;
-}
 .xm-dust circle {
   fill: #ffd98a;
   animation: xm-dust 1.8s ease-in-out var(--o) infinite alternate;
@@ -854,7 +761,6 @@ const hangs = computed(() =>
 }
 
 /* Lite: the art stays, the small loops go. */
-:root.lite .xm-legs,
 :root.lite .xm-cloud,
 :root.lite .xm-dust circle,
 :root.lite .xm-bulb::after,
