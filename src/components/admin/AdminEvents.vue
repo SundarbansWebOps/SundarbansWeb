@@ -34,11 +34,67 @@
       <button type="button" class="adm-btn mari" @click="edit()">New event</button>
     </div>
 
+    <div v-if="events.length" class="adm-toolbar filters" role="search" aria-label="Filter events">
+      <label class="adm-field grow">
+        <span>Search</span>
+        <input
+          ref="eventSearchInput"
+          v-model.trim="eventQuery"
+          class="adm-input"
+          type="search"
+          maxlength="100"
+          placeholder="Search event name, location, or scope"
+          @keydown.esc.prevent="eventQuery = ''"
+        />
+      </label>
+      <label class="adm-field">
+        <span>Type</span>
+        <AdminSelect v-model="typeFilter" :options="eventTypeFilters" />
+      </label>
+      <label v-if="showEventScopeFilter" class="adm-field">
+        <span>Scope</span>
+        <AdminSelect
+          v-model="eventScopeFilter"
+          :options="eventScopeFilters"
+          @change="onEventScopeFilter"
+        />
+      </label>
+      <label v-if="seesAllEventScopes && eventScopeFilter === 'region'" class="adm-field">
+        <span>Region</span>
+        <AdminSelect
+          v-model="eventRegionFilter"
+          :options="[{ id: null, name: 'All regions' }, ...lookups.regions]"
+          value-key="id"
+          label-key="name"
+        />
+      </label>
+      <label v-if="seesAllEventScopes && eventScopeFilter === 'community'" class="adm-field">
+        <span>Community</span>
+        <AdminSelect
+          v-model="eventCommunityFilter"
+          :options="[{ id: null, name: 'All communities' }, ...lookups.communities]"
+          value-key="id"
+          label-key="name"
+        />
+      </label>
+      <label class="adm-field">
+        <span>Sort</span>
+        <AdminSelect v-model="eventSort" :options="eventSortFilters" />
+      </label>
+      <button v-if="hasEventFilters" type="button" class="adm-btn ghost" @click="clearEventFilters">
+        Clear
+      </button>
+    </div>
+
+    <p v-if="events.length && hasEventFilters" class="adm-note count" role="status">
+      Showing {{ filteredEvents.length }} of {{ events.length }}
+      {{ events.length === 1 ? 'event' : 'events' }}.
+    </p>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
 
-    <ul v-if="events.length" class="adm-list">
-      <li v-for="e in events" :key="e.id" class="adm-row">
+    <ul v-if="filteredEvents.length" class="adm-list">
+      <li v-for="e in filteredEvents" :key="e.id" class="adm-row">
         <div>
           <b>{{ e.name }}</b>
           <div class="adm-meta">
@@ -53,6 +109,13 @@
             <span v-if="e.panbs" class="adm-badge mari">PAN BS</span>
             <span v-else-if="e.is_public && !e.archive" class="adm-badge">public</span>
             <span v-if="e.entry_mode === 'open'" class="adm-badge">open to all</span>
+            <span
+              v-else-if="e.registration_count != null"
+              class="reg-count"
+              :class="{ zero: !e.registration_count }"
+            >
+              {{ e.registration_count }} registered
+            </span>
           </div>
         </div>
         <div class="adm-chips">
@@ -85,6 +148,12 @@
         </div>
       </li>
     </ul>
+    <p v-else-if="!loading && events.length && hasEventFilters" class="adm-empty">
+      No events match these filters.
+      <button type="button" class="adm-btn ghost small" @click="clearEventFilters">
+        Clear filters
+      </button>
+    </p>
     <p v-else-if="!loading" class="adm-empty">
       {{
         view === 'drafts'
@@ -537,7 +606,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import LineIcon from '../site/LineIcon.vue';
 import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
@@ -590,6 +659,153 @@ const emit = defineEmits(['changed', 'edit-form']);
 
 const view = ref('upcoming');
 const events = ref([]);
+const seesAllEventScopes = computed(() => isSuperAdmin.value || isWebOps.value);
+// RCs can manage house/PAN BS events only as their own unpublished drafts; Upcoming and Past are
+// already restricted to their region.
+const showEventScopeFilter = computed(
+  () => seesAllEventScopes.value || (isRc.value && view.value === 'drafts')
+);
+const canSeeEventApprovalFilter = computed(() => seesAllEventScopes.value || isRc.value);
+const eventTypeFilters = computed(() => [
+  { value: 'all', label: 'All types' },
+  ...(view.value === 'upcoming' ? [{ value: 'live', label: 'Live now' }] : []),
+  ...(view.value === 'drafts' && canSeeEventApprovalFilter.value
+    ? [{ value: 'pending', label: 'Waiting for approval' }]
+    : []),
+  { value: 'public', label: 'Public' },
+  { value: 'register', label: 'With form' },
+  { value: 'open', label: 'No form' },
+  ...(view.value !== 'drafts'
+    ? [
+        { value: 'certs', label: 'Certificates' },
+        { value: 'cancelled', label: 'Cancelled' },
+      ]
+    : []),
+]);
+const eventSortFilters = computed(() => [
+  {
+    value: 'default',
+    label:
+      view.value === 'upcoming'
+        ? 'Tab order (soonest)'
+        : view.value === 'drafts'
+          ? 'Tab order (updated)'
+          : 'Tab order (latest)',
+  },
+  { value: 'oldest', label: 'Earliest start' },
+  { value: 'newest', label: 'Latest start' },
+  { value: 'name', label: 'A–Z' },
+]);
+const eventScopeFilters = computed(() =>
+  seesAllEventScopes.value
+    ? [
+        { value: 'all', label: 'All scopes' },
+        { value: 'house', label: 'House' },
+        { value: 'panbs', label: 'PAN BS' },
+        { value: 'region', label: 'Regions' },
+        { value: 'community', label: 'Communities' },
+      ]
+    : [
+        { value: 'all', label: 'All scopes' },
+        { value: 'region', label: 'My region' },
+        { value: 'house', label: 'House' },
+        { value: 'panbs', label: 'PAN BS' },
+      ]
+);
+const eventSearchInput = ref(null);
+const eventQuery = ref('');
+const typeFilter = ref('all');
+const eventScopeFilter = ref('all');
+const eventRegionFilter = ref(null);
+const eventCommunityFilter = ref(null);
+const eventSort = ref('default');
+const hasEventFilters = computed(
+  () =>
+    !!eventQuery.value ||
+    typeFilter.value !== 'all' ||
+    eventScopeFilter.value !== 'all' ||
+    eventRegionFilter.value !== null ||
+    eventCommunityFilter.value !== null ||
+    eventSort.value !== 'default'
+);
+function onEventScopeFilter() {
+  if (eventScopeFilter.value !== 'region') eventRegionFilter.value = null;
+  if (eventScopeFilter.value !== 'community') eventCommunityFilter.value = null;
+}
+function clearEventFilters() {
+  eventQuery.value = '';
+  typeFilter.value = 'all';
+  eventScopeFilter.value = 'all';
+  eventRegionFilter.value = null;
+  eventCommunityFilter.value = null;
+  eventSort.value = 'default';
+  nextTick(() => eventSearchInput.value?.focus());
+}
+const filteredEvents = computed(() => {
+  const q = eventQuery.value.toLowerCase();
+  const list = events.value.filter((e) => {
+    if (typeFilter.value !== 'all') {
+      if (typeFilter.value === 'live' && !isLive(e)) return false;
+      if (typeFilter.value === 'pending' && !e.pending_request_id) return false;
+      if (typeFilter.value === 'public' && !(e.is_public && !e.archive)) return false;
+      if (typeFilter.value === 'register' && e.entry_mode === 'open') return false;
+      if (typeFilter.value === 'open' && e.entry_mode !== 'open') return false;
+      if (typeFilter.value === 'certs' && !e.certificates_released_at) return false;
+      if (typeFilter.value === 'cancelled' && !e.cancelled_at) return false;
+    }
+    if (showEventScopeFilter.value && eventScopeFilter.value !== 'all') {
+      if (eventScopeFilter.value === 'house' && (e.panbs || e.region_id || e.community_id))
+        return false;
+      if (eventScopeFilter.value === 'panbs' && !e.panbs) return false;
+      if (eventScopeFilter.value === 'region') {
+        if (!e.region_id) return false;
+        if (
+          seesAllEventScopes.value &&
+          eventRegionFilter.value !== null &&
+          e.region_id !== eventRegionFilter.value
+        )
+          return false;
+      }
+      if (eventScopeFilter.value === 'community') {
+        if (!e.community_id) return false;
+        if (
+          seesAllEventScopes.value &&
+          eventCommunityFilter.value !== null &&
+          e.community_id !== eventCommunityFilter.value
+        )
+          return false;
+      }
+    }
+    if (q) {
+      const hay = [e.name, e.description, e.location, scopeOf(e), e.id]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if (eventSort.value === 'name') {
+    return [...list].sort(
+      (a, b) => (a.name || '').localeCompare(b.name || '') || (a.id || '').localeCompare(b.id || '')
+    );
+  }
+  if (eventSort.value === 'newest') {
+    return [...list].sort(
+      (a, b) =>
+        new Date(b.starts_at || 0) - new Date(a.starts_at || 0) ||
+        (a.id || '').localeCompare(b.id || '')
+    );
+  }
+  if (eventSort.value === 'oldest') {
+    return [...list].sort(
+      (a, b) =>
+        new Date(a.starts_at || 0) - new Date(b.starts_at || 0) ||
+        (a.id || '').localeCompare(b.id || '')
+    );
+  }
+  return list;
+});
 const loading = ref(false);
 const busy = ref(false);
 const error = ref('');
@@ -693,6 +909,9 @@ const scopeOf = (e) => {
   return 'All Sundarbans members';
 };
 const isLive = (e) =>
+  !!e.published_at &&
+  !e.archive &&
+  !e.cancelled_at &&
   e.starts_at &&
   e.ends_at &&
   new Date(e.starts_at) <= new Date() &&
@@ -752,6 +971,15 @@ onMounted(async () => {
 
 function show(v) {
   view.value = v;
+  // Reset filters that don't exist on the new tab while keeping search and valid scopes.
+  if (!eventTypeFilters.value.some((o) => o.value === typeFilter.value)) {
+    typeFilter.value = 'all';
+  }
+  if (!showEventScopeFilter.value) {
+    eventScopeFilter.value = 'all';
+    eventRegionFilter.value = null;
+    eventCommunityFilter.value = null;
+  }
   load();
 }
 
@@ -1330,5 +1558,24 @@ async function release() {
 .between {
   justify-content: space-between;
   align-items: center;
+}
+.filters .grow {
+  flex: 1 1 240px;
+}
+.count {
+  margin: -6px 0 12px;
+}
+.reg-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.reg-count.zero {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.adm-empty .adm-btn {
+  margin-left: 8px;
 }
 </style>

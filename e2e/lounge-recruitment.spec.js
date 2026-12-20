@@ -316,7 +316,7 @@ test('AdminForms recruitment editor hides event/joins_community and offers Copy 
   });
 
   await page.goto('/#/admin?tab=forms');
-  await expect(page.getByText('Recruitment', { exact: true })).toBeVisible();
+  await expect(page.locator('.adm-row').getByText('Recruitment', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
 
   await page.getByRole('button', { name: 'New form' }).click();

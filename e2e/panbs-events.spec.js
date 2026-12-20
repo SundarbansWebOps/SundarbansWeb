@@ -157,8 +157,9 @@ test('a Super Admin picks PAN BS as the event scope', async ({ page }) => {
   });
   await page.goto('/#/admin?tab=events');
   await page.getByRole('button', { name: 'New event' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Paradox quiz');
-  await pick(page, 'Scope', 'PAN BS (every IITM BS student)');
+  const dlg = page.getByRole('dialog', { name: 'New event' });
+  await dlg.getByLabel('Name', { exact: true }).fill('Paradox quiz');
+  await pick(dlg, 'Scope', 'PAN BS (every IITM BS student)');
   await expect(page.getByText(/Anyone with an IITM student email registers/)).toBeVisible();
   await expect(page.getByText('Public: also list it on the public Events page')).toHaveCount(0);
   await page.getByRole('button', { name: 'Save draft' }).click();

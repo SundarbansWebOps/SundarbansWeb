@@ -9,6 +9,11 @@ const regions = [
   { id: 2, code: 'region_02', name: 'Delhi NCR' },
   { id: 21, code: 'international', name: 'International' },
 ];
+const communities = [
+  { id: 1, code: 'esports', name: 'E-Sports', members_only: false },
+  { id: 2, code: 'technical', name: 'Technical', members_only: false },
+  { id: 3, code: 'cultural', name: 'Cultural', members_only: false },
+];
 const regionId = Number(params.get('local-region') || 1);
 const now = Date.now();
 const iso = (offset) => new Date(now + offset * 3600000).toISOString();
@@ -424,20 +429,68 @@ export const localSupabase = {
     },
   },
   from(table) {
+    const sampleResponses = state.forms.flatMap((f, idx) =>
+      Array.from({ length: (idx * 7 + 3) % 19 }, () => ({ form_id: f.id }))
+    );
+    const sampleRegs = state.events.flatMap((e, idx) =>
+      e.entry_mode === 'open'
+        ? []
+        : Array.from({ length: (idx * 11 + 5) % 42 }, () => ({ event_id: e.id }))
+    );
     let rows =
       table === 'members'
         ? [state.profile]
         : table === 'regions'
           ? regions
-          : table === 'member_region_requests'
-            ? state.regionRequests
-            : null;
+          : table === 'communities'
+            ? communities
+            : table === 'events'
+              ? state.events.map((e) => ({
+                  ...e,
+                  deleted_at: null,
+                  archive: !!e.archive,
+                  published_at: e.published_at ?? iso(-24),
+                  entry_mode: e.entry_mode ?? 'register',
+                  cancelled_at: e.cancelled_at ?? null,
+                  panbs: !!e.panbs,
+                  is_public: !!e.is_public,
+                  created_by: e.created_by ?? state.profile.id,
+                }))
+              : table === 'approval_requests'
+                ? []
+                : table === 'form_responses'
+                  ? sampleResponses
+                  : table === 'event_registrations'
+                    ? sampleRegs
+                    : table === 'member_region_requests'
+                      ? state.regionRequests
+                      : null;
     const result = () => (rows ? ok(rows) : fail(`unsupported table ${table}`));
     const query = {
       select: () => query,
       order: () => query,
       eq: (key, value) => {
         rows = rows?.filter((row) => row[key] === value);
+        return query;
+      },
+      in: (key, values) => {
+        rows = rows?.filter((row) => values.includes(row[key]));
+        return query;
+      },
+      is: (key, value) => {
+        rows = rows?.filter((row) => (value === null ? row[key] == null : row[key] === value));
+        return query;
+      },
+      not: (key, op, value) => {
+        if (op === 'is' && value === null) rows = rows?.filter((row) => row[key] != null);
+        return query;
+      },
+      gte: (key, value) => {
+        rows = rows?.filter((row) => row[key] != null && String(row[key]) >= String(value));
+        return query;
+      },
+      range: (from, to) => {
+        rows = rows?.slice(from, to + 1);
         return query;
       },
       single: async () => (rows?.[0] ? ok(rows[0]) : fail(`missing row in ${table}`)),
@@ -508,6 +561,14 @@ export const localSupabase = {
     if (!state.signedIn) return fail('sign in first');
     let value;
     switch (name) {
+      case 'admin_dashboard_summary':
+        return ok({
+          counts: null,
+          pending_requests: 0,
+          upcoming: [],
+          open_forms: [],
+          recent_audit: [],
+        });
       case 'get_my_dashboard':
         if (localRole === 'super_admin')
           return ok({ role: 'super_admin', position: null, region_id: null, community_id: null });

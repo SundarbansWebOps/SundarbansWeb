@@ -546,6 +546,26 @@ export function flattenExportRows(value) {
 const EVENT_COLS =
   'id, name, description, registration_link, gmail_link, starts_at, ends_at, community_id, region_id, published_at, audience_cohorts, attendance_mode, certificate_template_url, certificates_released_at, archive, source_key, display_date, image_url, event_type, wing, location, image_width, image_height, attendee_count, attendee_display, cancelled_at, deleted_at, created_at, updated_at, is_public, panbs, entry_mode, created_by';
 
+async function countByKey(table, col, ids) {
+  if (!ids.length) return new Map();
+  const counts = new Map();
+  for (let from = 0; ; from += 1000) {
+    const res = await supabase
+      .from(table)
+      .select(col)
+      .in(col, ids)
+      .range(from, from + 999);
+    if (res.error) return null;
+    const page = res.data || [];
+    for (const row of page) {
+      const k = row[col];
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    if (page.length < 1000) break;
+  }
+  return counts;
+}
+
 export async function listEvents({ view = 'upcoming' } = {}) {
   const now = new Date().toISOString();
   let q = supabase.from('events').select(EVENT_COLS).is('deleted_at', null);
@@ -569,21 +589,29 @@ export async function listEvents({ view = 'upcoming' } = {}) {
   }
   const visible =
     view === 'past' ? rows.filter((e) => e.archive || (e.ends_at && e.ends_at < now)) : rows;
+  const countableIds = visible
+    .filter((e) => e.entry_mode !== 'open' && canManageEvent(e))
+    .map((e) => e.id);
   // House-wide drafts an RC or Web Ops asked to publish (RLS: requesters see their own; Super
   // Admins and Web Ops see all, so `mine` decides who may cancel).
-  const pending = unwrap(
-    await supabase
+  const [pending, regCounts] = await Promise.all([
+    supabase
       .from('approval_requests')
       .select('id, target_event_id, requested_by')
       .eq('type', 'event_publish')
       .eq('status', 'pending')
-  );
+      .then(unwrap),
+    countByKey('event_registrations', 'event_id', countableIds),
+  ]);
   const pendingByEvent = new Map(pending.map((r) => [r.target_event_id, r]));
   return visible.map((event) => {
     const req = pendingByEvent.get(event.id);
+    const managed = canManageEvent(event);
     return {
       ...event,
-      can_manage: canManageEvent(event),
+      can_manage: managed,
+      registration_count:
+        regCounts && managed && event.entry_mode !== 'open' ? (regCounts.get(event.id) ?? 0) : null,
       pending_request_id: req?.id ?? null,
       pending_request_mine: !!req && req.requested_by === auth.profile?.id,
     };
@@ -814,11 +842,14 @@ export async function listForms() {
       .eq('status', 'pending')
       .then(unwrap),
   ]);
+  const managedIds = forms.filter((f) => f.can_manage !== false).map((f) => f.id);
+  const respCounts = await countByKey('form_responses', 'form_id', managedIds);
   const pendingByForm = new Map(pending.map((r) => [r.target_form_id, r]));
   return forms.map((f) => {
     const req = pendingByForm.get(f.id);
     return {
       ...f,
+      response_count: respCounts && f.can_manage !== false ? (respCounts.get(f.id) ?? 0) : null,
       pending_request_id: req?.id ?? null,
       pending_request_type: req?.type ?? null,
       pending_request_mine: !!req && req.requested_by === auth.profile?.id,
