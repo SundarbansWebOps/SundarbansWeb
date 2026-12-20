@@ -3,31 +3,92 @@
 <template>
   <div>
     <div class="adm-toolbar between">
-      <p class="adm-note">
-        {{ forms.length }} form{{ forms.length === 1 ? '' : 's' }}
-        {{ isWebOps ? 'in the house' : 'you can manage' }}.
+      <p class="adm-note" role="status">
+        <template v-if="hasFormFilters">
+          Showing {{ filteredForms.length }} of {{ mine.length }}
+          {{ mine.length === 1 ? 'form' : 'forms' }}
+        </template>
+        <template v-else>
+          {{ mine.length }} form{{ mine.length === 1 ? '' : 's' }}
+          {{ isWebOps ? 'in the house' : 'you can manage' }} </template
+        >.
       </p>
       <button type="button" class="adm-btn mari" @click="edit()">New form</button>
+    </div>
+    <div v-if="mine.length" class="adm-toolbar filters" role="search" aria-label="Filter forms">
+      <label class="adm-field grow">
+        <span>Search</span>
+        <input
+          ref="formSearchInput"
+          v-model.trim="formQuery"
+          class="adm-input"
+          type="search"
+          maxlength="100"
+          placeholder="Search title, event, or scope"
+          @keydown.esc.prevent="formQuery = ''"
+        />
+      </label>
+      <label class="adm-field">
+        <span>Status</span>
+        <AdminSelect v-model="formStatusFilter" :options="FORM_STATUS_FILTERS" />
+      </label>
+      <label class="adm-field">
+        <span>Kind</span>
+        <AdminSelect v-model="kindFilter" :options="formKindFilters" />
+      </label>
+      <label v-if="seesAllScopes" class="adm-field">
+        <span>Scope</span>
+        <AdminSelect
+          v-model="scopeFilter"
+          :options="FORM_SCOPE_FILTERS"
+          @change="onFormScopeFilter"
+        />
+      </label>
+      <label v-if="seesAllScopes && scopeFilter === 'region'" class="adm-field">
+        <span>Region</span>
+        <AdminSelect
+          v-model="regionFilter"
+          :options="[{ id: null, name: 'All regions' }, ...lookups.regions]"
+          value-key="id"
+          label-key="name"
+        />
+      </label>
+      <label v-if="seesAllScopes && scopeFilter === 'community'" class="adm-field">
+        <span>Community</span>
+        <AdminSelect
+          v-model="communityFilter"
+          :options="[{ id: null, name: 'All communities' }, ...lookups.communities]"
+          value-key="id"
+          label-key="name"
+        />
+      </label>
+      <label class="adm-field">
+        <span>Sort</span>
+        <AdminSelect v-model="formSort" :options="FORM_SORT_FILTERS" />
+      </label>
+      <button v-if="hasFormFilters" type="button" class="adm-btn ghost" @click="clearFormFilters">
+        Clear
+      </button>
     </div>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
 
-    <ul v-if="mine.length" class="adm-list">
-      <li v-for="f in mine" :key="f.id" class="adm-row">
+    <ul v-if="filteredForms.length" class="adm-list">
+      <li v-for="f in filteredForms" :key="f.id" class="adm-row">
         <div>
           <b>{{ f.title }}</b>
           <div class="adm-meta">
             <span>{{ scopeOf(f) }}</span>
-            <span v-if="f.pending_request_type === 'form_delete'" class="adm-badge mari"
+            <span v-if="formRowStatus(f) === 'pending_delete'" class="adm-badge mari"
               >waiting to be removed</span
             >
-            <span v-else-if="f.pending_request_id" class="adm-badge mari"
+            <span v-else-if="formRowStatus(f) === 'pending'" class="adm-badge mari"
               >waiting for approval</span
             >
-            <span v-else-if="f.archived_at" class="adm-badge">archived</span>
-            <span v-else-if="formStatus(f) === 'draft'" class="adm-badge">draft</span>
-            <span v-else-if="formStatus(f) === 'scheduled'" class="adm-badge">scheduled</span>
-            <span v-else-if="formStatus(f) === 'open'" class="adm-badge mari">
+            <span v-else-if="formRowStatus(f) === 'archived'" class="adm-badge">archived</span>
+            <span v-else-if="formRowStatus(f) === 'draft'" class="adm-badge">draft</span>
+            <span v-else-if="formRowStatus(f) === 'scheduled'" class="adm-badge">scheduled</span>
+            <span v-else-if="formRowStatus(f) === 'open'" class="adm-badge mari">
               open to audience
             </span>
             <span v-else class="adm-badge">closed</span>
@@ -60,6 +121,12 @@
             <button type="button" class="adm-btn ghost small" @click="edit(f)">Edit</button>
             <button type="button" class="adm-btn ghost small" @click="openResponses(f)">
               Responses
+              <span
+                v-if="f.response_count != null"
+                class="btn-count"
+                :class="{ zero: !f.response_count }"
+                >{{ f.response_count }}</span
+              >
             </button>
             <button
               type="button"
@@ -90,6 +157,12 @@
         </div>
       </li>
     </ul>
+    <p v-else-if="!loading && mine.length && hasFormFilters" class="adm-empty">
+      No forms match these filters.
+      <button type="button" class="adm-btn ghost small" @click="clearFormFilters">
+        Clear filters
+      </button>
+    </p>
     <p v-else-if="!loading" class="adm-empty">No forms in your scope yet.</p>
 
     <AdminDialog
@@ -845,7 +918,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
@@ -1190,6 +1263,135 @@ const reviewedBy = (r) =>
     .join(' · ');
 
 const mine = computed(() => forms.value.filter((f) => isWebOps.value || f.can_manage !== false));
+const seesAllScopes = computed(() => isSuperAdmin.value || isWebOps.value);
+const FORM_STATUS_FILTERS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'open', label: 'Open' },
+  { value: 'scheduled', label: 'Scheduled' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'pending', label: 'Waiting for approval' },
+  { value: 'pending_delete', label: 'Waiting to be removed' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'archived', label: 'Archived' },
+];
+const formKindFilters = computed(() => [
+  { value: 'all', label: 'All kinds' },
+  { value: 'recruitment', label: 'Recruitment' },
+  { value: 'group', label: 'Group form' },
+  { value: 'event', label: 'Event registration' },
+  { value: 'general', label: 'General form' },
+]);
+const FORM_SCOPE_FILTERS = [
+  { value: 'all', label: 'All scopes' },
+  { value: 'house', label: 'House' },
+  { value: 'region', label: 'Regions' },
+  { value: 'community', label: 'Communities' },
+  { value: 'event', label: 'Events' },
+];
+const FORM_SORT_FILTERS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'title', label: 'A–Z' },
+];
+const formSearchInput = ref(null);
+const formQuery = ref('');
+const formStatusFilter = ref('all');
+const kindFilter = ref('all');
+const scopeFilter = ref('all');
+const regionFilter = ref(null);
+const communityFilter = ref(null);
+const formSort = ref('newest');
+const hasFormFilters = computed(
+  () =>
+    !!formQuery.value ||
+    formStatusFilter.value !== 'all' ||
+    kindFilter.value !== 'all' ||
+    scopeFilter.value !== 'all' ||
+    regionFilter.value !== null ||
+    communityFilter.value !== null ||
+    formSort.value !== 'newest'
+);
+function onFormScopeFilter() {
+  if (scopeFilter.value !== 'region') regionFilter.value = null;
+  if (scopeFilter.value !== 'community') communityFilter.value = null;
+}
+function clearFormFilters() {
+  formQuery.value = '';
+  formStatusFilter.value = 'all';
+  kindFilter.value = 'all';
+  scopeFilter.value = 'all';
+  regionFilter.value = null;
+  communityFilter.value = null;
+  formSort.value = 'newest';
+  nextTick(() => formSearchInput.value?.focus());
+}
+const formRowStatus = (f) => {
+  if (f.pending_request_type === 'form_delete') return 'pending_delete';
+  if (f.pending_request_id) return 'pending';
+  if (f.archived_at) return 'archived';
+  return formStatus(f);
+};
+const filteredForms = computed(() => {
+  const q = formQuery.value.toLowerCase();
+  const list = mine.value.filter((f) => {
+    if (formStatusFilter.value !== 'all' && formRowStatus(f) !== formStatusFilter.value)
+      return false;
+    if (kindFilter.value !== 'all') {
+      if (kindFilter.value === 'event' && !f.event_id) return false;
+      if (kindFilter.value === 'recruitment' && f.form_kind !== 'recruitment') return false;
+      if (kindFilter.value === 'group' && f.form_kind !== 'group') return false;
+      if (
+        kindFilter.value === 'general' &&
+        (f.event_id || (f.form_kind && f.form_kind !== 'general'))
+      )
+        return false;
+    }
+    if (seesAllScopes.value && scopeFilter.value !== 'all') {
+      if (scopeFilter.value === 'house' && (f.event_id || f.region_id || f.community_id))
+        return false;
+      if (scopeFilter.value === 'event' && !f.event_id) return false;
+      if (scopeFilter.value === 'region') {
+        if (!f.region_id) return false;
+        if (regionFilter.value !== null && f.region_id !== regionFilter.value) return false;
+      }
+      if (scopeFilter.value === 'community') {
+        if (!f.community_id) return false;
+        if (communityFilter.value !== null && f.community_id !== communityFilter.value)
+          return false;
+      }
+    }
+    if (q) {
+      const hay = [
+        f.title,
+        f.group_label,
+        f.group_purpose,
+        f.description,
+        scopeOf(f),
+        KIND_LABEL[f.form_kind] || f.form_kind,
+        f.id,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if (formSort.value === 'title') {
+    return [...list].sort(
+      (a, b) =>
+        (a.title || '').localeCompare(b.title || '') || (a.id || '').localeCompare(b.id || '')
+    );
+  }
+  if (formSort.value === 'oldest') {
+    return [...list].sort(
+      (a, b) =>
+        new Date(a.created_at || 0) - new Date(b.created_at || 0) ||
+        (a.id || '').localeCompare(b.id || '')
+    );
+  }
+  return list;
+});
 // A Super Admin publishes Head and Co-Head forms (community forms and forms on a community event)
 // and every Web Ops form.
 const approvalScope = computed(
@@ -1238,8 +1440,12 @@ const eventSelectOptions = computed(() =>
 );
 const communityName = (id) => props.lookups.communities.find((c) => c.id === id)?.name ?? '';
 const regionName = (id) => props.lookups.regions.find((r) => r.id === id)?.name ?? '';
+const eventName = (id) => events.value.find((e) => e.id === id)?.name ?? '';
 const scopeOf = (f) => {
-  if (f.event_id) return 'Event form';
+  if (f.event_id) {
+    const name = eventName(f.event_id);
+    return name ? `Event · ${name}` : 'Event form';
+  }
   if (f.community_id)
     return `${communityName(f.community_id)} community · ${membersOnlyAudience(props.lookups, f.community_id) ? 'members only' : 'all Sundarbans members'}`;
   if (f.region_id) return regionName(f.region_id) || 'Region';
@@ -2613,5 +2819,31 @@ function downloadResponses() {
   max-width: 100%;
   height: auto;
   margin: 0 auto;
+}
+.filters .grow {
+  flex: 1 1 240px;
+}
+.btn-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45em;
+  height: 1.45em;
+  padding: 0 0.42em;
+  margin-left: 0.4em;
+  border-radius: 99px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.btn-count.zero {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.adm-empty .adm-btn {
+  margin-left: 8px;
 }
 </style>
