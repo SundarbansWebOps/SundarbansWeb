@@ -34,6 +34,20 @@
   --w-tech: #2f4f9e;
   --w-talks: #7e3474;
   --w-meetups: #6b4a2b;
+  /* Dedicated Code Arena IDE tokens — Light Mode (matches Sundarbans palette) */
+  --ide-bg: #efe7d8;
+  --ide-panel: #fffcf6;
+  --ide-panel-alt: #f7f2e8;
+  --ide-editor: #fffcf6;
+  --ide-hover: #e8decb;
+  --ide-border: #d5c7b2;
+  --ide-ink: #1d1915;
+  --ide-muted: #5e5449;
+  --ide-easy: #0b8272;
+  --ide-med: #b36b00;
+  --ide-hard: #b8341b;
+  --ide-ok: #1b7e43;
+  --ide-accent: #c77600;
 }
 
 :root[data-theme='dark'] {
@@ -61,6 +75,20 @@
   --w-tech: #93a9ff;
   --w-talks: #e394d4;
   --w-meetups: #d4ab80;
+  /* Dedicated Code Arena IDE tokens — Dark Mode */
+  --ide-bg: #1a1a1a;
+  --ide-panel: #242424;
+  --ide-panel-alt: #2a2a2a;
+  --ide-editor: #1e1e1e;
+  --ide-hover: #303030;
+  --ide-border: #383838;
+  --ide-ink: #f5f5f5;
+  --ide-muted: #a0a0a0;
+  --ide-easy: #00b8a3;
+  --ide-med: #ffc01e;
+  --ide-hard: #ef4743;
+  --ide-ok: #2cbb5d;
+  --ide-accent: #f4b04a;
 }
 
 /* Resources page (class set/removed in ResourcesPage.vue): a full-black page. The rest of the

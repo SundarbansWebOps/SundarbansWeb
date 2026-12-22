@@ -48,6 +48,22 @@ const routes = [
   },
   { path: '/login', name: 'Login', component: () => import('../pages/LoginPage.vue') },
   { path: '/verify-certificate', component: () => import('../pages/VerifyPage.vue') },
+
+  // Sundarbans Code Arena — Python OPPE Examination Simulator
+  { path: '/code-arena', component: () => import('../pages/ArenaHomePage.vue') },
+  {
+    path: '/code-arena/exam',
+    name: 'CodeArenaExam',
+    component: () => import('../pages/ArenaExamPage.vue'),
+    meta: { standalone: true },
+  },
+  {
+    path: '/code-arena/results',
+    name: 'CodeArenaResults',
+    component: () => import('../pages/ArenaResultsPage.vue'),
+  },
+  { path: '/code-arena/admin', component: () => import('../pages/ArenaAdminPage.vue') },
+  { path: '/code', redirect: '/code-arena' },
   // Hands the reader to the contribution form; the raw Google Form link lives only there.
   {
     path: '/contribute-resources',

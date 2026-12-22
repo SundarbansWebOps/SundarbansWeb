@@ -11,14 +11,14 @@
     </filter>
   </svg>
   <a
-    v-if="!isLounge && route.name !== 'NotFound'"
+    v-if="!isLounge && !isIdeMode && route.name !== 'NotFound'"
     class="skip"
     href="#main-content"
     @click.prevent="skipToMain"
   >
     Skip to main content
   </a>
-  <TopNav v-if="!isLounge" />
+  <TopNav v-if="!isLounge && !isIdeMode" />
   <RouterView />
   <SiteFooter v-if="route.path !== '/' && !isStandalone" />
   <CourseSheet />
@@ -45,6 +45,7 @@ const router = useRouter();
 router.afterEach((to) => {
   if (door.rect && to.path !== door.target) endDoor();
 });
+const isIdeMode = computed(() => route.name === 'CodeArenaExam');
 const isLounge = computed(
   () =>
     route.name === 'Lounge' ||
@@ -53,6 +54,7 @@ const isLounge = computed(
 );
 const isStandalone = computed(
   () =>
+    isIdeMode.value ||
     route.name === 'Lounge' ||
     route.name === 'LoungeForm' ||
     route.name === 'Login' ||

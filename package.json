@@ -11,6 +11,8 @@
     "format": "prettier --write .",
     "format:check": "node scripts/check-format.mjs",
     "test:smoke": "playwright test",
+    "test:oppe": "node scripts/test-oppe.mjs",
+    "validate:oppe": "node scripts/validate-oppe-bank.mjs",
     "check:study": "node scripts/check-study-data.mjs",
     "check:design": "node scripts/check-design.mjs",
     "shots": "node scripts/shots.mjs",
@@ -22,6 +24,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.2",
+    "monaco-editor": "^0.58.0",
     "vue": "^3.4.0",
     "vue-router": "^4.3.0"
   },
