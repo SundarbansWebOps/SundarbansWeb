@@ -38,7 +38,7 @@
         <div ref="boatEl" class="h-boat">
           <div class="h-boat-in">
             <RiverBoat tappable :lamp-delay="lampDelay" :catch-lamp="loadEntry === 'name'"
-              ><XmasTrim v-if="XmasTrim" kind="boat"
+              ><XmasTrim v-if="XmasTrim" kind="boat" /><NewYearGift v-if="NewYearGift"
             /></RiverBoat>
           </div>
         </div>
@@ -47,6 +47,13 @@
       </div>
 
       <DiwaliLayer v-if="DiwaliLayer" :phone="phone" :delay="festiveDelay" :visible="heroOn" />
+
+      <NewYearLayer
+        v-if="NewYearLayer"
+        :phone="phone"
+        :delay="festiveDelay"
+        @lantern="lit = $event"
+      />
 
       <h1 class="visually-hidden">{{ name ? `Lounge of ${name}` : 'Your Lounge' }}</h1>
 
@@ -105,7 +112,7 @@ import NameBeacon from './home/NameBeacon.vue';
 import RecruitmentBoard from './home/RecruitmentBoard.vue';
 import RiverBoat from './home/RiverBoat.vue';
 import { PLATE } from './home/art.js';
-import { christmasOn, diwaliOn } from './home/festival.js';
+import { christmasOn, diwaliOn, newYearOn } from './home/festival.js';
 import { animate, motionHeld, motionTimeout, onScreen, reduced, vLoop } from './home/motion.js';
 import { groupsSection, recruitmentSection } from './session.js';
 import { nameFlight, openNameCard, shownName } from './state.js';
@@ -135,6 +142,10 @@ const ChristmasLayer = christmas
   ? defineAsyncComponent(() => import('./home/ChristmasLayer.vue'))
   : null;
 const XmasTrim = christmas ? defineAsyncComponent(() => import('./home/XmasTrim.vue')) : null;
+/* New Year (29 Dec to 10 Jan): a gift on the boat, and the greeting it opens into. */
+const newYear = newYearOn();
+const NewYearGift = newYear ? defineAsyncComponent(() => import('./home/NewYearGift.vue')) : null;
+const NewYearLayer = newYear ? defineAsyncComponent(() => import('./home/NewYearLayer.vue')) : null;
 const heroOn = () => onScreen(heroEl.value);
 
 /* ---------- Geometry: the plate box, horizon and sun/moon, as px CSS variables ---------- */

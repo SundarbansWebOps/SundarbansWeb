@@ -47,10 +47,24 @@ export function diwaliOn(now = new Date(), search = location.search) {
 export function christmasOn(now = new Date(), search = location.search) {
   const force = new URLSearchParams(search).get('christmas');
   if (force === '1') return true;
-  if (force === '0') return false;
+  if (force === '0' || newYearOn(now, search)) return false;
   const ist = new Date(now.getTime() + IST_MS);
   const y = ist.getUTCFullYear();
   const today = Date.UTC(y, ist.getUTCMonth(), ist.getUTCDate());
   const offset = (today - Date.UTC(y, 11, 25)) / DAY_MS;
   return offset >= -DAYS_BEFORE && offset <= DAYS_AFTER;
+}
+
+/* New Year (NewYearLayer.vue, NewYearGift.vue): the gift Santa forgot. 29 December to
+   10 January in India, from the day Christmas comes down: a closed gift waits on the boat, opens
+   on a member's first visit in the new year, and stays as an empty box they can tap to see it
+   again. ?newyear=gift previews the wait, ?newyear=1 the opening (every time), ?newyear=0 forces
+   it off. */
+export function newYearOn(now = new Date(), search = location.search) {
+  const force = new URLSearchParams(search).get('newyear');
+  if (force === '1' || force === 'gift') return true;
+  if (force === '0') return false;
+  const ist = new Date(now.getTime() + IST_MS);
+  const day = ist.getUTCDate();
+  return ist.getUTCMonth() === 11 ? day >= 29 : ist.getUTCMonth() === 0 && day <= 10;
 }
