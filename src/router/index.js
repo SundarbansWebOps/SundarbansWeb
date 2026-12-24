@@ -98,6 +98,16 @@ const routes = [
     component: () => import('../pages/GradeCalculatorView.vue'),
   },
 
+  // Certificate designs with sample data. Dev only until organizers can issue from them.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/certificate-preview',
+          component: () => import('../pages/CertificatePreviewPage.vue'),
+        },
+      ]
+    : []),
+
   // 404 catch-all
   {
     path: '/:pathMatch(.*)*',
