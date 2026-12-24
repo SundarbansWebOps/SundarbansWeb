@@ -62,7 +62,7 @@ const pathId = useId();
   stroke-width: 0.32;
 }
 .back {
-  fill: var(--c-verm);
+  fill: var(--c-award);
 }
 .ring {
   fill: var(--c-deep);

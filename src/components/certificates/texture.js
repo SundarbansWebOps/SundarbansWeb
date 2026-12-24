@@ -19,8 +19,10 @@ export const CURRENTS = currents();
 
 // Repeats are written out as paths: browsers turn an SVG <pattern> into a bitmap in a PDF.
 
+// The Participation panel's borders fill 68 x 20 mm between two rules at y = -1 and y = 21.
+
 /** Dhol lacing: zigzag rows 4 mm high, with a dot under each peak. */
-export function lacing(w, rows) {
+function lacing(w, rows) {
   let lines = '';
   let dots = '';
   for (let r = 0; r < rows; r++) {
@@ -32,3 +34,28 @@ export function lacing(w, rows) {
   }
   return { lines, dots };
 }
+
+/** Circuit board: traces that step sideways and end in solder pads, mirrored every 17 mm. */
+function circuit(w) {
+  let lines = '';
+  let dots = '';
+  const pad = (x, y) => (dots += `M${x - 0.7} ${y}a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0 -1.4 0`);
+  for (let left = 0; left < w; left += 17) {
+    for (const [edge, s] of [
+      [left, 1],
+      [left + 17, -1],
+    ]) {
+      const x = (mm) => +(edge + s * mm).toFixed(2);
+      lines += `M${x(1.4)} -1V6L${x(3.8)} 8.4V16.4M${x(4.2)} -1V3.4L${x(6.6)} 5.8V11`;
+      lines += `M${x(1.4)} 21V12M${x(6.6)} 21V15.6`;
+      pad(x(3.8), 16.4);
+      pad(x(6.6), 11);
+      pad(x(1.4), 12);
+      pad(x(6.6), 15.6);
+    }
+  }
+  return { lines, dots };
+}
+
+export const LACING = lacing(68, 5);
+export const CIRCUIT = circuit(68);

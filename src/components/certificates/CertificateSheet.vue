@@ -10,7 +10,11 @@
     viewBox="0 0 297 210"
     role="img"
     :aria-label="label"
-    :style="{ '--c-comm': community.ink }"
+    :style="{
+      '--c-comm': community.ink,
+      '--c-award': community.award,
+      '--c-ground': community.ground,
+    }"
   >
     <defs>
       <clipPath :id="`${uid}-field`">
@@ -42,15 +46,15 @@
         <path class="emblem" :d="e.d" :transform="e.transform" />
       </svg>
     </g>
-    <!-- Participation: one ink drawing between woven borders, like the ends of a sari. -->
+    <!-- Participation: one ink drawing between two borders, like the ends of a sari. -->
     <g v-else>
       <rect class="wash" x="12" y="12" width="68" height="186" />
       <svg x="14" y="55" width="64" height="100" :viewBox="community.figure.viewBox">
         <path class="figure" :d="community.figure.d" :transform="community.figure.transform" />
       </svg>
       <g v-for="t in ['translate(12 16)', 'translate(12 194) scale(1 -1)']" :key="t" :transform="t">
-        <path class="lace" :d="LACE.lines" />
-        <path class="lace-dot" :d="LACE.dots" />
+        <path class="lace" :d="community.border.lines" />
+        <path class="lace-dot" :d="community.border.dots" />
         <path class="lace" d="M 0 -1 H 68 M 0 21 H 68" />
       </g>
     </g>
@@ -125,7 +129,7 @@ import { computed, useId } from 'vue';
 import crest from './art/crest.webp';
 import tiger from './art/tiger-mark.svg';
 import CertificateSeal from './CertificateSeal.vue';
-import { CURRENTS, lacing } from './texture.js';
+import { CURRENTS } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
 const props = defineProps({
@@ -144,7 +148,6 @@ const props = defineProps({
 
 const uid = useId();
 const NAME_TOP = 95.5;
-const LACE = lacing(68, 5);
 
 // The strip is slimmer than the panel, so the text column starts and measures differently.
 const LAYOUT = {
@@ -182,10 +185,9 @@ const ruleY = computed(
 .sheet {
   --c-ink: var(--on-mari);
   --c-soft: color-mix(in srgb, var(--on-mari) 74%, white);
-  --c-verm: var(--poster-games);
-  --c-deep: color-mix(in srgb, var(--poster-games) 77%, black);
+  --c-deep: color-mix(in srgb, var(--c-award) 77%, black);
   --c-paper: color-mix(in srgb, var(--mari) 7%, white);
-  --c-wash: color-mix(in srgb, var(--c-comm) 13%, var(--c-paper));
+  --c-wash: color-mix(in srgb, var(--c-comm) 13%, var(--c-ground));
   display: block;
   width: 100%;
   height: auto;
@@ -262,7 +264,7 @@ const ruleY = computed(
   font-weight: 500;
 }
 .award {
-  fill: var(--c-verm);
+  fill: var(--c-award);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
