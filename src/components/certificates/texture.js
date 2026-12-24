@@ -19,18 +19,6 @@ export const CURRENTS = currents();
 
 // Repeats are written out as paths: browsers turn an SVG <pattern> into a bitmap in a PDF.
 
-/** Jamdani: small woven sprigs in offset rows, filling a w × h cloth. */
-export function weave(w, h) {
-  let d = '';
-  for (let row = 0, y = 2; y <= h - 1.5; row++, y += 3) {
-    for (let x = row % 2 ? 4.5 : 1.5; x <= w - 1; x += 6) {
-      d += `M${x} ${y - 0.95}l.42 .95l-.42 .95l-.42 -.95z`;
-      d += `M${x - 1.15} ${y}l.5 -.3v.6zM${x + 1.15} ${y}l-.5 -.3v.6z`;
-    }
-  }
-  return d;
-}
-
 /** Dhol lacing: zigzag rows 4 mm high, with a dot under each peak. */
 export function lacing(w, rows) {
   let lines = '';

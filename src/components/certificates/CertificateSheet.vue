@@ -29,7 +29,6 @@
     <!-- Winner: a slim strip of what the community does. -->
     <g v-if="winner">
       <rect class="strip-ground" x="12" y="12" width="36" height="186" />
-      <path class="weave" :d="STRIP_WEAVE" transform="translate(12 12)" />
       <rect class="strip-rule" x="13.3" y="13.3" width="33.4" height="183.4" />
       <svg
         v-for="(e, i) in community.emblems"
@@ -126,7 +125,7 @@ import { computed, useId } from 'vue';
 import crest from './art/crest.webp';
 import tiger from './art/tiger-mark.svg';
 import CertificateSeal from './CertificateSeal.vue';
-import { CURRENTS, lacing, weave } from './texture.js';
+import { CURRENTS, lacing } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
 const props = defineProps({
@@ -145,7 +144,6 @@ const props = defineProps({
 
 const uid = useId();
 const NAME_TOP = 95.5;
-const STRIP_WEAVE = weave(36, 186);
 const LACE = lacing(68, 5);
 
 // The strip is slimmer than the panel, so the text column starts and measures differently.
@@ -241,9 +239,6 @@ const ruleY = computed(
   fill: none;
   stroke: var(--c-comm);
   stroke-width: 0.35;
-}
-.weave {
-  fill: color-mix(in srgb, var(--c-deep) 86%, var(--mari));
 }
 .house {
   fill: var(--c-ink);
