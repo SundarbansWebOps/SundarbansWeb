@@ -1,6 +1,7 @@
 import culturalDancer from './art/cultural-dancer.svg?raw';
+import esportsPlayer from './art/esports-player.svg?raw';
 import technicalStudent from './art/technical-student.svg?raw';
-import { CIRCUIT, LACING } from './texture.js';
+import { CIRCUIT, LACING, PIXELS } from './texture.js';
 
 // One entry per community: everything that differs between their certificates.
 // `ink` is the community's colour and `award` colours the Winner's strip, medal and title; both are
@@ -41,5 +42,14 @@ export const CERTIFICATE_COMMUNITIES = {
     emblems: emblems('technical'),
     figure: drawing(technicalStudent),
     border: CIRCUIT,
+  },
+  esports: {
+    label: 'E-Sports Community',
+    ink: 'var(--poster-talks)',
+    award: 'var(--poster-talks)',
+    ground: 'white',
+    emblems: emblems('esports'),
+    figure: drawing(esportsPlayer),
+    border: PIXELS,
   },
 };

@@ -57,5 +57,25 @@ function circuit(w) {
   return { lines, dots };
 }
 
+/** Pixel hills: two stepped lines repeating every 17 mm, with a D-pad under each peak. */
+function pixels(w) {
+  const step = 17 / 8;
+  let lines = '';
+  let dots = '';
+  for (const base of [9.4, 12]) {
+    lines += `M0 ${base}`;
+    for (let left = 0; left < w; left += 17) {
+      for (const rise of [-2, -2, -2, 0, 2, 2, 2, 0]) lines += `h${step}${rise ? `v${rise}` : ''}`;
+    }
+  }
+  for (let left = 0; left < w; left += 17) {
+    const x = left + 3.5 * step;
+    dots += `M${x - 0.8} 11.4h1.6v1.7h1.7v1.6h-1.7v1.7h-1.6v-1.7h-1.7v-1.6h1.7z`;
+    for (let i = 0; i < 8; i += 2) dots += `M${left + (i + 0.5) * step} 18h${step}v1.2h-${step}z`;
+  }
+  return { lines, dots };
+}
+
 export const LACING = lacing(68, 5);
 export const CIRCUIT = circuit(68);
+export const PIXELS = pixels(68);
