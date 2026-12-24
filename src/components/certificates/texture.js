@@ -1,38 +1,4 @@
-// Print textures for the certificate sheet, as vector paths in mm. They come from a fixed seed,
-// so every certificate gets the same paper and a reprint matches the original.
-
-function seeded(seed) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Tiny curled flecks scattered over the page, as in handmade paper. */
-function fibres(count, seed) {
-  const next = seeded(seed);
-  let d = '';
-  for (let i = 0; i < count; i++) {
-    const length = 0.5 + next() * 1.5;
-    const angle = next() * Math.PI * 2;
-    const dx = Math.cos(angle) * length;
-    const dy = Math.sin(angle) * length;
-    const curl = (next() - 0.5) * length * 0.9;
-    const n = [
-      next() * 297,
-      next() * 210,
-      dx / 2 - (dy / length) * curl,
-      dy / 2 + (dx / length) * curl,
-      dx,
-      dy,
-    ].map((v) => v.toFixed(2));
-    d += `M${n[0]} ${n[1]}q${n[2]} ${n[3]} ${n[4]} ${n[5]}`;
-  }
-  return d;
-}
+// Print textures for the certificate sheet, as vector paths in mm.
 
 /** River lines: currents that run level, then part around slow bends, never crossing. */
 function currents() {
@@ -41,7 +7,7 @@ function currents() {
     3.4 * Math.sin(x / 15 - y / 29) +
     2.2 * Math.sin(y / 11 + x / 60);
   let d = '';
-  for (let y = -14; y <= 224; y += 1.9) {
+  for (let y = -14; y <= 224; y += 2.7) {
     for (let x = 0; x <= 297; x += 3) {
       d += `${x ? 'L' : 'M'}${x} ${(y + bend(x, y)).toFixed(2)}`;
     }
@@ -49,7 +15,6 @@ function currents() {
   return d;
 }
 
-export const FIBRES = fibres(1500, 2021);
 export const CURRENTS = currents();
 
 // Repeats are written out as paths: browsers turn an SVG <pattern> into a bitmap in a PDF.

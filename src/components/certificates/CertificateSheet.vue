@@ -19,12 +19,12 @@
     </defs>
 
     <rect class="paper" width="297" height="210" />
-    <path class="fibres" :d="FIBRES" />
     <path class="currents" :d="CURRENTS" :clip-path="`url(#${uid}-field)`" />
     <rect class="frame" x="7" y="7" width="283" height="196" />
     <rect v-if="winner" class="frame-in" x="8.7" y="8.7" width="279.6" height="192.6" />
 
-    <image :href="tiger" :x="at.tiger" y="20" width="104" height="168" />
+    <!-- The house tiger is the Winner's alone; Participation has its drawing. -->
+    <image v-if="winner" :href="tiger" x="128" y="20" width="104" height="168" />
 
     <!-- Winner: a slim strip of what the community does. -->
     <g v-if="winner">
@@ -46,7 +46,6 @@
     <!-- Participation: one ink drawing between woven borders, like the ends of a sari. -->
     <g v-else>
       <rect class="wash" x="12" y="12" width="68" height="186" />
-      <path class="weave" :d="PANEL_WEAVE" transform="translate(12 37)" />
       <svg x="14" y="55" width="64" height="100" :viewBox="community.figure.viewBox">
         <path class="figure" :d="community.figure.d" :transform="community.figure.transform" />
       </svg>
@@ -127,7 +126,7 @@ import { computed, useId } from 'vue';
 import crest from './art/crest.webp';
 import tiger from './art/tiger-mark.svg';
 import CertificateSeal from './CertificateSeal.vue';
-import { CURRENTS, FIBRES, lacing, weave } from './texture.js';
+import { CURRENTS, lacing, weave } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
 const props = defineProps({
@@ -147,14 +146,12 @@ const props = defineProps({
 const uid = useId();
 const NAME_TOP = 95.5;
 const STRIP_WEAVE = weave(36, 186);
-const PANEL_WEAVE = weave(68, 136);
 const LACE = lacing(68, 5);
 
 // The strip is slimmer than the panel, so the text column starts and measures differently.
 const LAYOUT = {
   winner: {
     x: 62,
-    tiger: 128,
     signer: 66,
     text: {
       heading: { width: 150, max: 16, min: 0, weight: 700 },
@@ -164,7 +161,6 @@ const LAYOUT = {
   },
   participation: {
     x: 94,
-    tiger: 150,
     signer: 62,
     text: {
       heading: { width: 189, max: 13, min: 0, weight: 700 },
@@ -219,18 +215,10 @@ const ruleY = computed(
   stroke: var(--c-deep);
   stroke-width: 0.25;
 }
-.fibres,
 .currents {
   fill: none;
-  stroke-linecap: round;
-}
-.fibres {
-  stroke: color-mix(in srgb, var(--c-comm) 24%, var(--c-paper));
-  stroke-width: 0.11;
-}
-.currents {
-  stroke: color-mix(in srgb, var(--mari) 26%, var(--c-paper));
-  stroke-width: 0.13;
+  stroke: color-mix(in srgb, var(--mari) 21%, var(--c-paper));
+  stroke-width: 0.18;
 }
 .strip-ground {
   fill: var(--c-deep);
@@ -255,9 +243,6 @@ const ruleY = computed(
   stroke-width: 0.35;
 }
 .weave {
-  fill: color-mix(in srgb, var(--c-comm) 26%, var(--c-paper));
-}
-.winner .weave {
   fill: color-mix(in srgb, var(--c-deep) 86%, var(--mari));
 }
 .house {
