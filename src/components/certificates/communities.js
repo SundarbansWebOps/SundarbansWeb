@@ -1,9 +1,12 @@
+import culturalDancer from './art/cultural-dancer.svg?raw';
+
 // One entry per community: everything that differs between their certificates.
 // `ink` is a fixed print token. `emblems` are six single-colour drawings of what the community
-// does, top to bottom; the sheet inks them, so one set serves Winner and Participation.
+// does, top to bottom, on the Winner's strip; `figure` is the drawing on the Participation panel.
+// The sheet inks both.
 
 // Reads a traced drawing down to its paths, so the sheet can colour it and it stays vector.
-const emblem = (svg) => ({
+const drawing = (svg) => ({
   viewBox: svg.match(/viewBox="([^"]+)"/)[1],
   transform: svg.match(/<g transform="([^"]+)"/)[1],
   d: [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]).join(' '),
@@ -21,6 +24,7 @@ export const CERTIFICATE_COMMUNITIES = {
     ink: 'var(--poster-cultural)',
     emblems: Object.keys(cultural)
       .sort()
-      .map((file) => emblem(cultural[file])),
+      .map((file) => drawing(cultural[file])),
+    figure: drawing(culturalDancer),
   },
 };
