@@ -12,88 +12,63 @@
     :aria-label="label"
     :style="{ '--c-comm': community.ink }"
   >
-    <defs>
-      <clipPath :id="`${uid}-field`"><rect x="86" y="12" width="199" height="186" /></clipPath>
-      <!-- Dhol lacing: the community's border band. -->
-      <pattern :id="`${uid}-lace`" width="4" height="4" patternUnits="userSpaceOnUse">
-        <path class="lace" d="M 0 4 L 2 0 L 4 4" />
-        <circle class="lace-dot" cx="2" cy="2.7" r="0.42" />
-      </pattern>
-    </defs>
-
     <rect class="paper" width="297" height="210" />
     <rect class="frame" x="7" y="7" width="283" height="196" />
     <rect v-if="winner" class="frame-in" x="8.7" y="8.7" width="279.6" height="192.6" />
 
-    <!-- Fine engraved lines behind the seal, as on banknotes and share certificates. -->
-    <g v-if="winner" class="engraving" :clip-path="`url(#${uid}-field)`">
-      <path v-for="(d, i) in ENGRAVING" :key="i" :d="d" transform="translate(251 49)" />
-    </g>
+    <image :href="tiger" x="128" y="20" width="104" height="168" />
 
-    <!-- The scroll: three painted registers for a winner, one ink drawing for a participant. -->
-    <g v-if="winner" class="scroll">
-      <rect class="scroll-ground" x="12" y="12" width="68" height="186" />
-      <rect class="scroll-rule" x="13.4" y="13.4" width="65.2" height="183.2" />
-      <template v-for="(src, i) in community.scenes" :key="src">
-        <image
-          :href="src"
-          x="18"
-          :y="18 + i * 59"
-          width="56"
-          height="56"
-          preserveAspectRatio="xMidYMid slice"
-        />
-        <rect class="register" x="18" :y="18 + i * 59" width="56" height="56" />
-      </template>
-    </g>
-    <g v-else class="scroll">
-      <rect class="wash" x="12" y="12" width="68" height="186" />
-      <image :href="community.line" x="14" y="55" width="64" height="100" />
-      <!-- Woven like the end borders of a sari, facing inwards. -->
-      <g transform="translate(12 16)">
-        <rect :fill="`url(#${uid}-lace)`" width="68" height="20" />
-        <path class="lace" d="M 0 -1 H 68 M 0 21 H 68" />
-      </g>
-      <g transform="translate(12 194) scale(1 -1)">
-        <rect :fill="`url(#${uid}-lace)`" width="68" height="20" />
-        <path class="lace" d="M 0 -1 H 68 M 0 21 H 68" />
-      </g>
+    <!-- What the community does: deep red for a winner, a pale wash for a participant. -->
+    <g class="strip">
+      <rect class="strip-ground" x="12" y="12" width="36" height="186" />
+      <rect class="strip-rule" x="13.3" y="13.3" width="33.4" height="183.4" />
+      <svg
+        v-for="(e, i) in community.emblems"
+        :key="i"
+        x="16"
+        :y="16.6 + i * 29.6"
+        width="28"
+        height="28"
+        :viewBox="e.viewBox"
+      >
+        <path class="emblem" :d="e.d" :transform="e.transform" />
+      </svg>
     </g>
 
     <g class="masthead">
-      <image :href="crest" x="94" y="19" width="21" height="21" />
-      <text class="house" x="120" y="27.2">Sundarbans House</text>
-      <text class="degree" x="120" y="32.6">IIT Madras BS Degree</text>
-      <text class="community" x="120" y="38">{{ community.label }}</text>
+      <image :href="crest" x="62" y="19" width="21" height="21" />
+      <text class="house" x="87.5" y="27.2">Sundarbans House</text>
+      <text class="degree" x="87.5" y="32.6">IIT Madras BS Degree</text>
+      <text class="community" x="87.5" y="38">{{ community.label }}</text>
     </g>
 
     <g v-if="winner" transform="translate(251 49)">
       <CertificateSeal :legend="legend" :mark="rank.mark" :suffix="rank.suffix" :tone="placement" />
     </g>
 
-    <text v-if="winner" class="kicker" x="94" y="62">Certificate of Achievement</text>
-    <text class="award" x="93.4" y="78" :font-size="heading.size">{{ heading.lines[0] }}</text>
-    <text class="kicker" x="94" y="92">{{ winner ? 'Awarded to' : 'Presented to' }}</text>
+    <text v-if="winner" class="kicker" x="62" y="62">Certificate of Achievement</text>
+    <text class="award" x="61.4" y="78" :font-size="heading.size">{{ heading.lines[0] }}</text>
+    <text class="kicker" x="62" y="92">{{ winner ? 'Awarded to' : 'Presented to' }}</text>
 
     <text
       v-for="(line, i) in name.lines"
       :key="i"
       class="name"
-      x="93"
+      x="61"
       :y="NAME_TOP + name.size * (0.74 + i * 0.98)"
       :font-size="name.size"
     >
       {{ line }}
     </text>
-    <path class="name-rule" :d="`M 94 ${ruleY} H 283`" />
+    <path class="name-rule" :d="`M 62 ${ruleY} H 283`" />
 
-    <text v-for="(line, i) in citation" :key="i" class="citation" x="94" :y="ruleY + 10 + i * 7.4">
+    <text v-for="(line, i) in citation" :key="i" class="citation" x="62" :y="ruleY + 10 + i * 7.4">
       <tspan v-for="(run, j) in line" :key="j" :font-weight="run.weight">
         {{ (j ? '\u00a0' : '') + run.text }}
       </tspan>
     </text>
 
-    <g v-for="(s, i) in signers" :key="i" :transform="`translate(${94 + i * 62} 0)`">
+    <g v-for="(s, i) in signers" :key="i" :transform="`translate(${62 + i * 66} 0)`">
       <image
         v-if="s.signature"
         :href="s.signature"
@@ -102,7 +77,7 @@
         height="19"
         preserveAspectRatio="xMinYMax meet"
       />
-      <path class="sign-rule" d="M 0 178.5 H 52" />
+      <path class="sign-rule" d="M 0 178.5 H 54" />
       <text class="signer" y="184.3">{{ s.name }}</text>
       <text class="role" y="189.2">{{ s.role }}</text>
     </g>
@@ -118,10 +93,11 @@
 </template>
 
 <script setup>
-import { computed, useId } from 'vue';
+import { computed } from 'vue';
 import crest from './art/crest.webp';
+import tiger from './art/tiger-mark.svg';
 import CertificateSeal from './CertificateSeal.vue';
-import { ENGRAVING, useCertificate } from './useCertificate.js';
+import { useCertificate } from './useCertificate.js';
 
 const props = defineProps({
   communityId: { type: String, required: true },
@@ -137,17 +113,16 @@ const props = defineProps({
   signers: { type: Array, default: () => [] }, // { name, role, signature: image URL }
 });
 
-const uid = useId();
 const NAME_TOP = 95.5;
 const { community, winner, rank, legend, heading, name, citation, qr, label } = useCertificate(
   props,
   () => ({
     heading:
       props.kind === 'winner'
-        ? { width: 118, max: 15, min: 0, weight: 700 }
-        : { width: 189, max: 13, min: 0, weight: 700 },
-    name: { width: 189, max: 18.5, min: 12.5, twoLineMax: 13, weight: 650 },
-    citation: { width: 180, size: 5.6 },
+        ? { width: 150, max: 16, min: 0, weight: 700 }
+        : { width: 221, max: 15, min: 0, weight: 700 },
+    name: { width: 221, max: 20, min: 13, twoLineMax: 13, weight: 650 },
+    citation: { width: 200, size: 5.6 },
   })
 );
 const ruleY = computed(
@@ -176,9 +151,7 @@ const ruleY = computed(
 }
 .frame,
 .frame-in,
-.scroll-rule,
-.register,
-.engraving path {
+.strip-rule {
   fill: none;
 }
 .frame {
@@ -193,31 +166,25 @@ const ruleY = computed(
   stroke: var(--c-deep);
   stroke-width: 0.25;
 }
-.engraving path {
-  stroke: color-mix(in srgb, var(--mari) 34%, var(--c-paper));
-  stroke-width: 0.16;
-}
-.scroll-ground {
-  fill: var(--c-deep);
-}
-.scroll-rule {
-  stroke: var(--mari);
-  stroke-width: 0.5;
-}
-.register {
-  stroke: var(--c-paper);
-  stroke-width: 0.6;
-}
-.wash {
+.strip-ground {
   fill: var(--c-wash);
 }
-.lace {
-  fill: none;
+.strip-rule {
   stroke: var(--c-comm);
   stroke-width: 0.35;
 }
-.lace-dot {
+.emblem {
   fill: var(--c-comm);
+}
+.winner .strip-ground {
+  fill: var(--c-deep);
+}
+.winner .strip-rule {
+  stroke: var(--mari);
+  stroke-width: 0.5;
+}
+.winner .emblem {
+  fill: var(--c-paper);
 }
 .house {
   fill: var(--c-ink);

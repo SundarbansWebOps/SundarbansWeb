@@ -23,15 +23,6 @@
         </select>
       </label>
       <label v-if="form.kind === 'winner'">
-        <span>Winner design</span>
-        <select v-model="design">
-          <option value="a">A: Formal</option>
-          <option value="b">B: Slim strip</option>
-          <option value="c">C: Sundarbans band</option>
-          <option value="first-try">First version</option>
-        </select>
-      </label>
-      <label v-if="form.kind === 'winner'">
         <span>Award</span>
         <select v-model="form.placement">
           <option value="first">First Place</option>
@@ -63,34 +54,18 @@
       <button type="submit" class="go">Save as PDF</button>
     </form>
 
-    <WinnerOptions
-      v-if="form.kind === 'winner' && design !== 'first-try'"
-      class="cert"
-      :design="design"
-      v-bind="form"
-      :signers="signers"
-      issued="24 December 2026"
-    />
-    <CertificateSheet
-      v-else
-      class="cert"
-      v-bind="form"
-      :signers="signers"
-      issued="24 December 2026"
-    />
+    <CertificateSheet class="cert" v-bind="form" :signers="signers" issued="24 December 2026" />
   </main>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { useRoute } from 'vue-router';
-import WinnerOptions from '../components/certificates/options/WinnerOptions.vue';
 import CertificateSheet from '../components/certificates/CertificateSheet.vue';
 import { CERTIFICATE_COMMUNITIES } from '../components/certificates/communities.js';
 
 // The address can preset any field, e.g. ?kind=participation&recipient=Asha.
 const { query } = useRoute();
-const design = ref(typeof query.design === 'string' ? query.design : 'a');
 const form = reactive({
   communityId: 'cultural',
   kind: 'winner',

@@ -5,19 +5,6 @@ import { CERTIFICATE_COMMUNITIES } from './communities.js';
 import { PLACEMENTS, awardTitle, verifyUrl } from '../../lib/certificate.js';
 import { fitLines, wrapRuns } from '../../lib/certificate-text.js';
 
-// Two mirrored waves on rings that grow by a fixed ratio, so the weave opens out evenly from
-// the seal. The same for every winner, so drawn once.
-export const ENGRAVING = Array.from({ length: 74 }, (_, i) => {
-  const base = 30 * 1.055 ** (i >> 1);
-  const phase = i % 2 ? Math.PI : 0;
-  const points = Array.from({ length: 361 }, (_, k) => {
-    const t = (k / 180) * Math.PI;
-    const r = base * (1 + 0.03 * Math.sin(20 * t + phase));
-    return `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`;
-  });
-  return `M ${points.join(' L ')} Z`;
-});
-
 /** `layout()` gives the text boxes in mm: { heading, name, citation }. */
 export function useCertificate(props, layout) {
   const community = computed(() => CERTIFICATE_COMMUNITIES[props.communityId]);
@@ -72,8 +59,6 @@ export function useCertificate(props, layout) {
         : [{ text: 'for taking part in', weight: 450 }, ...occasion.value]
     )
   );
-  // For a layout that prints the award on its own line first.
-  const formal = computed(() => wrapped([{ text: 'in', weight: 450 }, ...occasion.value]));
 
   const qr = computed(() => {
     const { data, size } = encode(verifyUrl(props.id), { ecc: 'M', border: 0 });
@@ -96,5 +81,5 @@ export function useCertificate(props, layout) {
       : `Certificate of participation, ${props.event}: ${props.recipient}`
   );
 
-  return { community, winner, rank, title, legend, heading, name, citation, formal, qr, label };
+  return { community, winner, rank, title, legend, heading, name, citation, qr, label };
 }
