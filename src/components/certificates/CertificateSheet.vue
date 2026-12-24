@@ -6,7 +6,7 @@
 <template>
   <svg
     class="sheet"
-    :class="kind"
+    :class="[kind, { trophy }]"
     viewBox="0 0 297 210"
     role="img"
     :aria-label="label"
@@ -18,20 +18,51 @@
   >
     <defs>
       <clipPath :id="`${uid}-field`">
-        <rect :x="at.x - 9" y="12" :width="294 - at.x" height="186" />
+        <rect :x="at.field[0]" y="12" :width="at.field[1]" height="186" />
       </clipPath>
     </defs>
 
     <rect class="paper" width="297" height="210" />
     <path class="currents" :d="CURRENTS" :clip-path="`url(#${uid}-field)`" />
+    <g v-if="trophy">
+      <TrophyPanel
+        transform="translate(216.5 12.25)"
+        :community="community"
+        :mark="rank.mark"
+        :suffix="rank.suffix"
+        :title="plaque"
+        :tone="placement"
+      />
+      <g v-for="t in ['translate(12.5 7)', 'translate(12.5 197.5)']" :key="t" :transform="t">
+        <path class="braid" :d="community.frame.across.lines" />
+        <path class="braid-dot" :d="community.frame.across.dots" />
+      </g>
+      <g
+        v-for="t in ['translate(12.5 12.5) rotate(90)', 'translate(290 12.5) rotate(90)']"
+        :key="t"
+        :transform="t"
+      >
+        <path class="braid" :d="community.frame.down.lines" />
+        <path class="braid-dot" :d="community.frame.down.dots" />
+      </g>
+      <rect class="frame-in" x="12.5" y="12.5" width="272" height="185" />
+      <g
+        v-for="t in ['7 7', '284.5 7', '7 197.5', '284.5 197.5']"
+        :key="t"
+        :transform="`translate(${t})`"
+      >
+        <rect class="corner" width="5.5" height="5.5" />
+        <path class="corner-mark" :d="community.frame.corner" />
+      </g>
+    </g>
     <rect class="frame" x="7" y="7" width="283" height="196" />
-    <rect v-if="winner" class="frame-in" x="8.7" y="8.7" width="279.6" height="192.6" />
+    <rect v-if="medal" class="frame-in" x="8.7" y="8.7" width="279.6" height="192.6" />
 
     <!-- The house tiger is the Winner's alone; Participation has its drawing. -->
-    <image v-if="winner" :href="tiger" x="128" y="20" width="104" height="168" />
+    <image v-if="medal" :href="tiger" x="128" y="20" width="104" height="168" />
 
     <!-- Winner: a slim strip of what the community does. -->
-    <g v-if="winner">
+    <g v-if="medal">
       <rect class="strip-ground" x="12" y="12" width="36" height="186" />
       <rect class="strip-rule" x="13.3" y="13.3" width="33.4" height="183.4" />
       <svg
@@ -47,7 +78,7 @@
       </svg>
     </g>
     <!-- Participation: one ink drawing between two borders, like the ends of a sari. -->
-    <g v-else>
+    <g v-else-if="!winner">
       <rect class="wash" x="12" y="12" width="68" height="186" />
       <svg x="14" y="55" width="64" height="100" :viewBox="community.figure.viewBox">
         <path class="figure" :d="community.figure.d" :transform="community.figure.transform" />
@@ -59,14 +90,14 @@
       </g>
     </g>
 
-    <g class="masthead">
+    <g class="masthead" :transform="`translate(0 ${at.drop})`">
       <image :href="crest" :x="at.x" y="19" width="21" height="21" />
       <text class="house" :x="at.x + 25.5" y="27.2">Sundarbans House</text>
       <text class="degree" :x="at.x + 25.5" y="32.6">IIT Madras BS Degree</text>
       <text class="community" :x="at.x + 25.5" y="38">{{ community.label }}</text>
     </g>
 
-    <g v-if="winner" transform="translate(251 49)">
+    <g v-if="medal" transform="translate(251 49)">
       <CertificateSeal :legend="legend" :mark="rank.mark" :suffix="rank.suffix" :tone="placement" />
     </g>
 
@@ -86,7 +117,7 @@
     >
       {{ line }}
     </text>
-    <path class="name-rule" :d="`M ${at.x} ${ruleY} H 283`" />
+    <path class="name-rule" :d="`M ${at.x} ${ruleY} H ${at.right}`" />
 
     <text
       v-for="(line, i) in citation"
@@ -114,7 +145,7 @@
       <text class="role" y="189.2">{{ s.role }}</text>
     </g>
 
-    <g class="verify">
+    <g class="verify" :transform="`translate(${at.right - 283} 0)`">
       <rect class="paper" x="251" y="157.2" width="36" height="36" />
       <path class="qr" :d="qr.path" :transform="`translate(255 161.2) scale(${28 / qr.size})`" />
       <text class="scan" x="250" y="180.2" text-anchor="end">Scan to verify</text>
@@ -129,6 +160,7 @@ import { computed, useId } from 'vue';
 import crest from './art/crest.webp';
 import tiger from './art/tiger-mark.svg';
 import CertificateSeal from './CertificateSeal.vue';
+import TrophyPanel from './TrophyPanel.vue';
 import { CURRENTS } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
@@ -149,10 +181,13 @@ const props = defineProps({
 const uid = useId();
 const NAME_TOP = 95.5;
 
-// The strip is slimmer than the panel, so the text column starts and measures differently.
+// Each composition leaves the text column a different width. `drop` lowers the masthead.
 const LAYOUT = {
   winner: {
     x: 62,
+    field: [53, 232],
+    right: 283,
+    drop: 0,
     signer: 66,
     text: {
       heading: { width: 150, max: 16, min: 0, weight: 700 },
@@ -160,8 +195,23 @@ const LAYOUT = {
       citation: { width: 200, size: 5.6 },
     },
   },
+  trophy: {
+    x: 25,
+    field: [12.5, 204],
+    right: 204,
+    drop: 3.5,
+    signer: 57,
+    text: {
+      heading: { width: 179, max: 19, min: 0, weight: 700 },
+      name: { width: 179, max: 20, min: 13, twoLineMax: 13, weight: 650 },
+      citation: { width: 179, size: 5.6 },
+    },
+  },
   participation: {
     x: 94,
+    field: [85, 200],
+    right: 283,
+    drop: 0,
     signer: 62,
     text: {
       heading: { width: 189, max: 13, min: 0, weight: 700 },
@@ -170,11 +220,12 @@ const LAYOUT = {
     },
   },
 };
-const at = computed(() => LAYOUT[props.kind]);
-const { community, winner, rank, legend, heading, name, citation, qr, label } = useCertificate(
-  props,
-  () => at.value.text
-);
+const at = computed(() => LAYOUT[trophy.value ? 'trophy' : props.kind]);
+const { community, winner, rank, legend, heading, plaque, name, citation, qr, label } =
+  useCertificate(props, () => at.value.text);
+// Winners are either the trophy layout or, until their community has a `frame`, strip and medal.
+const trophy = computed(() => winner.value && !!community.value.frame);
+const medal = computed(() => winner.value && !trophy.value);
 const ruleY = computed(
   () => NAME_TOP + name.value.size * (0.74 + (name.value.lines.length - 1) * 0.98) + 6.5
 );
@@ -214,6 +265,21 @@ const ruleY = computed(
 .frame-in {
   stroke: var(--c-deep);
   stroke-width: 0.25;
+}
+.braid {
+  fill: none;
+  stroke: var(--c-comm);
+  stroke-width: 0.4;
+}
+.braid-dot,
+.corner {
+  fill: var(--c-deep);
+}
+.corner-mark {
+  fill: var(--mari);
+}
+.trophy .frame-in {
+  stroke-width: 0.5;
 }
 .currents {
   fill: none;

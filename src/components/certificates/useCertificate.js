@@ -30,6 +30,16 @@ export function useCertificate(props, layout) {
   const heading = computed(() =>
     fitted(winner.value ? title.value : 'Certificate of Participation', layout().heading)
   );
+  // The award again, wrapped to the trophy's pillar; one long word shrinks it.
+  const plaque = computed(() => {
+    void fontReady.value;
+    const box = { width: 29, size: 5.6 };
+    const lines = wrapRuns([{ text: title.value, weight: 700 }], box, measure).map(
+      ([run]) => run.text
+    );
+    const widest = Math.max(...lines.map((line) => measure(line, 700)));
+    return { lines, size: Math.min(box.size, box.width / widest) };
+  });
   const name = computed(() => fitted(props.recipient, layout().name));
 
   // "Open Mic Night, with team X, held by the … on …."
@@ -81,5 +91,5 @@ export function useCertificate(props, layout) {
       : `Certificate of participation, ${props.event}: ${props.recipient}`
   );
 
-  return { community, winner, rank, title, legend, heading, name, citation, qr, label };
+  return { community, winner, rank, title, legend, heading, plaque, name, citation, qr, label };
 }

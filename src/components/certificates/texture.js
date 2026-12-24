@@ -79,3 +79,28 @@ function pixels(w) {
 export const LACING = lacing(68, 5);
 export const CIRCUIT = circuit(68);
 export const PIXELS = pixels(68);
+
+// The trophy Winner's frame: a 5.5 mm band around the sheet, one run per side between corner blocks.
+
+/** Pixel braid: two stepped lines that cross, with a square in each eye. */
+function pixelBraid(length) {
+  const n = Math.round(length / 8);
+  const step = length / n / 8;
+  const wave = [0.6, 1.8, 1.8, 0.6, -0.6, -1.8, -1.8, -0.6];
+  const at = (v) => +v.toFixed(3);
+  let lines = '';
+  let dots = '';
+  for (const side of [1, -1]) {
+    lines += `M0 ${2.75 + side * wave[0]}`;
+    for (let i = 0; i < n * 8; i++)
+      lines += `V${at(2.75 + side * wave[i % 8])}H${at((i + 1) * step)}`;
+  }
+  for (let i = 0; i < n * 2; i++) dots += `M${at((i * 4 + 2) * step - 0.5)} 2.25h1v1h-1z`;
+  return { lines, dots };
+}
+
+export const PIXEL_FRAME = {
+  across: pixelBraid(272),
+  down: pixelBraid(185),
+  corner: 'M2.15 1h1.2v1.15h1.15v1.2h-1.15v1.15h-1.2v-1.15h-1.15v-1.2h1.15z', // a D-pad
+};
