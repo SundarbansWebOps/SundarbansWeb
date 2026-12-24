@@ -83,7 +83,8 @@ const uid = useId();
   --metal: color-mix(in srgb, color-mix(in srgb, var(--poster-tech) 30%, black) 24%, white);
 }
 .third {
-  --metal: color-mix(in srgb, var(--poster-cultural) 62%, white);
+  --copper: color-mix(in srgb, var(--poster-games) 35%, var(--poster-cultural));
+  --metal: color-mix(in srgb, color-mix(in srgb, var(--copper) 72%, var(--mari)) 84%, white);
 }
 .ground {
   fill: var(--c-deep);
