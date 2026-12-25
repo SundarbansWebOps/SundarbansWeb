@@ -201,7 +201,15 @@ function surprise(x, y) {
 function moonrise(moon) {
   flare(hero.querySelector('[data-sky-body] .moon'), 1.5);
   const halo = hero.querySelector('[data-sky-body] .moon-glow');
-  if (halo) animate(halo, { scale: [1, 1.9, 1.6, 1] }, { duration: 4200, easing: 'ease-in-out' });
+  if (halo)
+    animate(
+      halo,
+      {
+        scale: [1, 1.08, 1.06, 1],
+        filter: ['brightness(1)', 'brightness(1.9)', 'brightness(1.6)', 'brightness(1)'],
+      },
+      { duration: 4200, easing: 'ease-in-out' }
+    );
   const { opens } = rockets.word({
     text: String(year),
     x: geo.hw * (props.phone ? 0.42 : 0.56),

@@ -165,7 +165,7 @@ function measure() {
   const ph = pw / 1.5;
   const ox = (hw - pw) / 2;
   const hz = ph * PLATE.horizon;
-  /* Desktop: the moon sits on the plate's painted moon. Phone: top right of the screen. */
+  /* Desktop: the moon hangs in the clear sky the plate leaves for it. Phone: top right of the screen. */
   const ss = phone.value ? 74 : Math.min(150, PLATE.moon.w * pw);
   const sx = phone.value ? hw - 18 - ss / 2 : ox + PLATE.moon.x * pw;
   const sy = phone.value ? 20 + ss / 2 : PLATE.moon.y * ph;

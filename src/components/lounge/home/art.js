@@ -80,6 +80,8 @@ export const LANTERN_FAR = h('lantern-far.webp');
 
 export const SUN = b('sun.webp');
 export const MOON = b('moon.webp');
+/* The crescent's own light, twice the moon's box: never a disc, which reads as a full moon. */
+export const MOON_GLOW = b('moon-glow.webp');
 export const BIRDS = b('birds.webp');
 export const CLOUDS = [b('cloud0.webp'), b('cloud1.webp'), b('cloud2.webp')];
 /* r6 mangrove, 440w for Home. */
