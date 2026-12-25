@@ -15,7 +15,7 @@ export function score(c, t) {
   const out = c.createGain();
   const floor = c.createBiquadFilter();
   const limit = c.createDynamicsCompressor();
-  out.gain.value = 0.95;
+  out.gain.value = 1.12;
   floor.type = 'highpass';
   floor.frequency.value = 45;
   limit.threshold.value = -10;
@@ -136,7 +136,7 @@ export function score(c, t) {
   KNOCKS.forEach((ms, i) => {
     const at = t + s(ms);
     const pan = i % 2 ? 0.22 : -0.22;
-    const v = 0.2 + i * 0.024;
+    const v = 0.2 + i * 0.019;
     tone(at, 235 + (i % 2) * 45, 130, v, 0.002, 0.11, { pan, send: 0.15 });
     /* The wooden part of the knock, the part a phone speaker can play. */
     tone(at, 760 + (i % 2) * 110, 560, v * 0.6, 0.001, 0.06, { pan, send: 0.15 });
@@ -146,37 +146,50 @@ export function score(c, t) {
   air(t + 0.35, 'bandpass', 380, 2600, 0.8, 0.05, 0.75, 0.12, { send: 0.4 });
 
   /* The lid: a cork, a soft thump, and light. */
-  tone(B.pop, 330, 780, 0.26, 0.002, 0.09, { send: 0.3 });
-  tone(B.pop, 150, 62, 0.42, 0.004, 0.32);
+  tone(B.pop, 465, 960, 0.3, 0.002, 0.085, { send: 0.3 });
+  tone(B.pop + 0.008, 1130, 740, 0.145, 0.0015, 0.052, { send: 0.16 });
+  tone(B.pop, 150, 62, 0.365, 0.004, 0.32);
   air(B.pop, 'bandpass', 1500, 4200, 0.7, 0.12, 0.012, 0.5, { send: 0.5 });
-  glow(B.pop, [50, 57, 62, 66, 69], 0.052, 0.55, 1.3, 2.6);
-  [74, 76, 78, 81, 83, 86, 88, 90, 93].forEach((m, i) =>
-    tine(B.pop + 0.06 + i * 0.062, m, 0.085 - i * 0.005, -0.5 + i * 0.125)
-  );
+  glow(B.pop, [50, 57, 62, 66, 69], 0.046, 0.55, 0.75, 2.2);
+  /* The sparks slow down as they climb, to ring with the envelope at the top of its flight. */
+  [
+    [0.06, 74],
+    [0.12, 76],
+    [0.18, 78],
+    [0.25, 81],
+    [0.33, 83],
+    [0.43, 86],
+    [0.56, 88],
+    [0.73, 90],
+    [0.93, 93],
+  ].forEach(([d, m], i) => tine(B.pop + d, m, 0.085 - i * 0.005, -0.5 + i * 0.125));
 
   /* The letter climbs out. */
-  air(B.rise, 'bandpass', 420, 1500, 0.8, 0.07, 0.5, 0.5, { send: 0.4 });
+  air(B.rise, 'bandpass', 550, 1850, 1.15, 0.115, 0.72, 0.23, { send: 0.4 });
 
   /* The seal's heart: lub-dub, with enough middle in it for a phone speaker. */
   for (const at of B.heart) {
     for (const [d, f, v] of [
-      [0, 88, 0.42],
-      [0.2, 74, 0.32],
+      [0, 88, 0.32],
+      [0.2, 74, 0.235],
     ]) {
       tone(at + d, f, f * 0.6, v, 0.012, 0.24);
-      tone(at + d, f * 5, f * 3.4, v * 0.62, 0.008, 0.15, { send: 0.1 });
+      tone(at + d, f * 6, f * 4.8, v * 0.55, 0.009, 0.13, { send: 0.1 });
     }
   }
 
   /* The seal gives, the paper opens, the letter slides out. */
   tone(B.unseal, 900, 500, 0.16, 0.001, 0.04, { send: 0.2 });
-  tine(B.unseal + 0.02, 81, 0.07, -0.15);
+  air(B.unseal, 'bandpass', 2100, 900, 1.1, 0.25, 0.001, 0.036, { send: 0.1 });
+  tone(B.unseal + 0.012, 520, 330, 0.12, 0.002, 0.055, { send: 0.1 });
+  tine(B.unseal + 0.048, 81, 0.07, -0.15);
   tine(B.unseal + 0.12, 86, 0.08, 0.15);
-  paper(B.flap, 0.34, 0.42, 2300, -0.1);
-  paper(B.slide, 0.62, 0.26, 2900, 0.1);
+  paper(B.flap, 0.3, 0.34, 2100, -0.1);
+  air(B.slide, 'bandpass', 1150, 2200, 1.1, 0.165, 0.065, 0.85, { send: 0.15 });
+  paper(B.slide, 0.78, 0.23, 2150, 0.1);
 
   /* A small tune carries the letter over and lands with the name. */
-  glow(B.slide + 0.3, [55, 59, 62, 66], 0.04, 0.6, 0.5, 1.2);
+  glow(B.slide + 0.3, [55, 59, 62, 66], 0.036, 0.6, 0.28, 0.68);
   [
     [0.0, 74],
     [0.2, 78],
@@ -184,15 +197,18 @@ export function score(c, t) {
     [0.7, 83],
     [0.9, 81],
     [1.1, 78],
-    [1.3, 81],
   ].forEach(([d, m], i) => tine(B.slide + 0.15 + d, m, 0.1 + i * 0.004, (i % 2 ? 1 : -1) * 0.18));
-  glow(B.read, [50, 57, 62, 66, 69, 74], 0.055, 0.18, 0.9, 3.2);
-  [62, 74, 78, 81, 86].forEach((m, i) => tine(B.read + i * 0.035, m, 0.13, -0.3 + i * 0.15));
+  /* Home: the tune's D comes first and loudest, the rest of the chord under it. */
+  glow(B.read, [50, 57, 62, 66, 69, 74], 0.042, 0.14, 0.3, 1.35);
   [
-    [0.75, 90],
-    [1.05, 88],
-    [1.4, 86],
-  ].forEach(([d, m]) => tine(B.read + d, m, 0.05, 0.25));
+    [74, 0.145],
+    [62, 0.09],
+    [78, 0.074],
+    [81, 0.078],
+    [86, 0.094],
+  ].forEach(([m, v], i) => tine(B.read + i * 0.022, m, v, -0.12 + i * 0.06));
+  /* The snap of the lid breaking free. Last, so the random paper above keeps its sound. */
+  air(B.pop, 'bandpass', 2700, 1400, 0.85, 0.32, 0.0008, 0.046, { send: 0.1 });
   return out;
 }
 /* How long the last note needs, in seconds. */
