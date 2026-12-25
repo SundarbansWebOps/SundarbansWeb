@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.117.2",
+    "uqr": "0.1.3",
     "vue": "^3.4.0",
     "vue-router": "^4.3.0"
   },

@@ -2,6 +2,7 @@
 // Lists come from session.hydrateLounge(); this file keeps the painted helpers.
 import { computed, ref } from 'vue';
 import CREST from '../../assets/crest.webp';
+import { awardName } from '../../lib/certificate.js';
 import { MONTH, parseDate } from '../../lib/events.js';
 import { reviewOf } from '../../lib/lounge.js';
 import { lounge, dismissNotice, readAllNotices, readNotice } from './session.js';
@@ -164,23 +165,41 @@ export const mine = computed(() => {
 
 export const certificates = computed(() => {
   const byEvent = Object.fromEntries(lounge.events.map((e) => [e.id, e]));
-  return lounge.certificates
-    .map((c) => {
-      const event = byEvent[c.event_id] || {
-        id: c.event_id,
-        name: c.event_name,
-        starts_at: c.event_date || c.issued_at,
-        community: null,
-      };
-      return {
-        ...c,
-        event,
-        minutes: minutesOf(event) || ATTEND_MIN,
-      };
-    })
-    .sort((a, b) => String(b.issued_at).localeCompare(String(a.issued_at)));
+  const older = lounge.certificates.map((c) => {
+    const event = byEvent[c.event_id] || {
+      id: c.event_id,
+      name: c.event_name,
+      starts_at: c.event_date || c.issued_at,
+      community: null,
+    };
+    return {
+      ...c,
+      event,
+      minutes: minutesOf(event) || ATTEND_MIN,
+    };
+  });
+  // Community certificates; one without a code waits for the member to confirm their name.
+  const awards = lounge.awards.map((a) => ({
+    id: a.id,
+    code: a.code,
+    award: awardName(a),
+    certificate_name: a.name,
+    issued_at: a.issued_at,
+    event: {
+      id: a.id,
+      name: a.event_name,
+      starts_at: `${a.event_date}T12:00:00+05:30`,
+      community: a.community_code,
+    },
+  }));
+  return [...awards, ...older].sort((a, b) =>
+    String(b.issued_at ?? '9').localeCompare(String(a.issued_at ?? '9'))
+  );
 });
-export const verifyHref = (id) => `/#/verify-certificate?id=${encodeURIComponent(id)}`;
+export const waitingAward = computed(
+  () => certificates.value.find((c) => c.award && !c.code) ?? null
+);
+export const verifyHref = (id) => `#/verify-certificate?id=${encodeURIComponent(id)}`;
 
 export const notices = computed(() =>
   [...lounge.notices]

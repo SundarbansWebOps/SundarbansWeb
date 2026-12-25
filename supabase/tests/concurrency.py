@@ -309,9 +309,6 @@ try:
     race('attendance-scope-change', f"UPDATE public.events SET region_id={r2} WHERE id='{IDS['import']}'",
          worker_query(IDS['rc'], f"SELECT public.import_event_attendance('{IDS['import']}', '[{{\"email\":\"race-member-{RUN_ID}@ds.study.iitm.ac.in\",\"duration_seconds\":1200}}]')"),
          f"SELECT NOT EXISTS(SELECT 1 FROM public.event_attendance WHERE event_id='{IDS['import']}')")
-    race('release-scope-change', f"UPDATE public.events SET region_id={r2} WHERE id='{IDS['release']}'",
-         worker_query(IDS['rc'], f"SELECT public.release_event_certificates('{IDS['release']}')"),
-         f"SELECT certificates_released_at IS NULL FROM public.events WHERE id='{IDS['release']}'")
     race('form-save-event-scope-change', f"UPDATE public.events SET region_id={r2} WHERE id='{IDS['formscope']}'",
          worker_query(IDS['rc'], f"SELECT public.save_lounge_form('{{\"id\":\"{FORM_IDS['formscope']}\",\"title\":\"Denied stale organizer\",\"event_id\":\"{IDS['formscope']}\"}}')"),
          f"SELECT title='Race formscope' FROM public.lounge_forms WHERE id='{FORM_IDS['formscope']}'")

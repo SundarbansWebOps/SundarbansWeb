@@ -45,7 +45,12 @@ export const CATEGORIES = [
     id: 'certificates',
     label: 'Certificates',
     prefixes: [],
-    actions: ['certificate_name.review', 'certificates.release'],
+    actions: [
+      'certificate_name.review',
+      'certificates.release',
+      'certificates.award',
+      'certificates.cancel',
+    ],
   },
   { id: 'notices', label: 'Notices', prefixes: ['notice'], actions: [] },
   { id: 'accounts', label: 'Accounts & sign-in', prefixes: ['auth'], actions: [] },
@@ -456,6 +461,26 @@ const ACTIONS = {
     (r) => ({
       parts: [actor(r), ` ${approved(r)} `, subject(r, 'a member', "'s"), ' certificate name'],
       note: arrow(ov(r).old_name, ov(r).new_name),
+    }),
+  ],
+  'certificates.award': [
+    'certificates',
+    'Certificates given',
+    (r) => ({
+      parts: [actor(r), ` gave ${nv(r).saved ?? 'some'} certificates for ${nv(r).event}`],
+      note: nv(r).issued != null ? `${nv(r).issued} issued straight away` : null,
+    }),
+  ],
+  'certificates.cancel': [
+    'certificates',
+    'Certificate cancelled',
+    (r) => ({
+      parts: [
+        actor(r),
+        ` cancelled ${nv(r).code ? `certificate ${nv(r).code}` : 'a waiting certificate'}`,
+        ` for ${nv(r).event}`,
+      ],
+      note: reason(nv(r)),
     }),
   ],
   'certificates.release': [

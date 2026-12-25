@@ -1,6 +1,7 @@
 <!--
   Verify a certificate: type the ID printed on it, get the record back with a rubber stamp.
-  Looks the ID up in public/data/certificates.json; the PDF itself lives on Google Drive.
+  Public. It shows what the certificate prints, so an altered copy gives itself away; lookups are in
+  lib/lounge.js (the database, or the public file for the hand-made SH2526… certificates).
 -->
 <template>
   <main class="wrap">
@@ -19,7 +20,7 @@
           v-model="certificateId"
           class="mono"
           type="text"
-          placeholder="SH2024001"
+          placeholder="SH26-K7M4QX"
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
@@ -35,39 +36,47 @@
 
     <div aria-live="polite">
       <Transition name="slip" mode="out-in">
-        <section v-if="result" :key="result.id" class="record ok" aria-label="Certificate record">
-          <span class="stamp" aria-hidden="true">Verified</span>
-          <p class="kicker">{{ certType === 'department' ? 'Department' : 'Event' }} certificate</p>
+        <section
+          v-if="result"
+          :key="result.id"
+          class="record"
+          :class="{ ok: !result.cancelled }"
+          aria-label="Certificate record"
+        >
+          <span class="stamp" aria-hidden="true">{{
+            result.cancelled ? 'Cancelled' : 'Verified'
+          }}</span>
+          <p class="kicker">{{ result.cancelled ? 'Cancelled certificate' : result.kind }}</p>
           <h2>{{ result.name }}</h2>
-          <p class="for">
-            {{ certType === 'department' ? result.department : result.event }}
+          <p class="for">{{ result.line }}</p>
+          <p v-if="result.cancelled" class="warn">
+            Sundarbans House withdrew this certificate on {{ result.cancelled }}. It is no longer
+            valid.
           </p>
           <dl>
-            <div v-for="f in fields" :key="f.label">
+            <div v-for="f in result.fields" :key="f.label">
               <dt>{{ f.label }}</dt>
               <dd :class="{ mono: f.mono }">{{ f.value }}</dd>
             </div>
           </dl>
-          <div v-if="hasCertificateFile" class="acts">
-            <a :href="certificateViewUrl(result)" target="_blank" rel="noopener" class="btn">
-              <LineIcon name="cert" /> View certificate
-            </a>
+          <p v-if="!result.cancelled" class="note match">
+            Check that the name, award and event here match the certificate you were shown. If they
+            differ, that copy was changed.
+          </p>
+          <div v-if="result.driveFileId" class="acts">
             <a
-              :href="certificateDownloadUrl(result)"
+              :href="`https://drive.google.com/file/d/${result.driveFileId}/view`"
               target="_blank"
               rel="noopener"
-              class="btn ghost"
+              class="btn"
             >
-              Download PDF
+              <LineIcon name="cert" /> View certificate
             </a>
           </div>
-          <p v-else-if="!result.valid" class="note">
-            The certificate file hasn’t been uploaded yet.
-          </p>
         </section>
 
         <section v-else-if="errorMsg" :key="errorMsg" class="record miss">
-          <span class="stamp" aria-hidden="true">Not found</span>
+          <span class="stamp" aria-hidden="true">{{ failed ? 'Try again' : 'Not found' }}</span>
           <h2>{{ missTitle }}</h2>
           <p>{{ errorMsg }}</p>
         </section>
@@ -77,16 +86,25 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import LineIcon from '../components/site/LineIcon.vue';
+import { awardName, eventDates, issuedOn } from '../lib/certificate.js';
 import { verifyCertificate } from '../lib/lounge.js';
+
+const COMMUNITY = {
+  cultural: 'Cultural',
+  technical: 'Technical',
+  esports: 'E-Sports',
+  girls: 'Girls',
+};
 
 const certificateId = ref('');
 const loading = ref(false);
 const result = ref(null);
 const errorMsg = ref('');
 const missTitle = ref('');
+const failed = ref(false);
 const route = useRoute();
 let request = 0;
 
@@ -100,65 +118,38 @@ watch(
   { immediate: true }
 );
 
-// certificates.json does not store an explicit "type" field.
-// Infer it from which fields are actually present on the record,
-// so old records without "type" still classify correctly.
-const certType = computed(() => {
-  if (!result.value) return null;
-  if (result.value.type) return result.value.type;
-  return result.value.event ? 'event' : 'department';
-});
+const filled = (fields) => fields.filter((f) => f.value);
 
-const fields = computed(() => {
-  const c = result.value;
-  if (!c) return [];
-  if (c.valid) {
-    return [
-      { label: 'Certificate ID', value: c.id, mono: true },
-      { label: 'Issued', value: c.issued_at || c.date },
-    ].filter((f) => f.value);
-  }
-  const dept = certType.value === 'department';
-  return [
-    { label: 'Certificate ID', value: c.id, mono: true },
-    { label: 'Issued', value: c.date },
-    { label: 'Category', value: c.category },
-    { label: dept ? 'Rank' : 'Role', value: dept ? c.rank : c.role },
-    { label: 'Tenure', value: c.tenure },
-  ].filter((f) => f.value);
-});
-
-/** True when we can open a PDF on Drive (local /certificates PDFs removed from repo). */
-const hasCertificateFile = computed(() => {
-  const c = result.value;
-  if (!c) return false;
-  return Boolean(c.driveUrl || c.driveFileId);
-});
-
-/** Google Drive view URL only (T-16). */
-function certificateViewUrl(cert) {
-  if (!cert) return null;
-  if (cert.driveUrl) return cert.driveUrl;
-  if (cert.driveFileId) {
-    return `https://drive.google.com/file/d/${encodeURIComponent(cert.driveFileId)}/view`;
-  }
-  return null;
-}
-
-/** Direct download via Drive export when we have a file id. */
-function certificateDownloadUrl(cert) {
-  if (!cert) return null;
-  if (cert.driveFileId) {
-    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(cert.driveFileId)}`;
-  }
-  if (cert.driveUrl) {
-    const m = String(cert.driveUrl).match(/\/file\/d\/([^/]+)/);
-    if (m) {
-      return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(m[1])}`;
-    }
-    return cert.driveUrl;
-  }
-  return null;
+// The hand-made 2025–26 certificates and the ones issued here, as one shape for the card.
+function shape(c) {
+  if (c.legacy)
+    return {
+      id: c.id,
+      kind: c.category,
+      name: c.name,
+      line: [c.rank, c.department].filter(Boolean).join(', '),
+      driveFileId: c.driveFileId,
+      fields: filled([
+        { label: 'Certificate ID', value: c.id, mono: true },
+        { label: 'Issued', value: c.date },
+      ]),
+    };
+  return {
+    id: c.code,
+    kind: `Certificate of ${c.placement ? 'achievement' : 'participation'}`,
+    name: c.name || 'Name removed',
+    line: `${awardName(c)}, ${c.event_name}`,
+    cancelled: c.status === 'cancelled' && issuedOn(c.cancelled_at),
+    fields: filled([
+      { label: 'Certificate ID', value: c.code, mono: true },
+      { label: 'Award', value: awardName(c) },
+      { label: 'Event', value: c.event_name },
+      { label: 'Event date', value: eventDates(c) },
+      { label: 'Community', value: COMMUNITY[c.community_code] },
+      { label: 'Team', value: c.team },
+      { label: 'Issued', value: issuedOn(c.issued_at) },
+    ]),
+  };
 }
 
 async function verify() {
@@ -166,6 +157,7 @@ async function verify() {
   const id = certificateId.value.trim();
   result.value = null;
   errorMsg.value = '';
+  failed.value = false;
   if (!id) {
     loading.value = false;
     return;
@@ -175,22 +167,15 @@ async function verify() {
   try {
     const cert = await verifyCertificate(id);
     if (mine !== request) return;
-    if (cert && cert.valid) {
-      result.value = {
-        id: cert.id,
-        event: cert.event_name,
-        name: cert.event_name,
-        issued_at: cert.issued_at,
-        date: cert.issued_at,
-        valid: true,
-        type: 'event',
-      };
+    if (cert) {
+      result.value = shape(cert);
     } else {
       missTitle.value = 'No certificate with that ID';
-      errorMsg.value = `We couldn’t find “${id}”. Check the ID printed on your certificate and try again.`;
+      errorMsg.value = `We couldn’t find “${id}”. Check the ID printed on the certificate and try again.`;
     }
   } catch {
     if (mine !== request) return;
+    failed.value = true;
     missTitle.value = 'Couldn’t check right now';
     errorMsg.value = 'The certificate records didn’t load. Check your connection and try again.';
   }
@@ -375,6 +360,16 @@ dd {
   font-size: 16px;
   font-weight: 600;
 }
+.match {
+  max-width: 62ch;
+  margin-top: 20px;
+}
+.warn {
+  margin: 14px 0 0;
+  color: var(--verm);
+  font-size: 15px;
+  font-weight: 600;
+}
 .acts {
   display: flex;
   flex-wrap: wrap;
@@ -397,11 +392,6 @@ dd {
 }
 .btn:hover {
   transform: translateY(-1px);
-}
-.btn.ghost {
-  background: transparent;
-  color: var(--ink);
-  border: 1.5px solid var(--line-strong);
 }
 .btn .ic {
   width: 18px;

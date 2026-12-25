@@ -863,6 +863,16 @@ export const addWebOps = (email) => supabase.rpc('add_web_ops', { p_email: email
 export const endWebOps = (memberId) =>
   supabase.rpc('end_web_ops', { p_member_id: memberId }).then(unwrap);
 
+// Community certificates. Only a Super Admin gets past the database's checks.
+export const listCertificateAwards = () => supabase.rpc('list_certificate_awards').then(unwrap);
+/** Checks the list, or with `checkOnly: false` issues it. Answers { email, name, state } per row. */
+export const awardCertificates = (batch, rows, { checkOnly }) =>
+  supabase
+    .rpc('award_certificates', { p_batch: batch, p_rows: rows, p_check_only: checkOnly })
+    .then(unwrap);
+export const cancelCertificateAward = (id, reason) =>
+  supabase.rpc('cancel_certificate_award', { p_id: id, p_reason: reason }).then(unwrap);
+
 export const formFileLink = (id) => `${location.origin}/#/admin/files/${id}`;
 
 export const getFormDriveFolder = (formId) =>

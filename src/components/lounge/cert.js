@@ -219,7 +219,7 @@ export async function renderCertificate({
 
   c.font = '500 20px "Anek Latin Lounge"';
   c.fillStyle = INK2;
-  c.fillText(`${cert.id}  ·  verify at ${location.host}${verifyHref(cert.id)}`, cx, H - bh - 50);
+  c.fillText(`${cert.id}  ·  verify at ${location.host}/${verifyHref(cert.id)}`, cx, H - bh - 50);
 
   return cv.toDataURL('image/png');
 }
@@ -251,6 +251,6 @@ export async function renderOnTemplate({ templateUrl, name, certId }) {
   c.fillText(name, w / 2, h / 2);
   c.fillStyle = INK2;
   c.font = `600 ${Math.max(12, Math.round(w * 0.011))}px "Anek Latin Lounge"`;
-  c.fillText(`${certId}  ·  verify at ${location.host}${verifyHref(certId)}`, w / 2, h * 0.95);
+  c.fillText(`${certId}  ·  verify at ${location.host}/${verifyHref(certId)}`, w / 2, h * 0.95);
   return cv.toDataURL('image/png');
 }

@@ -2,8 +2,9 @@
   My certificates: a grid of the member's certificates; tap one to see it full size in the
   same pop-up with Download and a Verify link, then Back to the grid. The name printed on
   them is locked here; a change is a request to the council (spec 002, Open).
-  Opened from the profile menu (grid) or from Events (straight to one certificate). Minis are
-  printed artefacts: cream paper in both themes.
+  Opened from the profile menu (grid), from Events or from the "waiting" strip (straight to one
+  certificate). Minis are printed artefacts: cream paper in both themes. A community certificate
+  (`award`) has its ID in `code` and is drawn by IssuedSheet; the older ones are images.
 -->
 <template>
   <LoungeDialog ref="dlg" class="ld-wide" labelledby="cp-h" @close="emit('close')">
@@ -14,8 +15,7 @@
           My certificates <span class="gp-badge cp-n">{{ certificates.length }}</span>
         </h2>
         <p class="cp-sub">
-          Released certificates for events you registered for and attended. Confirm a printed name
-          only when one is waiting.
+          Certificates you earned at events. If one is waiting, confirm the name to print on it.
         </p>
         <ul v-if="certificates.length" class="cp-grid">
           <li v-for="c in certificates" :key="c.id">
@@ -30,12 +30,16 @@
               <img class="mini-crest" :src="CREST" alt="" width="30" height="30" />
               <span class="mini-stamp" aria-hidden="true"></span>
               <img class="mini-art" :src="commOf(c.event).art" alt="" loading="lazy" />
-              <span class="mini-k">Certificate of participation</span>
+              <span class="mini-k">{{
+                !c.award || c.award === 'Participation' ? 'Certificate of participation' : c.award
+              }}</span>
               <span class="mini-name">{{ c.event.name }}</span>
               <span class="mini-meta">
                 <span class="mini-comm">{{ commOf(c.event).label }}</span> · {{ longDate(c.event) }}
               </span>
-              <span class="mini-id tnum">{{ c.id }}</span>
+              <span class="mini-id tnum">{{
+                c.award ? c.code || 'Waiting for your name' : c.id
+              }}</span>
             </button>
           </li>
         </ul>
@@ -56,13 +60,18 @@
             commOf(current.event).label
           }}</span>
           ·
-          <span class="tnum">{{ current.id }}</span>
+          <span class="tnum">{{ current.award ? current.code || current.award : current.id }}</span>
         </p>
         <h2 id="cp-h" class="ed-h">{{ current.event.name }}</h2>
         <div v-if="needsConfirm" class="cp-noname gp-inset">
           <p>
-            This event released a certificate. Confirm the name that prints. It stays locked after
-            that; Lounge name edits do not change it.
+            {{
+              current.award
+                ? `Your ${current.award} certificate is ready.`
+                : 'This event released a certificate.'
+            }}
+            Confirm the name that prints. It stays locked after that; Lounge name edits do not
+            change it.
           </p>
           <form class="evd-form" @submit.prevent="confirmName">
             <label>
@@ -77,6 +86,9 @@
         </div>
         <div v-else-if="!printed" class="cp-noname gp-inset">
           <p>No printed name is stored yet. It is asked when a released certificate needs one.</p>
+        </div>
+        <div v-else-if="current.award" class="cp-cert">
+          <IssuedSheet :code="current.code" />
         </div>
         <div v-else class="cp-cert" :class="{ ready: url }">
           <img
@@ -93,7 +105,7 @@
           <p v-else class="cp-cooking">Pressing the seal…</p>
         </div>
 
-        <p v-if="printed" class="cp-name">
+        <p v-if="printed && !needsConfirm" class="cp-name">
           <span
             >Printed name <b>{{ printed }}</b></span
           >
@@ -117,8 +129,12 @@
           </button>
         </form>
 
-        <div v-if="printed" class="reg-acts">
+        <div v-if="printed && !needsConfirm" class="reg-acts">
+          <a v-if="current.award" class="gp-btn is-big" :href="`#/certificate/${current.code}`">
+            Open to save as PDF
+          </a>
           <a
+            v-else
             class="gp-btn is-big"
             :class="{ off: !url }"
             :href="url || undefined"
@@ -132,14 +148,14 @@
           </a>
           <a
             class="gp-btn is-ghost is-big"
-            :href="verifyHref(current.id)"
+            :href="verifyHref(publicId)"
             target="_blank"
             rel="noopener noreferrer"
           >
             Verify link <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <p class="cp-verify">
+        <p v-if="!needsConfirm" class="cp-verify">
           Anyone can check this certificate at <span class="tnum">{{ verifyText }}</span>
         </p>
       </template>
@@ -148,11 +164,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import CREST from '../../assets/crest.webp';
 import LoungeDialog from './LoungeDialog.vue';
 import { renderCertificate, renderOnTemplate } from './cert.js';
 import { errorText } from '../../lib/auth.js';
+import { verifyUrl } from '../../lib/certificate.js';
 import { certificates, commKey, commOf, longDate, verifyHref } from './events.js';
 import { member } from './fixtures.js';
 import { askCertNameChange, confirmPrintedName } from './session.js';
@@ -160,6 +177,9 @@ import { certName, preferredName } from './state.js';
 
 const props = defineProps({ start: { type: String, default: '' } });
 const emit = defineEmits(['close']);
+
+// The certificate art loads only when one is opened.
+const IssuedSheet = defineAsyncComponent(() => import('../certificates/IssuedSheet.vue'));
 
 const SEAL = new URL('./art/prop-seal.webp', import.meta.url).href;
 const dlg = ref(null);
@@ -170,7 +190,7 @@ const current = computed(() => certificates.value.find((c) => c.id === currentId
 const url = ref('');
 const drawError = ref(false);
 const asked = ref(false);
-const nameDraft = ref(preferredName.value || member.full_name || '');
+const nameDraft = ref(certName.value || preferredName.value || member.full_name || '');
 const nameBusy = ref(false);
 const nameError = ref('');
 const changeName = ref('');
@@ -179,15 +199,14 @@ const changeBusy = ref(false);
 const changeError = ref('');
 const changeSent = ref(false);
 const printed = computed(() => current.value?.certificate_name || certName.value);
-const needsConfirm = computed(
-  () =>
-    !!current.value &&
-    !printed.value &&
-    (current.value.event?.needs_certificate_name || current.value.needs_certificate_name)
-);
-const verifyText = computed(
-  () => current.value && `${location.host}${verifyHref(current.value.id)}`
-);
+const needsConfirm = computed(() => {
+  const c = current.value;
+  if (!c) return false;
+  if (c.award) return !c.code;
+  return !printed.value && !!(c.event?.needs_certificate_name || c.needs_certificate_name);
+});
+const publicId = computed(() => current.value?.code || current.value?.id);
+const verifyText = computed(() => verifyUrl(publicId.value).replace('https://', ''));
 
 const cache = new Map();
 let token = 0;
@@ -222,7 +241,7 @@ watch(
   [current, printed],
   ([c, name]) => {
     asked.value = false;
-    if (c && name) draw(c);
+    if (c && name && !c.award) draw(c);
     else {
       ++token;
       url.value = '';

@@ -37,6 +37,7 @@ export const lounge = reactive({
   notices: [],
   noticeError: '',
   certificates: [],
+  awards: [],
   regionRequests: [],
   gifts: [],
   groups: [],
@@ -66,6 +67,7 @@ function clearMemberData() {
   lounge.forms = [];
   lounge.notices = [];
   lounge.certificates = [];
+  lounge.awards = [];
   lounge.regionRequests = [];
   lounge.gifts = [];
   lounge.groups = [];
@@ -172,6 +174,7 @@ export async function hydrateLounge() {
   lounge.forms = asList(data.forms);
   lounge.notices = asList(data.notices);
   lounge.certificates = asList(data.certificates);
+  lounge.awards = asList(data.awards);
   lounge.regionRequests = asList(data.regionRequests);
   lounge.gifts = asList(data.gifts);
   const [groups, regions] = await Promise.all([

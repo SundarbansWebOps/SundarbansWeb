@@ -118,6 +118,7 @@ const LOUNGE_DEFAULTS = {
   list_lounge_forms: [],
   list_my_notices: [],
   list_my_certificates: [],
+  list_my_awards: [],
   list_public_past_events: [],
   get_available_cohorts: { current: '26F2', next: '26F3', options: ['26F1', '26F2'] },
   // The admin Students tab, empty unless a test supplies students.
