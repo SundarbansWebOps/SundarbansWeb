@@ -57,6 +57,15 @@
             <b class="pm-n tnum">{{ certCount }}</b>
           </button>
         </li>
+        <li v-if="lounge.gifts.length">
+          <button type="button" @click="go('gift')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 6h17v12.5h-17z" />
+              <path d="m3.5 6.5 8.5 7 8.5-7" />
+            </svg>
+            <span>Your letter</span>
+          </button>
+        </li>
         <li v-if="callName">
           <button type="button" @click="go('edit')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -157,9 +166,9 @@ import * as ev from './events.js';
 import { member } from './fixtures.js';
 import { callName, initialsOf, theme } from './state.js';
 import { avatarFailed, avatarUrl, canAdmin, errorText, isSuperAdmin } from '../../lib/auth.js';
-import { hasJoinedGroups, saveGroupFormsHidden, saveJoinedGroupsShown } from './session.js';
+import { hasJoinedGroups, lounge, saveGroupFormsHidden, saveJoinedGroupsShown } from './session.js';
 
-const emit = defineEmits(['close', 'edit', 'certs', 'tour', 'theme']);
+const emit = defineEmits(['close', 'edit', 'certs', 'gift', 'tour', 'theme']);
 const router = useRouter();
 const dlg = ref(null);
 
@@ -211,9 +220,10 @@ async function leaveTo(path) {
   await backDone;
   router.push({ path });
 }
-/* Edit and My certificates replace this menu (same Back entry); tour and theme close it. */
+/* Edit, My certificates and the letter replace this menu (same Back entry); tour and theme
+   close it. */
 async function go(what) {
-  if (what === 'edit' || what === 'certs') {
+  if (what === 'edit' || what === 'certs' || what === 'gift') {
     emit(what);
     dlg.value?.swap();
   } else {

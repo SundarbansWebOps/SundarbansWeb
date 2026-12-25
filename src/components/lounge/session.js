@@ -14,6 +14,7 @@ import {
   loadLounge,
   listNotices,
   markTourSeen as persistTour,
+  openWelcomeGift,
   recruitmentFormsForMember,
   requestCertificateNameChange,
   requestRegionChange,
@@ -37,6 +38,7 @@ export const lounge = reactive({
   noticeError: '',
   certificates: [],
   regionRequests: [],
+  gifts: [],
   groups: [],
   regions: [],
   inviteByForm: {},
@@ -65,6 +67,7 @@ function clearMemberData() {
   lounge.notices = [];
   lounge.certificates = [];
   lounge.regionRequests = [];
+  lounge.gifts = [];
   lounge.groups = [];
   lounge.regions = [];
   lounge.inviteByForm = {};
@@ -170,6 +173,7 @@ export async function hydrateLounge() {
   lounge.notices = asList(data.notices);
   lounge.certificates = asList(data.certificates);
   lounge.regionRequests = asList(data.regionRequests);
+  lounge.gifts = asList(data.gifts);
   const [groups, regions] = await Promise.all([
     listGroups(lounge.forms, member.region_id),
     loadRegions().catch(() => []),
@@ -249,6 +253,23 @@ export async function saveJoinedGroupsShown(shown) {
 export const hasJoinedGroups = computed(() =>
   groupFormsForMember(lounge.forms, member.region_id).some((f) => f.submitted && isJoined(f))
 );
+
+// The letter to show: the newest one still sealed, or else the newest one they have read.
+export const welcomeGift = computed(
+  () => lounge.gifts.find((g) => !g.opened_at) ?? lounge.gifts[0] ?? null
+);
+// The opening never waits for this. If the save fails, the gift is simply sealed next time.
+export async function markGiftOpened(id) {
+  const gift = lounge.gifts.find((g) => g.id === id);
+  if (!gift || gift.opened_at) return;
+  try {
+    const opened = await openWelcomeGift(id);
+    const row = lounge.gifts.find((g) => g.id === id);
+    if (row) row.opened_at = opened;
+  } catch {
+    /* sealed again next visit */
+  }
+}
 
 export async function retakeTourOnServer() {
   await persistTour(false);

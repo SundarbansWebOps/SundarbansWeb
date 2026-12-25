@@ -15,7 +15,7 @@ export async function loadLounge() {
   if (error) throw error;
   const uid = data.session?.user?.id;
   if (!uid) throw new Error('Sign in to enter the Lounge.');
-  const [profile, events, forms, notices, certificates, regionRequests] = await Promise.all([
+  const [profile, events, forms, notices, certificates, regionRequests, gifts] = await Promise.all([
     supabase
       .from('members')
       .select(
@@ -29,14 +29,19 @@ export async function loadLounge() {
     listNotices(),
     listCertificates(),
     listRegionRequests(),
+    listWelcomeGifts(),
   ]);
-  return { uid, profile, events, forms, notices, certificates, regionRequests };
+  return { uid, profile, events, forms, notices, certificates, regionRequests, gifts };
 }
 export const updateProfile = ({ preferred_name = null, phone = null }) =>
   rpc('update_my_profile', { p_preferred_name: preferred_name, p_phone: phone });
 // Full name and gender, each only while empty; afterwards an admin corrects them.
 export const completeProfile = ({ full_name = null, gender = null }) =>
   rpc('complete_my_profile', { p_full_name: full_name, p_gender: gender });
+// Letters kept for this member (welcome_gifts). Decoration: if they cannot be read, the Lounge
+// still opens without them.
+export const listWelcomeGifts = () => rpc('list_my_welcome_gifts').catch(() => []);
+export const openWelcomeGift = (id) => rpc('open_my_welcome_gift', { p_id: id });
 export const markTourSeen = (seen = true) => rpc('set_my_tour_seen', { p_seen: seen });
 export const setGroupFormsHidden = (hidden) =>
   rpc('set_group_forms_hidden', { p_hidden: !!hidden });

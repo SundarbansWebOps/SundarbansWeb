@@ -30,6 +30,7 @@
     @close="profileOpen = false"
     @edit="editOpen = true"
     @certs="openCert('')"
+    @gift="giftOpen = true"
     @tour="retakeTour"
     @theme="tide.toggleTheme?.()"
   />
@@ -43,6 +44,7 @@
     @close="closeLoungeForm"
   />
   <CertificatesPopup v-if="certsOpen" :start="certStart" @close="certsOpen = false" />
+  <WelcomeGift v-if="giftOpen" :gift="shownGift" @close="giftOpen = false" />
   <NoticesPanel v-if="noticesOpen" :focus="noticeFocus" @close="noticesOpen = false" />
 </template>
 
@@ -60,7 +62,14 @@ import RegionSelect from './RegionSelect.vue';
 import { member } from './fixtures.js';
 import { errorText } from '../../lib/auth.js';
 import { isFormUuid } from '../../lib/lounge.js';
-import { activeForm, closeLoungeForm, formById, lounge, openLoungeForm } from './session.js';
+import {
+  activeForm,
+  closeLoungeForm,
+  formById,
+  lounge,
+  openLoungeForm,
+  welcomeGift,
+} from './session.js';
 import { eventsTab } from './events.js';
 import { loungeArrived, markTourSeen, nameCardOpen, resetTour, tourSeen } from './state.js';
 /* tide.js (theme and page switches) belongs to the motion designer; every call is optional. */
@@ -72,6 +81,8 @@ const router = useRouter();
 
 /* The tour is seen once ever, so returning members never download it. */
 const WelcomeTour = defineAsyncComponent(() => import('./WelcomeTour.vue'));
+/* Only the few members with a letter download it. */
+const WelcomeGift = defineAsyncComponent(() => import('./gift/WelcomeGift.vue'));
 
 /* ---------- Views: Home and #events ---------- */
 
@@ -112,6 +123,7 @@ const certStart = ref('');
 const noticesOpen = ref(false);
 const noticeFocus = ref('');
 const needRegion = ref(false);
+const giftOpen = ref(false);
 const tourError = ref('');
 
 watch(
@@ -194,6 +206,44 @@ watch(
   { immediate: true }
 );
 
+/* The welcome gift. ?room=gift (the link in the mail) opens it, and a sealed one also comes up by
+   itself, once per visit. Both wait for the Lounge to be free: loaded, past the tour, region
+   chosen and no other pop-up. The letter shown is fixed while it is up, so marking it opened
+   cannot swap it. */
+const shownGift = ref(null);
+let giftOffered = false;
+let cancelGift = null;
+watch(
+  () => [
+    route.query.room === 'gift',
+    lounge.ready && showHome.value && !showTour.value && !needRegion.value,
+    !!activeForm.value || editOpen.value || nameCardOpen.value || 'form' in route.query,
+    !!welcomeGift.value && !welcomeGift.value.opened_at,
+  ],
+  ([asked, free, busy, sealed]) => {
+    cancelGift?.();
+    cancelGift = null;
+    if (!free || busy || giftOpen.value || !(asked || (sealed && !giftOffered))) return;
+    cancelGift = motionTimeout(
+      async () => {
+        giftOffered = true;
+        if (asked) {
+          const query = { ...route.query };
+          delete query.room;
+          await router.replace({ path: '/lounge', query });
+          // The pop-up pushes its own history entry (layers.js), so the query goes first.
+          await new Promise((resolve) => setTimeout(resolve));
+        }
+        giftOpen.value = true;
+      },
+      asked ? 500 : 1600
+    );
+  },
+  { immediate: true }
+);
+watch(giftOpen, (on) => on && (shownGift.value = welcomeGift.value), { flush: 'sync' });
+onBeforeUnmount(() => cancelGift?.());
+
 async function retakeTour() {
   tourError.value = '';
   try {
@@ -203,6 +253,7 @@ async function retakeTour() {
     return;
   }
   profileOpen.value = editOpen.value = certsOpen.value = noticesOpen.value = false;
+  giftOpen.value = false;
   nameCardOpen.value = false;
   leaving.value = false;
   showHome.value = false;

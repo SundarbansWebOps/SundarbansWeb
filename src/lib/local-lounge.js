@@ -3,7 +3,7 @@
 const params = new URLSearchParams(location.search);
 const guest = params.get('local-guest') === '1'; // start signed out, as a public visitor
 const localRole = params.get('local-role') || 'normal';
-const KEY = `sundarbans-local-lounge:v4:${params.get('local-region') || '1'}:${params.get('local-tour') || '0'}:${guest ? 'guest' : localRole}`;
+const KEY = `sundarbans-local-lounge:v4:${params.get('local-region') || '1'}:${params.get('local-tour') || '0'}:${guest ? 'guest' : localRole}:${params.get('local-gift') || ''}`;
 const regions = [
   { id: 1, code: 'region_01', name: 'Patna' },
   { id: 2, code: 'region_02', name: 'Delhi NCR' },
@@ -16,6 +16,8 @@ const communities = [
 ];
 const regionId = Number(params.get('local-region') || 1);
 const now = Date.now();
+// ?local-gift=member or co-head: a sealed welcome letter is waiting.
+const localGift = params.get('local-gift');
 const iso = (offset) => new Date(now + offset * 3600000).toISOString();
 const fields = [
   { key: 'name', label: 'Name', type: 'text', required: true, prefill: 'name' },
@@ -381,6 +383,23 @@ const defaults = {
     },
   ],
   regionRequests: [],
+  gifts: localGift
+    ? [
+        {
+          id: '92000000-0000-4000-8000-000000000001',
+          name: params.get('local-name') || 'Riya Sen',
+          team: 'Public Relations Team',
+          role: localGift === 'co-head' ? 'Co-head' : 'Member',
+          letter:
+            localGift === 'co-head'
+              ? 'Thanks for stopping by to read this. Being promoted to Co-head puts a lot in your hands, and I appreciate the time you give to Sundarbans House. If you ever need anything on the website side, just ask.'
+              : 'Good to see you here in the Lounge. A house only feels like one when students show up for it, and I appreciate you giving your time to Sundarbans House. Reach out whenever you need help with the site or just want to talk.',
+          signed_name: 'Anuraj Jit Saikia',
+          signed_role: 'Web Admin, Sundarbans House',
+          opened_at: null,
+        },
+      ]
+    : [],
 };
 let state = defaults;
 try {
@@ -617,6 +636,14 @@ export const localSupabase = {
         return ok(state.notices);
       case 'list_my_certificates':
         return ok([]);
+      case 'list_my_welcome_gifts':
+        return ok(state.gifts);
+      case 'open_my_welcome_gift': {
+        const gift = state.gifts.find((g) => g.id === args.p_id);
+        if (!gift) return fail('not your letter');
+        value = gift.opened_at ??= new Date().toISOString();
+        break;
+      }
       case 'get_available_cohorts':
         return ok({ current: '26F3', next: '27F1', options: ['25F3', '26F1', '26F2', '26F3'] });
       case 'update_my_profile':
