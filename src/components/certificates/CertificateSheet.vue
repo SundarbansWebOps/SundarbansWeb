@@ -93,9 +93,9 @@
       <path class="rule-thick" :d="`M ${at.x} 79.6 H ${at.right}`" />
       <path class="rule-thin" :d="`M ${at.x} 80.9 H ${at.right}`" />
     </g>
-    <text v-else class="award" :x="at.x - 0.6" y="78" :font-size="heading.size">
-      {{ heading.lines[0] }}
-    </text>
+    <svg v-else :x="at.x - 0.4" y="63" width="184" height="18.4" :viewBox="PARTICIPATION.viewBox">
+      <path class="blackletter" :d="PARTICIPATION.d" :transform="PARTICIPATION.transform" />
+    </svg>
     <text class="kicker" :x="at.x" :y="at.kicker" :font-size="at.small">
       {{ winner ? 'Awarded to' : 'Presented to' }}
     </text>
@@ -157,7 +157,7 @@
 import { computed } from 'vue';
 import crest from './art/crest.webp';
 import TrophyPanel from './TrophyPanel.vue';
-import { ACHIEVEMENT, TIGER } from './communities.js';
+import { ACHIEVEMENT, PARTICIPATION, TIGER } from './communities.js';
 import { CURRENTS, FRAME } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
@@ -209,15 +209,16 @@ const LAYOUT = {
     leading: 7.4,
     verify: 161.2,
     text: {
-      heading: { width: 221, max: 16, min: 0, weight: 700 },
-      name: { width: 221, max: 20, min: 13, twoLineMax: 13, weight: 650 },
+      name: { width: 221, max: 20, min: 13, twoLineMax: 13, weight: 700 },
       citation: { width: 200, size: 5.6 },
     },
   },
 };
 const at = computed(() => LAYOUT[props.kind]);
-const { community, winner, rank, heading, plaque, spine, name, citation, qr, label } =
-  useCertificate(props, () => at.value.text);
+const { community, winner, rank, plaque, spine, name, citation, qr, label } = useCertificate(
+  props,
+  () => at.value.text
+);
 // The baseline of the name's last line.
 const nameEnd = computed(
   () => at.value.name + name.value.size * (0.74 + (name.value.lines.length - 1) * 0.98)
@@ -319,18 +320,10 @@ const nameEnd = computed(
   fill: var(--c-soft);
   font-weight: 500;
 }
-.award {
-  fill: var(--c-award);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
 .name {
   fill: var(--c-ink);
-  font-weight: 650;
-  letter-spacing: -0.015em;
-}
-.winner .name {
   font-weight: 700;
+  letter-spacing: -0.015em;
 }
 .name-rule {
   stroke: var(--c-comm);

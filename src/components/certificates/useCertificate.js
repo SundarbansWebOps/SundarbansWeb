@@ -5,7 +5,7 @@ import { CERTIFICATE_COMMUNITIES } from './communities.js';
 import { PLACEMENTS, awardTitle, verifyUrl } from '../../lib/certificate.js';
 import { fitBox, fitLines, wrapRuns } from '../../lib/certificate-text.js';
 
-/** `layout()` gives the text boxes in mm: { heading, name, citation }. */
+/** `layout()` gives the text boxes in mm: { name, citation }. */
 export function useCertificate(props, layout) {
   const community = computed(() => CERTIFICATE_COMMUNITIES[props.communityId]);
   const winner = computed(() => props.kind === 'winner');
@@ -26,7 +26,6 @@ export function useCertificate(props, layout) {
   });
   const fitted = (text, box) => (void fontReady.value, fitLines(text, box, measure));
 
-  const heading = computed(() => fitted('Certificate of Participation', layout().heading));
   // The award and the event again, on the trophy's pillar.
   const boxed = (text, box) => (
     void fontReady.value,
@@ -87,5 +86,5 @@ export function useCertificate(props, layout) {
       : `Certificate of participation, ${props.event}: ${props.recipient}`
   );
 
-  return { community, winner, rank, heading, plaque, spine, name, citation, qr, label };
+  return { community, winner, rank, plaque, spine, name, citation, qr, label };
 }

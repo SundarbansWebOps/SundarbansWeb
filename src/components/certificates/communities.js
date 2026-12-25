@@ -1,4 +1,5 @@
 import achievement from './art/achievement.svg?raw';
+import participation from './art/participation.svg?raw';
 import tigerMark from './art/tiger-mark.svg?raw';
 
 // One entry per community: everything that differs between their certificates.
@@ -15,8 +16,9 @@ const drawing = (svg) => ({
 });
 
 export const TIGER = drawing(tigerMark);
-// "Certificate of Achievement" in blackletter, as outlines: the site loads no blackletter typeface.
+// The two headings in one blackletter, as outlines: the site loads no blackletter typeface.
 export const ACHIEVEMENT = drawing(achievement);
+export const PARTICIPATION = drawing(participation);
 
 const art = import.meta.glob('./art/*/*.svg', { query: '?raw', import: 'default', eager: true });
 const emblems = (id) =>
