@@ -453,7 +453,9 @@ function giveAwards({ p_batch: batch, p_rows: rows, p_check_only: checkOnly }) {
   });
 }
 function verifyAward(code) {
-  const award = state.awards.find((a) => a.code && a.code === code.trim().toUpperCase());
+  // The Verify page opens in its own tab, which does not share this tab's session.
+  const awards = JSON.parse(localStorage.getItem(`${KEY}:awards`)) ?? state.awards;
+  const award = awards.find((a) => a.code && a.code === code.trim().toUpperCase());
   return award ? { ...award, status: award.cancelled_at ? 'cancelled' : 'valid' } : null;
 }
 // The real signatures when this machine has them (scratch/ is not in Git), else a plain stroke.
@@ -480,6 +482,11 @@ async function localSigners() {
   ];
 }
 const persist = () => {
+  try {
+    localStorage.setItem(`${KEY}:awards`, JSON.stringify(state.awards));
+  } catch {
+    // Without it, only the Verify page in a new tab misses them.
+  }
   try {
     sessionStorage.setItem(KEY, JSON.stringify(state));
   } catch {

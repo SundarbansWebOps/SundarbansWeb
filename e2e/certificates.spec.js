@@ -69,6 +69,16 @@ test('a waiting certificate asks for the name, then opens and prints', async ({ 
   let confirmed = false;
   await mockSupabase(page, {
     data: {
+      // A banner notice must not hide the certificate.
+      list_my_notices: [
+        {
+          id: 'n1',
+          title: 'House meeting',
+          body: 'Tonight.',
+          starts_at: new Date(Date.now() - 3600_000).toISOString(),
+          show_banner: true,
+        },
+      ],
       list_my_awards: () => [
         { ...FACTS, id: 'a1', ...(confirmed ? {} : { code: null, name: null, issued_at: null }) },
       ],

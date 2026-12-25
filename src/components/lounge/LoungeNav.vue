@@ -95,7 +95,17 @@
     </a>
   </nav>
 
-  <div v-if="strip" class="lnav-strip" role="region" aria-label="New notice">
+  <!-- First: confirming the name clears it, and the notice under it comes back. -->
+  <div v-if="waiting" class="lnav-strip" role="region" aria-label="Your certificate">
+    <button type="button" class="lnav-strip-open" @click="emit('certs', waiting.id)">
+      <span class="lnav-strip-k">Certificate</span>
+      <span class="lnav-strip-text"
+        ><b>You have a certificate waiting.</b>
+        <span class="lnav-strip-body">Confirm the name to print on it.</span></span
+      >
+    </button>
+  </div>
+  <div v-else-if="strip" class="lnav-strip" role="region" aria-label="New notice">
     <button type="button" class="lnav-strip-open" @click="emit('notices', strip.id)">
       <span class="lnav-strip-k">Notice</span>
       <span class="lnav-strip-text"
@@ -111,16 +121,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
     </button>
   </div>
-  <div v-else-if="waiting" class="lnav-strip" role="region" aria-label="Your certificate">
-    <button type="button" class="lnav-strip-open" @click="emit('certs', waiting.id)">
-      <span class="lnav-strip-k">Certificate</span>
-      <span class="lnav-strip-text"
-        ><b>You have a certificate waiting.</b>
-        <span class="lnav-strip-body">Confirm the name to print on it.</span></span
-      >
-    </button>
-  </div>
-  <!-- Until the member's full name and gender are set (notices take the strip first). -->
+  <!-- Until the member's full name and gender are set (notices and certificates take the strip first). -->
   <div v-else-if="details" class="lnav-strip" role="region" aria-label="Your details">
     <button type="button" class="lnav-strip-open" @click="emit('edit')">
       <span class="lnav-strip-k">Profile</span>
