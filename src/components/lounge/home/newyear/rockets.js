@@ -1,0 +1,247 @@
+// Fireworks over the river whenever they are asked for (NewYearNight.vue): the volley when night
+// falls and the surprises hidden in the scene. The light is sky.js; this file knows the shells.
+import { CREAM, GOLD, PALETTE, createSky, sketch, unit } from './sky.js';
+import { writeText } from './script.js';
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const KINDS = ['peony', 'peony', 'ring', 'willow', 'crackle'];
+
+/* null when this browser cannot run it. now() is in seconds. */
+export function createRockets(canvas, now) {
+  const sky = createSky(canvas);
+  if (!sky) return null;
+  let scene;
+  let u = 1;
+  let live = [];
+
+  /* Everything in the air, on the graphics chip again; what has burnt out is dropped. */
+  function add(light, until) {
+    live = live.filter((l) => l.until > now());
+    live.push({ ...light, until });
+    const join = (key) => {
+      const all = new Float32Array(live.reduce((n, l) => n + l[key].length, 0));
+      let at = 0;
+      for (const l of live) {
+        all.set(l[key], at);
+        at += l[key].length;
+      }
+      return all;
+    };
+    sky.load({ segs: join('segs'), sparks: join('sparks') });
+  }
+
+  /* What a shell does when it opens at x, y. */
+  const OPEN = {
+    peony(s, x, y, t, reach, color) {
+      s.burst(x, y, t, { n: 170, reach, color, life: 1.9, size: 1.5 });
+      s.burst(x, y, t, { n: 30, reach: reach * 0.45, color: CREAM, life: 1.1, size: 1.1 });
+    },
+    ring(s, x, y, t, reach, color) {
+      const turn = Math.random() * Math.PI;
+      const flat = 0.35 + Math.random() * 0.4;
+      halo(s, x, y, t, reach * 1.05, color, 72, (a) => {
+        const [p, q] = [Math.cos(a), Math.sin(a) * flat];
+        return [p * Math.cos(turn) - q * Math.sin(turn), p * Math.sin(turn) + q * Math.cos(turn)];
+      });
+      s.burst(x, y, t, { n: 70, reach: reach * 0.5, color: GOLD, life: 1.4, size: 1.3 });
+    },
+    /* Gold that hangs and trails down like a tree over the water. */
+    willow(s, x, y, t, reach) {
+      for (let i = 0; i < 150; i++) {
+        const a = Math.random() * 6.2832;
+        const v = reach * 1.5 * Math.sqrt(Math.random()) * 1.05;
+        for (let k = 0; k < 2; k++)
+          s.spark({
+            x,
+            y,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 20 * u,
+            t: t + k * 0.09,
+            life: 2.3 + Math.random() * 1.1,
+            size: (k ? 0.9 : 1.35) * Math.sqrt(u),
+            color: Math.random() < 0.25 ? CREAM : GOLD,
+            drag: 1.5,
+            g: 62 * u,
+            glow: k ? 0.3 : 0.6,
+            streak: 4.2,
+          });
+      }
+    },
+    /* Its stars go off again, each on its own. */
+    crackle(s, x, y, t, reach, color) {
+      s.burst(x, y, t, { n: 120, reach, color, life: 1.1, size: 1.4 });
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * 6.2832;
+        const r = reach * (0.45 + Math.random() * 0.6);
+        s.burst(x + Math.cos(a) * r, y + Math.sin(a) * r + 14 * u, t + 0.75 + Math.random() * 0.8, {
+          n: 9,
+          reach: 15 * u,
+          color: CREAM,
+          life: 0.4,
+          size: 1.1,
+        });
+      }
+    },
+  };
+  /* Stars thrown out as one shape: `at(angle)` gives each its direction. */
+  function halo(s, x, y, t, reach, color, n, at) {
+    for (let i = 0; i < n; i++) {
+      const [dx, dy] = at(((i + Math.random() * 0.7) / n) * 6.2832);
+      const v = reach * 2.3 * (0.93 + Math.random() * 0.12);
+      s.spark({
+        x,
+        y,
+        vx: dx * v,
+        vy: dy * v,
+        t,
+        life: 1.4 + Math.random() * 0.8,
+        size: 1.7 * Math.sqrt(u),
+        color,
+        drag: 2.3,
+        g: 55 * u,
+        streak: 2.4,
+      });
+    }
+  }
+
+  return {
+    setScene(next) {
+      scene = next;
+      u = unit(scene);
+      sky.setScene(scene);
+    },
+    /* A rocket from `from` that opens at x, y. Returns { opens, kind, reach }: seconds from now,
+       for its sound. */
+    shell({ x, y, from, wait = 0, kind = pick(KINDS), color = pick(PALETTE), size = 1 }) {
+      const s = sketch(u, Math.random);
+      const reach = Math.min(scene.hw * 0.2, scene.hz * 0.44) * size;
+      const start = from ?? { x: x + (Math.random() - 0.5) * 70 * u, y: scene.hz };
+      const up = 0.6 + 0.35 * Math.min(1, Math.abs(start.y - y) / scene.hz);
+      const t = now() + wait;
+      s.fly([start.x, start.y], [x, y], t, t + up, (Math.random() - 0.5) * 0.16, {
+        width: 1.5 * u,
+        rate: 90,
+        slow: 1.8,
+      });
+      OPEN[kind](s, x, y, t + up, reach, color);
+      add(s.done(), t + up + 3.6);
+      return { opens: wait + up, up, kind };
+    },
+    /* A fan of sparks thrown up from the far bank, or from anything that burns: `burn` seconds. */
+    fountain({
+      x,
+      y = scene.hz,
+      wait = 0,
+      burn = 0.45,
+      n = 38,
+      power = 1,
+      color = GOLD,
+      lean = 0,
+    }) {
+      const s = sketch(u, Math.random);
+      const t = now() + wait;
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + lean + (Math.random() - 0.5) * 0.55;
+        const v = (230 + Math.random() * 330) * u * power;
+        s.spark({
+          x: x + (Math.random() - 0.5) * 4 * u,
+          y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          t: t + Math.random() * burn,
+          life: 0.7 + Math.random() * 0.7,
+          size: 1.35 * Math.sqrt(u),
+          drag: 2.1,
+          g: 330 * u * power,
+          color: Math.random() < 0.35 ? CREAM : color,
+          streak: 1.6,
+        });
+      }
+      add(s.done(), t + burn + 1.6);
+    },
+    /* A ring opening round something bright, w px across. */
+    ring({ x, y, w }) {
+      const s = sketch(u, Math.random);
+      const t = now();
+      const round = (a) => [Math.cos(a), Math.sin(a) * 1.15];
+      halo(s, x, y, t, w * 0.95, GOLD, 96, round);
+      halo(s, x, y, t + 0.12, w * 0.72, PALETTE[0], 64, round);
+      s.burst(x, y, t, { n: 130, reach: w * 1.05, color: GOLD, life: 1.7, size: 1.3, inner: 0.7 });
+      add(s.done(), t + 3);
+    },
+    /* A shell whose stars spell a word (the year), w px wide. */
+    word({ text, x, y, w, from }) {
+      const s = sketch(u, Math.random);
+      const t = now();
+      const up = 0.95;
+      s.fly([from.x, from.y], [x, y], t, t + up, 0.05, { width: 2 * u, rate: 160, slow: 1.8 });
+      const ink = writeText(text);
+      const k = w / (ink.right - ink.left);
+      const gap = 3.6 * u;
+      for (const stroke of ink.strokes) {
+        let left = 0;
+        for (let i = 1; i < stroke.length; i++) {
+          const [ax, ay] = stroke[i - 1];
+          const [bx, by] = stroke[i];
+          const len = Math.hypot(bx - ax, by - ay) * k;
+          for (; left < len; left += gap) {
+            const q = left / len;
+            const dx = (ax + (bx - ax) * q - (ink.left + ink.right) / 2) * k;
+            const dy = (ay + (by - ay) * q - (ink.top + ink.bottom) / 2) * k;
+            s.spark({
+              x,
+              y,
+              /* The air stops each star exactly on its place in the word. */
+              vx: dx * 3.4,
+              vy: dy * 3.4,
+              t: t + up + Math.random() * 0.14,
+              life: 4.4 + Math.random() * 1.2,
+              size: 1.75 * Math.sqrt(u),
+              color: Math.random() < 0.3 ? CREAM : GOLD,
+              drag: 3.4,
+              g: 9 * u,
+              glow: 0.85,
+              streak: 2.1,
+            });
+          }
+          left -= len;
+        }
+      }
+      s.burst(x, y, t + up, { n: 90, reach: w * 0.62, color: PALETTE[0], life: 1.3, size: 1.2 });
+      add(s.done(), t + up + 5.8);
+      return { opens: up };
+    },
+    /* Gold caught in a tree's branches: it glitters there, then lets go and falls. `spots` are
+       [x, y] px, `lands` the y it falls to. */
+    glitter({ spots, lands }) {
+      const s = sketch(u, Math.random);
+      const t = now();
+      spots.forEach(([x, y], i) =>
+        s.spark({
+          flake: true,
+          x,
+          y,
+          vx: (Math.random() - 0.6) * 22 * u,
+          vy: (70 + Math.random() * 70) * u,
+          t: t + (i / spots.length) * 0.9,
+          life: t + 2.2 + Math.random() * 1.6,
+          size: (1.5 + Math.random() * 1.7) * u ** 0.6,
+          color: Math.random() < 0.35 ? CREAM : GOLD,
+          g: lands + Math.random() * 26,
+        })
+      );
+      add(s.done(), t + 12);
+    },
+    draw: (out) => sky.draw(now(), { out }),
+    /* Is anything still in the air? */
+    busy: () => live.some((l) => l.until > now()),
+    clear() {
+      live = [];
+      sky.load({ segs: new Float32Array(), sparks: new Float32Array() });
+      sky.draw(0, { out: 0 });
+    },
+    ease: sky.ease,
+    lost: sky.lost,
+    destroy: sky.destroy,
+  };
+}

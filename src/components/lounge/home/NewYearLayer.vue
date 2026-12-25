@@ -6,7 +6,7 @@
   One clock runs everything (motion.js time, so a hidden tab pauses it): newyear/skywriter.js
   holds the beats and draws the light; this file moves the view, the dark and the lanterns:
     the river goes dark and quiet -> the lid flies off, one spark climbs -> we look up as it
-    writes "Happy New Year, name" -> the letters fall as golden snow -> we look down again and
+    writes "Happy New Year 2027" and the name -> the letters fall as golden snow -> we look down again and
     the lanterns on the river light up one by one.
   By day it borrows the night for these seconds and gives the day back, and never touches the
   theme the member saved. Skip and Esc end it at any point. Reduced motion, or a browser
@@ -60,17 +60,18 @@ import { shownName, wait } from '../state.js';
 import { toggleTheme } from '../tide.js';
 import { PLATE } from './art.js';
 import { motionFrame, motionNow, motionTimeout, onScreen, reduced } from './motion.js';
-import { openChime } from './newyear/chime.js';
 import {
   countdown,
   giftEl,
   markSeen,
   phase,
+  playing,
   shakes,
   tag,
   untilOpen,
   year,
 } from './newyear/moment.js';
+import { LENGTH, openSound } from './newyear/sound.js';
 import { BEATS, createSkywriter, drawStill, lookUp } from './newyear/skywriter.js';
 
 const props = defineProps({
@@ -170,6 +171,7 @@ function sceneNow() {
     hz: ph * PLATE.horizon,
     tilt: tilt.value,
     phone: props.phone,
+    year,
     name: first.value,
     gift: spot.value ?? { x: hw * 0.2, y: hh * 0.7, w: 60 },
   };
@@ -296,10 +298,11 @@ async function daybreak() {
 async function start(byTap) {
   if (show.value || starting || !hero) return;
   starting = true;
+  playing.value = true;
   replay = phase.value === 'open';
   cancelAuto();
   /* A sound may only begin in the tap itself. */
-  sound = byTap && !reduced() ? openChime() : null;
+  sound = byTap && !reduced() ? openSound(0.85) : null;
   measure();
   if (!reduced()) await nightfall();
   if (dead) return sound?.stop();
@@ -332,7 +335,7 @@ async function start(byTap) {
     [BEATS.relight + 1.3, () => emit('lantern', true)],
     [BEATS.end - 1, () => set('back')],
   ];
-  sound?.play();
+  sound?.greeting(sound.now(LENGTH));
   const frame = (now) => {
     const dt = now - last;
     last = now;
@@ -365,7 +368,7 @@ function pose(k) {
 
 function greeted() {
   markSeen();
-  said.value = first.value ? `Happy New Year, ${first.value}` : 'Happy New Year';
+  said.value = `Happy New Year ${year}${first.value ? `, ${first.value}` : ''}`;
 }
 
 function showStill() {
@@ -409,6 +412,7 @@ function end() {
   look(0);
   const refocus = document.activeElement === skipBtn.value;
   show.value = false;
+  playing.value = false;
   leaving = false;
   engine?.destroy();
   engine = null;
@@ -456,6 +460,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   dead = true;
+  playing.value = false;
   clearTimeout(tick);
   cancelFrame();
   timers.forEach((cancel) => cancel());

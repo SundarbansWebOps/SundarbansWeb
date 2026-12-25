@@ -39,6 +39,8 @@ export function markSeen() {
 /* 'wait' (closed until the new year) -> 'ready' (trembling) -> 'opening' (light at the lid)
    -> 'open' (the lid is off). */
 export const phase = ref(untilOpen() ? 'wait' : seen() ? 'open' : 'ready');
+/* The greeting is on (or about to be): the rest of the night keeps still. */
+export const playing = ref(false);
 /* The paper tag on the gift: { big, small }, or null while the show runs. */
 export const tag = ref(null);
 /* Counts taps while it waits: each one shakes the gift. */

@@ -48,6 +48,7 @@
 
       <DiwaliLayer v-if="DiwaliLayer" :phone="phone" :delay="festiveDelay" :visible="heroOn" />
 
+      <NewYearNight v-if="NewYearNight" :phone="phone" />
       <NewYearLayer
         v-if="NewYearLayer"
         :phone="phone"
@@ -135,17 +136,19 @@ const name = computed(() => shownName.value);
 const DiwaliLayer = diwaliOn()
   ? defineAsyncComponent(() => import('./home/DiwaliLayer.vue'))
   : null;
-/* Christmas (20 to 28 Dec): the sky and river layer plus the trim on the lantern or kite, the
+/* Christmas (20 to 27 Dec): the sky and river layer plus the trim on the lantern or kite, the
    boat and the mangrove, fetched only inside the window. */
 const christmas = christmasOn();
 const ChristmasLayer = christmas
   ? defineAsyncComponent(() => import('./home/ChristmasLayer.vue'))
   : null;
 const XmasTrim = christmas ? defineAsyncComponent(() => import('./home/XmasTrim.vue')) : null;
-/* New Year (29 Dec to 10 Jan): a gift on the boat, and the greeting it opens into. */
+/* New Year (28 Dec to 15 Jan): a gift on the boat, the greeting it opens into, and fireworks
+   by night. */
 const newYear = newYearOn();
 const NewYearGift = newYear ? defineAsyncComponent(() => import('./home/NewYearGift.vue')) : null;
 const NewYearLayer = newYear ? defineAsyncComponent(() => import('./home/NewYearLayer.vue')) : null;
+const NewYearNight = newYear ? defineAsyncComponent(() => import('./home/NewYearNight.vue')) : null;
 const heroOn = () => onScreen(heroEl.value);
 
 /* ---------- Geometry: the plate box, horizon and sun/moon, as px CSS variables ---------- */

@@ -40,8 +40,8 @@ export function diwaliOn(now = new Date(), search = location.search) {
 
 /* Christmas on the river (ChristmasLayer.vue, XmasTrim.vue): Santa's sleigh by the moon or
    sun, fairy lights across the water, ornaments hung in the day sky, and the lantern, kite,
-   boat, mangrove and ticket dressed for it. 20 to 28 December in India (the Diwali window's
-   shape round the 25th), leaving the turn of the year free for New Year; it falls inside
+   boat, mangrove and ticket dressed for it. 20 to 27 December in India: New Year takes over on
+   the 28th; it falls inside
    winter (season.js), so the snow is already falling. ?christmas=1 forces it on (to preview it
    any day), ?christmas=0 forces it off. */
 export function christmasOn(now = new Date(), search = location.search) {
@@ -55,10 +55,10 @@ export function christmasOn(now = new Date(), search = location.search) {
   return offset >= -DAYS_BEFORE && offset <= DAYS_AFTER;
 }
 
-/* New Year (NewYearLayer.vue, NewYearGift.vue): the gift Santa forgot. 29 December to
-   10 January in India, from the day Christmas comes down: a closed gift waits on the boat, opens
-   on a member's first visit in the new year, and stays as an empty box they can tap to see it
-   again. ?newyear=gift previews the wait, ?newyear=1 the opening (every time), ?newyear=0 forces
+/* New Year (NewYearLayer.vue, NewYearGift.vue, NewYearNight.vue): the gift Santa forgot, and
+   fireworks by night. 28 December to 15 January in India, from the day Christmas comes down: a
+   closed gift waits on the boat, opens on a member's first visit in the new year, and stays as
+   an empty box they can tap to see it again. ?newyear=gift previews the wait, ?newyear=1 the opening (every time), ?newyear=0 forces
    it off. */
 export function newYearOn(now = new Date(), search = location.search) {
   const force = new URLSearchParams(search).get('newyear');
@@ -66,5 +66,5 @@ export function newYearOn(now = new Date(), search = location.search) {
   if (force === '0') return false;
   const ist = new Date(now.getTime() + IST_MS);
   const day = ist.getUTCDate();
-  return ist.getUTCMonth() === 11 ? day >= 29 : ist.getUTCMonth() === 0 && day <= 10;
+  return ist.getUTCMonth() === 11 ? day >= 28 : ist.getUTCMonth() === 0 && day <= 15;
 }
