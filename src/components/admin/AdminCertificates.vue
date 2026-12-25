@@ -1,5 +1,5 @@
 <!-- Community certificates, for Super Admins: paste a list from the sheet, check it, give the
-     certificates, then see who has theirs and who still has to sign in or confirm a name. -->
+     certificates, then see who has theirs and who still has to sign in. -->
 <template>
   <div class="certs">
     <form class="adm-card" novalidate @submit.prevent="check">
@@ -37,9 +37,10 @@
             aria-describedby="certs-help"
           ></textarea>
           <small id="certs-help">
-            Paste rows from your sheet, one student per line: email, award, team. Write 1st, 2nd,
-            3rd or a title such as Best Speaker. Leave the award empty for Participation. Name
-            columns before the email are ignored.
+            Paste rows from your sheet, one student per line: name, email, award, team. The name is
+            printed as you write it; without one, the name on their Lounge profile is used. Write
+            1st, 2nd, 3rd or a title such as Best Speaker, or leave the award empty for
+            Participation.
           </small>
         </label>
       </div>
@@ -107,7 +108,7 @@
         <figure>
           <CertificateSheet v-bind="previewProps" />
           <figcaption class="adm-note">
-            Preview. The real one prints the name the student confirms and its own ID.
+            Preview. The real one has its own ID. Check the spelling of every name.
           </figcaption>
         </figure>
       </div>
@@ -178,14 +179,16 @@
                 </td>
                 <td>
                   <div v-if="r.state !== 'cancelled'" class="row-acts">
-                    <a
+                    <button
                       v-if="r.state === 'issued'"
+                      type="button"
                       class="adm-btn ghost small"
-                      :href="`#/certificate/${r.code}`"
-                      target="_blank"
-                      :aria-label="`Open the certificate for ${r.name}`"
-                      >Open</a
+                      :disabled="!!saving"
+                      :aria-label="`Download the certificate for ${r.name}`"
+                      @click="download(r)"
                     >
+                      {{ saving?.code === r.code ? 'Making…' : 'PDF' }}
+                    </button>
                     <button
                       type="button"
                       class="adm-btn danger small"
@@ -202,6 +205,11 @@
         </div>
       </template>
     </section>
+
+    <!-- The certificate being downloaded, drawn out of sight. -->
+    <div v-if="saving?.signers" ref="offstage" class="offstage" aria-hidden="true">
+      <CertificateSheet v-bind="sheetProps(saving)" />
+    </div>
 
     <AdminDialog v-if="cancelling" title="Cancel this certificate?" @close="cancelling = null">
       <form class="adm-stack" @submit.prevent="cancel">
@@ -236,11 +244,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import AdminDialog from './AdminDialog.vue';
 import AdminSelect from './AdminSelect.vue';
 import CertificateSheet from '../certificates/CertificateSheet.vue';
 import { CERTIFICATE_COMMUNITIES } from '../certificates/communities.js';
+import { downloadSheet } from '../certificates/download.js';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import {
   awardCertificates,
@@ -248,7 +257,14 @@ import {
   listCertificateAwards,
 } from '../../lib/admin.js';
 import { errorText } from '../../lib/auth.js';
-import { awardName, eventDates, parseAwardList, sheetProps } from '../../lib/certificate.js';
+import {
+  awardName,
+  eventDates,
+  parseAwardList,
+  pdfName,
+  sheetProps,
+} from '../../lib/certificate.js';
+import { getCertificate } from '../../lib/lounge.js';
 
 defineOptions({ inheritAttrs: false });
 
@@ -259,7 +275,11 @@ const COMMUNITIES = Object.entries(CERTIFICATE_COMMUNITIES).map(([value, c]) => 
 // What the database answers for each student on a list; the first three are saved.
 const CHECK = {
   issued: { label: 'Ready now', tone: 'mari', note: 'Appears in their Lounge at once.' },
-  needs_name: { label: 'Needs their name', tone: '', note: 'They confirm it in the Lounge.' },
+  needs_name: {
+    label: 'No name',
+    tone: '',
+    note: 'Add it to your list, or it waits until they fill in their profile.',
+  },
   waiting_login: { label: 'Waiting for login', tone: '', note: 'Kept until they first sign in.' },
   duplicate: { label: 'Already given', tone: '', note: 'Nothing new is saved.' },
   not_on_list: {
@@ -272,7 +292,7 @@ const CHECK = {
 const SAVED = ['issued', 'needs_name', 'waiting_login'];
 const STATUS = {
   issued: { label: 'Issued', tone: 'mari' },
-  needs_name: { label: 'Needs their name', tone: '' },
+  needs_name: { label: 'No name yet', tone: '' },
   waiting_login: { label: 'Waiting for login', tone: '' },
   cancelled: { label: 'Cancelled', tone: 'verm' },
 };
@@ -424,6 +444,23 @@ async function copyPending() {
   }
 }
 
+const saving = ref(null);
+const offstage = ref(null);
+async function download(row) {
+  error.value = '';
+  saving.value = { code: row.code };
+  try {
+    saving.value = await getCertificate(row.code);
+    if (!saving.value) throw new Error('This certificate was cancelled. Reload the list.');
+    await nextTick();
+    await downloadSheet(offstage.value.querySelector('svg.sheet'), pdfName(saving.value));
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    saving.value = null;
+  }
+}
+
 const cancelling = ref(null);
 const reason = ref('');
 const cancelError = ref('');
@@ -506,6 +543,12 @@ td small {
 .find {
   flex: 1 1 200px;
   width: auto;
+}
+.offstage {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  width: 1123px;
 }
 .row-acts {
   display: flex;

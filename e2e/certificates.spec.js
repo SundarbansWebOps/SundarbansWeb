@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { mockSupabase, adminSections } from './supabase-mock.js';
 
@@ -65,55 +66,52 @@ test.describe('the public Verify page', () => {
   });
 });
 
-test('a waiting certificate asks for the name, then opens and prints', async ({ page }) => {
-  let confirmed = false;
+test('My certificates shows the real certificate and downloads it in one tap', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await mockSupabase(page, {
-    data: {
-      // A banner notice must not hide the certificate.
-      list_my_notices: [
-        {
-          id: 'n1',
-          title: 'House meeting',
-          body: 'Tonight.',
-          starts_at: new Date(Date.now() - 3600_000).toISOString(),
-          show_banner: true,
-        },
-      ],
-      list_my_awards: () => [
-        { ...FACTS, id: 'a1', ...(confirmed ? {} : { code: null, name: null, issued_at: null }) },
-      ],
-      confirm_my_certificate_name: ({ p_name }) => {
-        confirmed = true;
-        return p_name;
-      },
-      get_certificate: { ...FACTS, signers: SIGNERS },
-    },
+    data: { list_my_awards: [{ ...FACTS, id: 'a1', signers: SIGNERS }] },
   });
-  await page.goto('/#/lounge');
-  await page.getByRole('button', { name: /You have a certificate waiting/ }).click();
-  await expect(page.getByLabel('Name on the certificate')).toHaveValue('Riya Venkataraman');
-  await page.getByRole('button', { name: 'Confirm name' }).click();
-  await expect(
-    page.getByRole('img', { name: 'First Place, Open Mic Night: awarded to Riya Venkataraman' })
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: /certificate waiting/ })).toHaveCount(0);
+  await page.goto('/#/lounge?room=certificates');
+  const thumbnail = page.getByRole('img', {
+    name: 'First Place, Open Mic Night: awarded to Riya Venkataraman',
+  });
+  await expect(thumbnail).toBeVisible();
+  await expect(page.getByText('Test Deputy Secretary')).toBeVisible();
+  await expect(page.getByText(/confirm/i)).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Open to save as PDF' }).click();
-  await expect(page).toHaveURL(/#\/certificate\/SH26-K7M4QX/);
-  await expect(page.getByRole('button', { name: 'Save as PDF' })).toBeVisible();
-  await expect(page.getByText('Test Secretary')).toBeVisible();
-  // On paper only the sheet is left, on one A4 page.
-  await page.emulateMedia({ media: 'print', reducedMotion: 'reduce' });
-  await expect(page.getByRole('button', { name: 'Save as PDF' })).toBeHidden();
-  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Riya Venkataraman - First Place - Open Mic Night.pdf');
+  const pdf = (await readFile(await file.path())).toString('latin1');
+  // One A4 landscape page, filled by the certificate.
   expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(1);
+  expect(pdf).toContain('/MediaBox [0 0 841.89 595.28]');
+  expect(pdf).toContain('q 841.89 0 0 595.28 0 0 cm /Im Do Q');
+  await expect(page).toHaveURL(/#\/lounge/);
+
+  // The same button is on the full-size view.
+  await thumbnail.click();
+  await expect(page.getByRole('link', { name: /Verify link/ })).toBeVisible();
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  await again;
+  expect(errors).toEqual([]);
 });
 
-test('a certificate that is not yours does not open', async ({ page }) => {
-  await mockSupabase(page, { data: { get_certificate: null } });
-  await page.goto('/#/certificate/SH26-K7M4QX');
-  await expect(page.getByRole('alert')).toContainText('not yours');
-  await expect(page.getByRole('button', { name: 'Save as PDF' })).toHaveCount(0);
+test('without any name, the certificate says what to do', async ({ page }) => {
+  await mockSupabase(page, {
+    data: {
+      list_my_awards: [
+        { ...FACTS, id: 'a1', code: null, name: null, issued_at: null, signers: [] },
+      ],
+    },
+  });
+  await page.goto('/#/lounge?room=certificates');
+  await page.getByRole('button', { name: /Needs your name/ }).click();
+  await expect(page.getByText(/Add your full name in Edit profile/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
 });
 
 test('a Super Admin checks a pasted list, then gives and cancels', async ({ page }) => {
@@ -133,6 +131,7 @@ test('a Super Admin checks a pasted list, then gives and cancels', async ({ page
           state: ['issued', 'not_on_list'][i],
         }));
       },
+      get_certificate: { ...FACTS, signers: SIGNERS },
       cancel_certificate_award: () => {
         saved = saved.map((r) => ({ ...r, state: 'cancelled', cancel_reason: 'Wrong place' }));
         return 'a1';
@@ -154,8 +153,8 @@ test('a Super Admin checks a pasted list, then gives and cancels', async ({ page
   await expect(page.getByRole('img', { name: /First Place, Open Mic Night/ })).toBeVisible();
   expect(sent[0].p_check_only).toBe(true);
   expect(sent[0].p_rows).toEqual([
-    { email: 'riya@ds.study.iitm.ac.in', placement: 'first' },
-    { email: 'bina@x.in' },
+    { email: 'riya@ds.study.iitm.ac.in', name: 'Riya Venkataraman', placement: 'first' },
+    { email: 'bina@x.in', name: 'Bina Sen' },
   ]);
 
   // Editing the list after checking takes the Give button away.
@@ -169,6 +168,10 @@ test('a Super Admin checks a pasted list, then gives and cancels', async ({ page
     p_check_only: false,
     p_batch: { event_name: 'Open Mic Night 2', event_end_date: null },
   });
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download the certificate for Riya' }).click();
+  expect((await download).suggestedFilename()).toContain('Riya Venkataraman');
 
   await page.getByRole('button', { name: 'Cancel the certificate for Riya' }).click();
   await page.getByLabel(/Reason/).fill('Wrong place');

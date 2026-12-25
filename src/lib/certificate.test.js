@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { awardName, eventDates, issuedOn, parseAwardList, sheetProps } from './certificate.js';
+import {
+  awardName,
+  eventDates,
+  issuedOn,
+  parseAwardList,
+  pdfName,
+  sheetProps,
+} from './certificate.js';
 
 test('a sheet with name columns gives winners and participants', () => {
   const { rows, errors } = parseAwardList(
-    'First\tLast\tEmail\tRank\nAsha \tRao \t 26F1@ds.example.in\t1st\n\nBina\tSen\tb@es.example.in\t\n'
+    'No\tFirst\tLast\tEmail\tRank\n1\tAsha \tDas  Rao \t 26F1@ds.example.in\t1st\n\nBina\tSen\tb@es.example.in\t\n'
   );
   assert.deepEqual(errors, []);
   assert.deepEqual(rows, [
-    { email: '26f1@ds.example.in', placement: 'first' },
-    { email: 'b@es.example.in' },
+    { email: '26f1@ds.example.in', name: 'Asha Das Rao', placement: 'first' },
+    { email: 'b@es.example.in', name: 'Bina Sen' },
   ]);
 });
 
@@ -59,6 +66,7 @@ test('a row without a placement is a Participation certificate', () => {
   };
   assert.equal(awardName(row), 'Participation');
   assert.equal(sheetProps(row).kind, 'participation');
+  assert.equal(pdfName({ ...row, event_name: 'A/B: C?' }), 'Asha - Participation - A B  C .pdf');
   assert.equal(
     awardName({ ...row, placement: 'custom', custom_title: 'Best Voice' }),
     'Best Voice'

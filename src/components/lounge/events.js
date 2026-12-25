@@ -178,12 +178,13 @@ export const certificates = computed(() => {
       minutes: minutesOf(event) || ATTEND_MIN,
     };
   });
-  // Community certificates; one without a code waits for the member to confirm their name.
+  // Community certificates; one without a code waits until the
+  // member's profile has a name to print. `facts` is the row CertificateSheet draws.
   const awards = lounge.awards.map((a) => ({
     id: a.id,
     code: a.code,
     award: awardName(a),
-    certificate_name: a.name,
+    facts: a,
     issued_at: a.issued_at,
     event: {
       id: a.id,
@@ -196,9 +197,6 @@ export const certificates = computed(() => {
     String(b.issued_at ?? '9').localeCompare(String(a.issued_at ?? '9'))
   );
 });
-export const waitingAward = computed(
-  () => certificates.value.find((c) => c.award && !c.code) ?? null
-);
 export const verifyHref = (id) => `#/verify-certificate?id=${encodeURIComponent(id)}`;
 
 export const notices = computed(() =>

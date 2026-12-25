@@ -45,6 +45,10 @@ export const issuedOn = (at) =>
     timeZone: 'Asia/Kolkata',
   });
 
+/** "Riya Sen - First Place - Open Mic Night.pdf", without characters a file name cannot hold. */
+export const pdfName = (a) =>
+  `${[a.name, awardName(a), a.event_name].join(' - ').replace(/[\\/:*?"<>|]+/g, ' ')}.pdf`;
+
 /** What an award row was given for: "First Place", "Best Speaker" or "Participation". */
 export const awardName = (a) =>
   a.placement
@@ -78,9 +82,10 @@ const TITLE_MAX = 40;
 const TEAM_MAX = 60;
 
 /**
- * Reads a list pasted from a sheet: one student per line, tabs or commas between cells. Whatever
- * comes before the email is ignored; after it come the award and the team, both optional. A blank
- * award means Participation, and anything that is not a place is a custom title.
+ * Reads a list pasted from a sheet: one student per line, tabs or commas between cells. The words
+ * before the email are the name to print (serial and roll numbers are skipped); after it come the
+ * award and the team, both optional. A blank award means Participation, and anything that is not a
+ * place is a custom title.
  */
 export function parseAwardList(text) {
   const rows = [];
@@ -98,6 +103,12 @@ export function parseAwardList(text) {
     if (at < 0) return void errors.push(`Line ${i + 1} has no valid email.`);
     const [award = '', team = ''] = cells.slice(at + 1);
     const row = { email: cells[at].toLowerCase() };
+    const name = cells
+      .slice(0, at)
+      .filter((c) => /\p{L}/u.test(c) && !/\d/.test(c))
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    if (name) row.name = name;
     if (award && !/^(participa\w*|[-–])$/i.test(award)) {
       row.placement = PLACES.find(([words]) => words.test(award))?.[1] ?? 'custom';
       if (row.placement === 'custom') row.custom_title = award;
