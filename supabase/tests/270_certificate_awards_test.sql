@@ -3,19 +3,20 @@ begin;
 select no_plan();
 select vault.create_secret(repeat('local-pgtap-only-',3),'blacklist_hash_pepper') where not exists(select 1 from vault.decrypted_secrets where name='blacklist_hash_pepper');
 
--- 01 Super Admin, 02 RC, 03 name already confirmed, 04 signed in without a name, 05 suspended,
--- 06 on the roster only.
+-- 01 Super Admin, 02 RC, 03 has an account, 04 has an account without a name, 05 suspended,
+-- 06 and 07 on the roster only.
 insert into public.members(id, member_code, email, full_name, region_id, cohort, account_status, certificate_name, certificate_name_confirmed_at)
 values
  ('e2600000-0000-4000-8000-000000000098', '99f1260098', '99f1260098@ds.study.iitm.ac.in', 'Cert adder', 1, '99F1', 'active', null, null),
  ('e2600000-0000-4000-8000-000000000002', '99f1260002', '99f1260002@ds.study.iitm.ac.in', 'Cert coordinator', 1, '99F1', 'active', null, null),
  ('e2600000-0000-4000-8000-000000000003', '99f1260003', '99f1260003@ds.study.iitm.ac.in', 'Asha Lounge', 1, '99F1', 'active', 'Asha Printed', now()),
- ('e2600000-0000-4000-8000-000000000004', '99f1260004', '99f1260004@ds.study.iitm.ac.in', 'Bina Lounge', 1, '99F1', 'active', null, null),
+ ('e2600000-0000-4000-8000-000000000004', '99f1260004', '99f1260004@ds.study.iitm.ac.in', null, 1, '99F1', 'active', null, null),
  ('e2600000-0000-4000-8000-000000000005', '99f1260005', '99f1260005@ds.study.iitm.ac.in', 'Chitra Lounge', 1, '99F1', 'suspended', null, null);
 insert into public.member_roster(email, full_name, region_id, added_by)
 values
  ('99f1260001@ds.study.iitm.ac.in', 'Cert super', 1, 'e2600000-0000-4000-8000-000000000098'),
- ('99f1260006@ds.study.iitm.ac.in', 'Devi Roster', 1, 'e2600000-0000-4000-8000-000000000098');
+ ('99f1260006@ds.study.iitm.ac.in', 'Devi Roster', 1, 'e2600000-0000-4000-8000-000000000098'),
+ ('99f1260007@ds.study.iitm.ac.in', 'Esha Roster', 1, 'e2600000-0000-4000-8000-000000000098');
 insert into auth.users(id, email, aud, role, raw_app_meta_data)
 values ('e2600000-0000-4000-8000-000000000001', '99f1260001@ds.study.iitm.ac.in', 'authenticated', 'authenticated', '{"provider":"google"}'::jsonb);
 insert into public.super_admin_allowlist(user_id, label) values ('e2600000-0000-4000-8000-000000000001', 'Cert fixture Super Admin');
@@ -30,7 +31,7 @@ insert into fx values
  ('rows', '[{"email":" 99F1260003@ds.study.iitm.ac.in","placement":"first"},
             {"email":"99f1260004@ds.study.iitm.ac.in","placement":"custom","custom_title":" Best Voice ","team":"Tide"},
             {"email":"99f1260005@ds.study.iitm.ac.in","placement":"second"},
-            {"email":"99f1260006@ds.study.iitm.ac.in","placement":"third"},
+            {"email":"99f1260006@ds.study.iitm.ac.in","placement":"third","name":" Devi   Sheet "},
             {"email":"99f1269999@ds.study.iitm.ac.in"}]');
 create function pg_temp.states(p jsonb) returns text language sql as $$ select string_agg(r->>'state', ',' order by n) from jsonb_array_elements(p) with ordinality x(r, n) $$;
 
@@ -75,16 +76,18 @@ select matches((select code from codes where email like '99f1260003%' and kind =
 select is((select count(*)::int from codes where code is null), 2, 'Waiting certificates have no ID');
 select is((select count(*)::int from public.audit_log where action = 'certificates.award'), 2, 'Only runs that saved something are audited');
 
--- ── The student confirms a name ──
+-- ── A student whose record has no name ──
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e2600000-0000-4000-8000-000000000004","role":"authenticated"}';
-select is(public.list_my_awards()->0->>'code', null, 'The student sees the waiting certificate');
+select is(public.list_my_awards()->0->>'code', null, 'Without any name it waits');
 select is(public.get_certificate((select code from codes where email like '99f1260003%' and kind = 'winner')), null::jsonb, 'Nobody opens another student''s certificate');
-select lives_ok($$select public.confirm_my_certificate_name('Bina Printed')$$, 'A waiting certificate lets the student confirm a name');
-select isnt(public.list_my_awards()->0->>'code', null, 'Confirming issues it');
-select is(public.get_certificate(public.list_my_awards()->0->>'code')->>'name', 'Bina Printed', 'It prints the confirmed name');
-select is(public.get_certificate(public.list_my_awards()->0->>'code')->'signers'->0->>'name', 'Test Secretary', 'The Secretary signs first');
+select lives_ok($$select public.complete_my_profile('Bina Profile', 'Female')$$, 'They fill in their profile');
+select isnt(public.list_my_awards()->0->>'code', null, 'The next visit issues it');
+select is(public.list_my_awards()->0->>'name', 'Bina Profile', 'With the name on their record');
+select is(public.list_my_awards()->0->'signers'->0->>'name', 'Test Secretary', 'The Secretary signs first');
+select is(public.get_certificate(public.list_my_awards()->0->>'code')->>'name', 'Bina Profile', 'The printable page agrees');
 select is(public.list_my_awards()->0->>'custom_title', 'Best Voice', 'The custom title is trimmed');
+select throws_ok($$select public.confirm_my_certificate_name('Someone Else')$$, 'PT409', null, 'There is no name to confirm');
 
 -- ── First sign-in from the roster ──
 reset role;
@@ -92,11 +95,8 @@ insert into auth.users(id, email, aud, role, raw_app_meta_data)
 values ('e2600000-0000-4000-8000-000000000006', '99f1260006@ds.study.iitm.ac.in', 'authenticated', 'authenticated', '{"provider":"google"}'::jsonb);
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e2600000-0000-4000-8000-000000000006","role":"authenticated"}';
-select is(jsonb_array_length(public.list_my_awards()), 1, 'The certificate is there at the first sign-in');
-select lives_ok($$select public.confirm_my_certificate_name('Devi Printed')$$, 'They confirm a name');
-select isnt(public.list_my_awards()->0->>'code', null, 'And it is issued');
-set local request.jwt.claims = '{"sub":"e2600000-0000-4000-8000-000000000002","role":"authenticated"}';
-select throws_ok($$select public.confirm_my_certificate_name('No Award')$$, 'PT409', null, 'Without a certificate there is no name to confirm');
+select isnt(public.list_my_awards()->0->>'code', null, 'The first visit issues the certificate');
+select is(public.list_my_awards()->0->>'name', 'Devi Sheet', 'With the name from the list, tidied');
 
 -- ── A new council does not change what was issued ──
 reset role;

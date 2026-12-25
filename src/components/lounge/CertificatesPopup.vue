@@ -1,25 +1,30 @@
 <!--
   My certificates: a grid of the member's certificates; tap one to see it full size in the
-  same pop-up with Download and a Verify link, then Back to the grid. The name printed on
-  them is locked here; a change is a request to the council (spec 002, Open).
-  Opened from the profile menu (grid), from Events or from the "waiting" strip (straight to one
-  certificate). Minis are printed artefacts: cream paper in both themes. A community certificate
-  (`award`) has its ID in `code` and is drawn by IssuedSheet; the older ones are images.
+  same pop-up with Download and a Verify link, then Back to the grid.
+  Opened from the profile menu (grid) or from Events (straight to one certificate). A community
+  certificate (`award`) is drawn by CertificateSheet in both places, and its Download saves the PDF
+  at once. The older event ones are images with an HTML mini; their printed name is locked here, and
+  a change is a request to the council (spec 002, Open).
 -->
 <template>
   <LoungeDialog ref="dlg" class="ld-wide" labelledby="cp-h" @close="emit('close')">
-    <div class="cp">
+    <div class="cp" data-cert>
       <template v-if="!current">
         <p class="gp-kicker">Your profile</p>
         <h2 id="cp-h" ref="headEl" class="ed-h" tabindex="-1">
           My certificates <span class="gp-badge cp-n">{{ certificates.length }}</span>
         </h2>
-        <p class="cp-sub">
-          Certificates you earned at events. If one is waiting, confirm the name to print on it.
-        </p>
+        <p class="cp-sub">Certificates you earned at events. Tap one to see it full size.</p>
         <ul v-if="certificates.length" class="cp-grid">
-          <li v-for="c in certificates" :key="c.id">
+          <li v-for="c in certificates" :key="c.id" data-cert>
+            <template v-if="c.code">
+              <button type="button" class="cp-sheet" :data-id="c.id" @click="show(c.id)">
+                <CertificateSheet v-bind="sheetProps(c.facts)" />
+              </button>
+              <DownloadPdf class="gp-btn is-ghost" :award="c.facts" />
+            </template>
             <button
+              v-else
               type="button"
               class="mini"
               :class="commOf(c.event).cls"
@@ -37,9 +42,7 @@
               <span class="mini-meta">
                 <span class="mini-comm">{{ commOf(c.event).label }}</span> · {{ longDate(c.event) }}
               </span>
-              <span class="mini-id tnum">{{
-                c.award ? c.code || 'Waiting for your name' : c.id
-              }}</span>
+              <span class="mini-id tnum">{{ c.award ? 'Needs your name' : c.id }}</span>
             </button>
           </li>
         </ul>
@@ -63,15 +66,19 @@
           <span class="tnum">{{ current.award ? current.code || current.award : current.id }}</span>
         </p>
         <h2 id="cp-h" class="ed-h">{{ current.event.name }}</h2>
-        <div v-if="needsConfirm" class="cp-noname gp-inset">
+        <div v-if="current.award && !current.code" class="cp-noname gp-inset">
           <p>
-            {{
-              current.award
-                ? `Your ${current.award} certificate is ready.`
-                : 'This event released a certificate.'
-            }}
-            Confirm the name that prints. It stays locked after that; Lounge name edits do not
-            change it.
+            Your {{ current.award }} certificate is waiting for a name to print. Add your full name
+            in Edit profile and it appears here.
+          </p>
+        </div>
+        <div v-else-if="current.award" class="cp-cert">
+          <CertificateSheet v-bind="sheetProps(current.facts)" />
+        </div>
+        <div v-else-if="needsConfirm" class="cp-noname gp-inset">
+          <p>
+            This event released a certificate. Confirm the name that prints. It stays locked after
+            that; Lounge name edits do not change it.
           </p>
           <form class="evd-form" @submit.prevent="confirmName">
             <label>
@@ -86,9 +93,6 @@
         </div>
         <div v-else-if="!printed" class="cp-noname gp-inset">
           <p>No printed name is stored yet. It is asked when a released certificate needs one.</p>
-        </div>
-        <div v-else-if="current.award" class="cp-cert">
-          <IssuedSheet :code="current.code" />
         </div>
         <div v-else class="cp-cert" :class="{ ready: url }">
           <img
@@ -105,7 +109,7 @@
           <p v-else class="cp-cooking">Pressing the seal…</p>
         </div>
 
-        <p v-if="printed && !needsConfirm" class="cp-name">
+        <p v-if="printed" class="cp-name">
           <span
             >Printed name <b>{{ printed }}</b></span
           >
@@ -129,10 +133,8 @@
           </button>
         </form>
 
-        <div v-if="printed && !needsConfirm" class="reg-acts">
-          <a v-if="current.award" class="gp-btn is-big" :href="`#/certificate/${current.code}`">
-            Open to save as PDF
-          </a>
+        <div v-if="current.code || printed" class="reg-acts">
+          <DownloadPdf v-if="current.award" class="gp-btn is-big" :award="current.facts" />
           <a
             v-else
             class="gp-btn is-big"
@@ -155,7 +157,7 @@
             Verify link <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <p v-if="!needsConfirm" class="cp-verify">
+        <p v-if="current.code || !current.award" class="cp-verify">
           Anyone can check this certificate at <span class="tnum">{{ verifyText }}</span>
         </p>
       </template>
@@ -166,10 +168,11 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import CREST from '../../assets/crest.webp';
+import DownloadPdf from '../certificates/DownloadPdf.vue';
 import LoungeDialog from './LoungeDialog.vue';
 import { renderCertificate, renderOnTemplate } from './cert.js';
 import { errorText } from '../../lib/auth.js';
-import { verifyUrl } from '../../lib/certificate.js';
+import { sheetProps, verifyUrl } from '../../lib/certificate.js';
 import { certificates, commKey, commOf, longDate, verifyHref } from './events.js';
 import { member } from './fixtures.js';
 import { askCertNameChange, confirmPrintedName } from './session.js';
@@ -178,8 +181,8 @@ import { certName, preferredName } from './state.js';
 const props = defineProps({ start: { type: String, default: '' } });
 const emit = defineEmits(['close']);
 
-// The certificate art loads only when one is opened.
-const IssuedSheet = defineAsyncComponent(() => import('../certificates/IssuedSheet.vue'));
+// The certificate art is large, so only members who have one load it.
+const CertificateSheet = defineAsyncComponent(() => import('../certificates/CertificateSheet.vue'));
 
 const SEAL = new URL('./art/prop-seal.webp', import.meta.url).href;
 const dlg = ref(null);
@@ -190,7 +193,7 @@ const current = computed(() => certificates.value.find((c) => c.id === currentId
 const url = ref('');
 const drawError = ref(false);
 const asked = ref(false);
-const nameDraft = ref(certName.value || preferredName.value || member.full_name || '');
+const nameDraft = ref(preferredName.value || member.full_name || '');
 const nameBusy = ref(false);
 const nameError = ref('');
 const changeName = ref('');
@@ -198,13 +201,16 @@ const changeReason = ref('');
 const changeBusy = ref(false);
 const changeError = ref('');
 const changeSent = ref(false);
-const printed = computed(() => current.value?.certificate_name || certName.value);
-const needsConfirm = computed(() => {
-  const c = current.value;
-  if (!c) return false;
-  if (c.award) return !c.code;
-  return !printed.value && !!(c.event?.needs_certificate_name || c.needs_certificate_name);
-});
+// The older event certificates only.
+const printed = computed(() =>
+  current.value?.award ? '' : current.value?.certificate_name || certName.value
+);
+const needsConfirm = computed(
+  () =>
+    !!current.value &&
+    !printed.value &&
+    !!(current.value.event?.needs_certificate_name || current.value.needs_certificate_name)
+);
 const publicId = computed(() => current.value?.code || current.value?.id);
 const verifyText = computed(() => verifyUrl(publicId.value).replace('https://', ''));
 
@@ -241,7 +247,7 @@ watch(
   [current, printed],
   ([c, name]) => {
     asked.value = false;
-    if (c && name && !c.award) draw(c);
+    if (c && name) draw(c);
     else {
       ++token;
       url.value = '';

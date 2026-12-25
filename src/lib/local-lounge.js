@@ -423,18 +423,17 @@ const awardState = (a) =>
         ? 'needs_name'
         : 'waiting_login';
 function issueWaiting() {
-  if (!state.profile.certificate_name) return;
   for (const a of myAwards().filter((x) => !x.code))
     Object.assign(a, {
       code: `SH26-${String(state.awards.indexOf(a) + 1).padStart(6, '0')}`,
       issued_at: new Date().toISOString(),
-      name: state.profile.certificate_name,
+      name: a.name || state.profile.full_name,
     });
 }
 function giveAwards({ p_batch: batch, p_rows: rows, p_check_only: checkOnly }) {
   return rows.map((row) => {
     const mine = row.email === state.profile.email;
-    const name = mine ? state.profile.full_name : null;
+    const name = row.name ?? (mine ? state.profile.full_name : null);
     const answer = (result) => ({ email: row.email, name, state: result });
     if (row.email.startsWith('unknown')) return answer('not_on_list');
     const same = (a) =>
@@ -448,8 +447,7 @@ function giveAwards({ p_batch: batch, p_rows: rows, p_check_only: checkOnly }) {
       state.awards.push({ ...batch, ...row, id, name, awarded_at: new Date().toISOString() });
       issueWaiting();
     }
-    if (!mine) return answer('waiting_login');
-    return answer(state.profile.certificate_name ? 'issued' : 'needs_name');
+    return answer(mine ? 'issued' : 'waiting_login');
   });
 }
 function verifyAward(code) {
@@ -816,11 +814,11 @@ export const localSupabase = {
         if (state.profile.certificate_name_confirmed_at) return fail('certificate name locked');
         state.profile.certificate_name = args.p_name;
         state.profile.certificate_name_confirmed_at = new Date().toISOString();
-        issueWaiting();
         value = args.p_name;
         break;
       case 'list_my_awards':
-        return ok(myAwards().map((a) => ({ ...a, cancelled_at: undefined })));
+        value = await localSigners();
+        return ok(myAwards().map((a) => ({ ...a, signers: a.placement ? value : [] })));
       case 'get_certificate': {
         const award = state.awards.find((a) => a.code === args.p_code && !a.cancelled_at);
         const allowed = award && (localRole === 'super_admin' || myAwards().includes(award));

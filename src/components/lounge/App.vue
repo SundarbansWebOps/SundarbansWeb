@@ -12,7 +12,6 @@
     @notices="openNotices"
     @profile="profileOpen = true"
     @edit="editOpen = true"
-    @certs="openCert"
   />
   <main v-if="showHome" id="main">
     <LoungeHome

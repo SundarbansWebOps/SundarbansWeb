@@ -54,12 +54,6 @@ const routes = [
     component: () => import('../pages/CertificatePage.vue'),
     meta: { member: true },
   },
-  {
-    path: '/certificate/:code',
-    name: 'IssuedCertificate',
-    component: () => import('../pages/IssuedCertificatePage.vue'),
-    meta: { member: true },
-  },
   // The admin lounge: Regional Coordinators, Heads/Co-Heads and Super Admins.
   {
     path: '/admin',

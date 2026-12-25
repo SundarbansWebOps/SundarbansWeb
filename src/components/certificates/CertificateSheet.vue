@@ -1,7 +1,7 @@
 <!--
   One certificate, A4 landscape, drawn in millimetres. The community entry picks the art and ink,
   `kind` picks the Winner or Participation composition, and everything else is event data.
-  Type, rules, art and QR stay vector, so printing to PDF keeps them sharp at any size.
+  download.js repaints it for the PDF: a new kind of element or effect here needs support there.
 -->
 <template>
   <svg
@@ -236,8 +236,7 @@ const nameEnd = computed(
   width: 100%;
   height: auto;
   font-family: var(--font);
-  print-color-adjust: exact;
-  -webkit-print-color-adjust: exact;
+  text-rendering: geometricPrecision; /* the same letter spacing as a thumbnail and as a PDF */
 }
 .paper {
   fill: var(--c-paper);

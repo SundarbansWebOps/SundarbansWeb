@@ -1,7 +1,7 @@
 <!-- Dev only: fill the certificate templates with sample data and save them as a PDF. -->
 <template>
-  <main class="wrap">
-    <header class="head rise no-print" style="--i: 0">
+  <main class="wrap" data-cert>
+    <header class="head rise" style="--i: 0">
       <h1>Certificate templates</h1>
       <p class="sub">
         Change any field and the certificate redraws. Without the private signature files, the
@@ -9,7 +9,7 @@
       </p>
     </header>
 
-    <form class="fields no-print" @submit.prevent="print">
+    <form class="fields" @submit.prevent>
       <label>
         <span>Community</span>
         <select v-model="form.communityId">
@@ -54,17 +54,18 @@
         <span>Event date</span>
         <input v-model="form.date" type="text" maxlength="60" />
       </label>
-      <button type="submit" class="go">Save as PDF</button>
+      <DownloadPdf class="go" :award="award" />
     </form>
 
-    <PrintableSheet v-bind="form" :signers="signers" issued="24 December 2026" />
+    <CertificateSheet v-bind="form" :signers="signers" issued="24 December 2026" />
   </main>
 </template>
 
 <script setup>
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
 import { useRoute } from 'vue-router';
-import PrintableSheet from '../components/certificates/PrintableSheet.vue';
+import CertificateSheet from '../components/certificates/CertificateSheet.vue';
+import DownloadPdf from '../components/certificates/DownloadPdf.vue';
 import { CERTIFICATE_COMMUNITIES } from '../components/certificates/communities.js';
 
 // The address can preset any field, e.g. ?kind=participation&recipient=Asha.
@@ -112,7 +113,13 @@ for (const signer of signers) {
   image.src = `/scratch/certificate-signatures/${signer.file}`;
 }
 
-const print = () => window.print();
+// The same facts as an award row, for the file's name.
+const award = computed(() => ({
+  name: form.recipient,
+  event_name: form.event,
+  placement: form.kind === 'winner' ? form.placement : null,
+  custom_title: form.customTitle,
+}));
 </script>
 
 <style scoped>
@@ -161,6 +168,10 @@ select {
   font-size: 15px;
 }
 .go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 42px;
   padding: 8px 18px;
   border: 0;

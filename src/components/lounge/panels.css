@@ -563,7 +563,30 @@
   list-style: none;
 }
 
-/* A small certificate in HTML: a printed artefact, the same cream paper, band and
+/* A community certificate: the certificate itself, drawn small, with its own Download. */
+:where(html.lounge-active) .cp-sheet {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 0;
+  border: 2px solid var(--print-ink);
+  border-radius: 4px;
+  background: var(--print);
+  box-shadow: 0 3px 0 var(--under);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform var(--t-hover, 200ms) var(--ease-out);
+}
+
+:where(html.lounge-active) .cp-sheet:hover {
+  transform: translateY(-2px);
+}
+
+:where(html.lounge-active) .cp-sheet + .gp-btn {
+  width: 100%;
+}
+
+/* An older event certificate, small, in HTML: a printed artefact, the same cream paper, band and
    keylines as the real one in both themes. */
 :where(html.lounge-active) .mini {
   position: relative;
