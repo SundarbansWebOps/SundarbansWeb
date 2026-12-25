@@ -27,8 +27,8 @@
       <text v-if="mark" class="digit" x="40.8" y="106"
         >{{ mark }}<tspan class="suffix" dx="0.4" dy="-11.8">{{ suffix }}</tspan></text
       >
-      <svg v-else x="31.3" y="80" width="19" height="19.9" :viewBox="community.emblem.viewBox">
-        <path :d="community.emblem.d" :transform="community.emblem.transform" />
+      <svg v-else x="31.3" y="80" width="19" height="19.9" :viewBox="community.emblems[5].viewBox">
+        <path :d="community.emblems[5].d" :transform="community.emblems[5].transform" />
       </svg>
       <text
         v-for="(line, i) in title.lines"

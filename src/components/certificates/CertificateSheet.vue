@@ -13,7 +13,6 @@
     :style="{
       '--c-comm': community.ink,
       '--c-award': community.award,
-      '--c-ground': community.ground,
     }"
   >
     <rect class="paper" width="297" height="210" />
@@ -58,18 +57,26 @@
         </svg>
       </g>
     </g>
-    <!-- Participation: one ink drawing between two borders, like the ends of a sari. -->
+    <!-- Participation: river lines and a slim strip of what the community does. -->
     <g v-else>
-      <rect class="frame" x="7" y="7" width="283" height="196" />
-      <rect class="wash" x="12" y="12" width="68" height="186" />
-      <svg x="14" y="55" width="64" height="100" :viewBox="community.figure.viewBox">
-        <path class="figure" :d="community.figure.d" :transform="community.figure.transform" />
+      <svg x="53" y="12" width="232" height="186" viewBox="53 12 232 186">
+        <path class="currents" :d="CURRENTS" />
       </svg>
-      <g v-for="t in ['translate(12 16)', 'translate(12 194) scale(1 -1)']" :key="t" :transform="t">
-        <path class="lace" :d="community.border.lines" />
-        <path class="lace-dot" :d="community.border.dots" />
-        <path class="lace" d="M 0 -1 H 68 M 0 21 H 68" />
-      </g>
+      <rect class="frame" x="7" y="7" width="283" height="196" />
+      <rect class="frame-in" x="8.7" y="8.7" width="279.6" height="192.6" />
+      <rect class="strip-ground" x="12" y="12" width="36" height="186" />
+      <rect class="strip-rule" x="13.3" y="13.3" width="33.4" height="183.4" />
+      <svg
+        v-for="(e, i) in community.emblems"
+        :key="i"
+        x="16"
+        :y="16.6 + i * 29.6"
+        width="28"
+        height="28"
+        :viewBox="e.viewBox"
+      >
+        <path class="emblem" :d="e.d" :transform="e.transform" />
+      </svg>
     </g>
 
     <g class="masthead" :transform="`translate(${at.x} ${at.masthead}) scale(${at.scale})`">
@@ -151,7 +158,7 @@ import { computed } from 'vue';
 import crest from './art/crest.webp';
 import TrophyPanel from './TrophyPanel.vue';
 import { ACHIEVEMENT, TIGER } from './communities.js';
-import { FRAME } from './texture.js';
+import { CURRENTS, FRAME } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
 const props = defineProps({
@@ -190,7 +197,7 @@ const LAYOUT = {
     },
   },
   participation: {
-    x: 94,
+    x: 62,
     right: 283,
     masthead: 19,
     scale: 1,
@@ -202,9 +209,9 @@ const LAYOUT = {
     leading: 7.4,
     verify: 161.2,
     text: {
-      heading: { width: 189, max: 13, min: 0, weight: 700 },
-      name: { width: 189, max: 18.5, min: 12.5, twoLineMax: 13, weight: 650 },
-      citation: { width: 180, size: 5.6 },
+      heading: { width: 221, max: 16, min: 0, weight: 700 },
+      name: { width: 221, max: 20, min: 13, twoLineMax: 13, weight: 650 },
+      citation: { width: 200, size: 5.6 },
     },
   },
 };
@@ -224,7 +231,6 @@ const nameEnd = computed(
   --c-soft: color-mix(in srgb, var(--on-mari) 74%, white);
   --c-deep: color-mix(in srgb, var(--c-award) 77%, black);
   --c-paper: color-mix(in srgb, var(--mari) 7%, white);
-  --c-wash: color-mix(in srgb, var(--c-comm) 13%, var(--c-ground));
   display: block;
   width: 100%;
   height: auto;
@@ -241,10 +247,6 @@ const nameEnd = computed(
   fill: none;
 }
 .frame {
-  stroke: var(--c-comm);
-  stroke-width: 0.35;
-}
-.winner .frame {
   stroke: var(--c-deep);
   stroke-width: 0.9;
 }
@@ -274,17 +276,21 @@ const nameEnd = computed(
   stroke: var(--c-ink);
   stroke-width: 0.2;
 }
-.wash {
-  fill: var(--c-wash);
-}
-.figure,
-.lace-dot {
-  fill: var(--c-comm);
-}
-.lace {
+.currents {
   fill: none;
-  stroke: var(--c-comm);
-  stroke-width: 0.35;
+  stroke: color-mix(in srgb, var(--mari) 21%, var(--c-paper));
+  stroke-width: 0.18;
+}
+.strip-ground {
+  fill: var(--c-deep);
+}
+.strip-rule {
+  fill: none;
+  stroke: var(--mari);
+  stroke-width: 0.5;
+}
+.emblem {
+  fill: var(--c-paper);
 }
 .house {
   fill: var(--c-ink);
@@ -314,7 +320,7 @@ const nameEnd = computed(
   font-weight: 500;
 }
 .award {
-  fill: var(--c-comm);
+  fill: var(--c-award);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
