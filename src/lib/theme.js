@@ -43,6 +43,25 @@ export function setTheme(t) {
   }
 }
 
+// For a scene that changes the theme by itself for a moment (the Lounge's New Year show). Call it
+// before the change; the function it returns puts back what the reader had saved.
+export function holdTheme() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(KEY);
+  } catch {
+    /* nothing to keep */
+  }
+  return () => {
+    try {
+      if (saved === null) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, saved);
+    } catch {
+      /* storage blocked */
+    }
+  };
+}
+
 export function toggleTheme(event) {
   const next = theme.value === 'dark' ? 'light' : 'dark';
   const root = document.documentElement;

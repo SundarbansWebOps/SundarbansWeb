@@ -38,7 +38,7 @@
         <div ref="boatEl" class="h-boat">
           <div class="h-boat-in">
             <RiverBoat tappable :lamp-delay="lampDelay" :catch-lamp="loadEntry === 'name'"
-              ><XmasTrim v-if="XmasTrim" kind="boat"
+              ><XmasTrim v-if="XmasTrim" kind="boat" /><NewYearGift v-if="NewYearGift"
             /></RiverBoat>
           </div>
         </div>
@@ -47,6 +47,14 @@
       </div>
 
       <DiwaliLayer v-if="DiwaliLayer" :phone="phone" :delay="festiveDelay" :visible="heroOn" />
+
+      <NewYearNight v-if="NewYearNight" :phone="phone" />
+      <NewYearLayer
+        v-if="NewYearLayer"
+        :phone="phone"
+        :delay="festiveDelay"
+        @lantern="lit = $event"
+      />
 
       <h1 class="visually-hidden">{{ name ? `Lounge of ${name}` : 'Your Lounge' }}</h1>
 
@@ -105,7 +113,7 @@ import NameBeacon from './home/NameBeacon.vue';
 import RecruitmentBoard from './home/RecruitmentBoard.vue';
 import RiverBoat from './home/RiverBoat.vue';
 import { PLATE } from './home/art.js';
-import { christmasOn, diwaliOn } from './home/festival.js';
+import { christmasOn, diwaliOn, newYearOn } from './home/festival.js';
 import { animate, motionHeld, motionTimeout, onScreen, reduced, vLoop } from './home/motion.js';
 import { groupsSection, recruitmentSection } from './session.js';
 import { nameFlight, openNameCard, shownName } from './state.js';
@@ -128,13 +136,19 @@ const name = computed(() => shownName.value);
 const DiwaliLayer = diwaliOn()
   ? defineAsyncComponent(() => import('./home/DiwaliLayer.vue'))
   : null;
-/* Christmas (20 to 28 Dec): the sky and river layer plus the trim on the lantern or kite, the
+/* Christmas (20 to 27 Dec): the sky and river layer plus the trim on the lantern or kite, the
    boat and the mangrove, fetched only inside the window. */
 const christmas = christmasOn();
 const ChristmasLayer = christmas
   ? defineAsyncComponent(() => import('./home/ChristmasLayer.vue'))
   : null;
 const XmasTrim = christmas ? defineAsyncComponent(() => import('./home/XmasTrim.vue')) : null;
+/* New Year (28 Dec to 15 Jan): a gift on the boat, the greeting it opens into, and fireworks
+   by night. */
+const newYear = newYearOn();
+const NewYearGift = newYear ? defineAsyncComponent(() => import('./home/NewYearGift.vue')) : null;
+const NewYearLayer = newYear ? defineAsyncComponent(() => import('./home/NewYearLayer.vue')) : null;
+const NewYearNight = newYear ? defineAsyncComponent(() => import('./home/NewYearNight.vue')) : null;
 const heroOn = () => onScreen(heroEl.value);
 
 /* ---------- Geometry: the plate box, horizon and sun/moon, as px CSS variables ---------- */
@@ -151,7 +165,7 @@ function measure() {
   const ph = pw / 1.5;
   const ox = (hw - pw) / 2;
   const hz = ph * PLATE.horizon;
-  /* Desktop: the moon sits on the plate's painted moon. Phone: top right of the screen. */
+  /* Desktop: the moon hangs in the clear sky the plate leaves for it. Phone: top right of the screen. */
   const ss = phone.value ? 74 : Math.min(150, PLATE.moon.w * pw);
   const sx = phone.value ? hw - 18 - ss / 2 : ox + PLATE.moon.x * pw;
   const sy = phone.value ? 20 + ss / 2 : PLATE.moon.y * ph;
