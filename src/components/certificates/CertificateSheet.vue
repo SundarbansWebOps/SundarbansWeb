@@ -1,12 +1,12 @@
 <!--
   One certificate, A4 landscape, drawn in millimetres. The community entry picks the art and ink,
   `kind` picks the Winner or Participation composition, and everything else is event data.
-  Type, rules, seal and QR stay vector, so printing to PDF keeps them sharp at any size.
+  Type, rules, art and QR stay vector, so printing to PDF keeps them sharp at any size.
 -->
 <template>
   <svg
     class="sheet"
-    :class="[kind, { trophy }]"
+    :class="kind"
     viewBox="0 0 297 210"
     role="img"
     :aria-label="label"
@@ -16,69 +16,51 @@
       '--c-ground': community.ground,
     }"
   >
-    <defs>
-      <clipPath :id="`${uid}-field`">
-        <rect :x="at.field[0]" y="12" :width="at.field[1]" height="186" />
-      </clipPath>
-    </defs>
-
     <rect class="paper" width="297" height="210" />
-    <path class="currents" :d="CURRENTS" :clip-path="`url(#${uid}-field)`" />
-    <g v-if="trophy">
+    <!-- Winner: an engine-turned frame and the podium panel. -->
+    <g v-if="winner">
       <TrophyPanel
-        transform="translate(216.5 12.25)"
+        transform="translate(202 13.4)"
         :community="community"
         :mark="rank.mark"
         :suffix="rank.suffix"
         :title="plaque"
+        :event="spine"
         :tone="placement"
       />
-      <g v-for="t in ['translate(12.5 7)', 'translate(12.5 197.5)']" :key="t" :transform="t">
-        <path class="braid" :d="community.frame.across.lines" />
-        <path class="braid-dot" :d="community.frame.across.dots" />
-      </g>
-      <g
-        v-for="t in ['translate(12.5 12.5) rotate(90)', 'translate(290 12.5) rotate(90)']"
-        :key="t"
-        :transform="t"
+      <svg
+        v-for="y in [7.4, 196.6]"
+        :key="y"
+        x="13.4"
+        :y="y"
+        :width="FRAME.across.length"
+        height="6"
       >
-        <path class="braid" :d="community.frame.down.lines" />
-        <path class="braid-dot" :d="community.frame.down.dots" />
+        <path class="weave gold" :d="FRAME.across.gold" />
+        <path class="weave" :d="FRAME.across.ink" />
+      </svg>
+      <g v-for="x in [13.4, 289.6]" :key="x" :transform="`translate(${x} 13.4) rotate(90)`">
+        <svg :width="FRAME.down.length" height="6">
+          <path class="weave gold" :d="FRAME.down.gold" />
+          <path class="weave" :d="FRAME.down.ink" />
+        </svg>
       </g>
-      <rect class="frame-in" x="12.5" y="12.5" width="272" height="185" />
+      <rect class="frame-in" x="13.4" y="13.4" width="270.2" height="183.2" />
+      <rect class="frame" x="7" y="7" width="283" height="196" />
       <g
-        v-for="t in ['7 7', '284.5 7', '7 197.5', '284.5 197.5']"
+        v-for="t in ['6.6 6.6', '283.6 6.6', '6.6 196.6', '283.6 196.6']"
         :key="t"
         :transform="`translate(${t})`"
       >
-        <rect class="corner" width="5.5" height="5.5" />
-        <path class="corner-mark" :d="community.frame.corner" />
+        <rect class="corner" width="6.8" height="6.8" />
+        <svg x="1.9" y="0.95" width="3" height="4.9" :viewBox="TIGER.viewBox">
+          <path class="corner-mark" :d="TIGER.d" :transform="TIGER.transform" />
+        </svg>
       </g>
     </g>
-    <rect class="frame" x="7" y="7" width="283" height="196" />
-    <rect v-if="medal" class="frame-in" x="8.7" y="8.7" width="279.6" height="192.6" />
-
-    <!-- The house tiger is the Winner's alone; Participation has its drawing. -->
-    <image v-if="medal" :href="tiger" x="128" y="20" width="104" height="168" />
-
-    <!-- Winner: a slim strip of what the community does. -->
-    <g v-if="medal">
-      <rect class="strip-ground" x="12" y="12" width="36" height="186" />
-      <rect class="strip-rule" x="13.3" y="13.3" width="33.4" height="183.4" />
-      <svg
-        v-for="(e, i) in community.emblems"
-        :key="i"
-        x="16"
-        :y="16.6 + i * 29.6"
-        width="28"
-        height="28"
-        :viewBox="e.viewBox"
-      >
-        <path class="emblem" :d="e.d" :transform="e.transform" />
-      </svg>
-    </g>
     <!-- Participation: one ink drawing between two borders, like the ends of a sari. -->
-    <g v-else-if="!winner">
+    <g v-else>
+      <rect class="frame" x="7" y="7" width="283" height="196" />
       <rect class="wash" x="12" y="12" width="68" height="186" />
       <svg x="14" y="55" width="64" height="100" :viewBox="community.figure.viewBox">
         <path class="figure" :d="community.figure.d" :transform="community.figure.transform" />
@@ -90,78 +72,86 @@
       </g>
     </g>
 
-    <g class="masthead" :transform="`translate(0 ${at.drop})`">
-      <image :href="crest" :x="at.x" y="19" width="21" height="21" />
-      <text class="house" :x="at.x + 25.5" y="27.2">Sundarbans House</text>
-      <text class="degree" :x="at.x + 25.5" y="32.6">IIT Madras BS Degree</text>
-      <text class="community" :x="at.x + 25.5" y="38">{{ community.label }}</text>
+    <g class="masthead" :transform="`translate(${at.x} ${at.masthead}) scale(${at.scale})`">
+      <image :href="crest" width="21" height="21" />
+      <text class="house" x="25.5" y="8.2">Sundarbans House</text>
+      <text class="degree" x="25.5" y="13.6">IIT Madras BS Degree</text>
+      <text class="community" x="25.5" y="19">{{ community.label }}</text>
     </g>
 
-    <g v-if="medal" transform="translate(251 49)">
-      <CertificateSeal :legend="legend" :mark="rank.mark" :suffix="rank.suffix" :tone="placement" />
+    <g v-if="winner">
+      <svg :x="at.x - 0.4" y="55.7" width="168.6" height="15.6" :viewBox="ACHIEVEMENT.viewBox">
+        <path class="blackletter" :d="ACHIEVEMENT.d" :transform="ACHIEVEMENT.transform" />
+      </svg>
+      <path class="rule-thick" :d="`M ${at.x} 79.6 H ${at.right}`" />
+      <path class="rule-thin" :d="`M ${at.x} 80.9 H ${at.right}`" />
     </g>
-
-    <text v-if="winner" class="kicker" :x="at.x" y="62">Certificate of Achievement</text>
-    <text class="award" :x="at.x - 0.6" y="78" :font-size="heading.size">
+    <text v-else class="award" :x="at.x - 0.6" y="78" :font-size="heading.size">
       {{ heading.lines[0] }}
     </text>
-    <text class="kicker" :x="at.x" y="92">{{ winner ? 'Awarded to' : 'Presented to' }}</text>
+    <text class="kicker" :x="at.x" :y="at.kicker" :font-size="at.small">
+      {{ winner ? 'Awarded to' : 'Presented to' }}
+    </text>
 
     <text
       v-for="(line, i) in name.lines"
       :key="i"
       class="name"
       :x="at.x - 1"
-      :y="NAME_TOP + name.size * (0.74 + i * 0.98)"
+      :y="at.name + name.size * (0.74 + i * 0.98)"
       :font-size="name.size"
     >
       {{ line }}
     </text>
-    <path class="name-rule" :d="`M ${at.x} ${ruleY} H ${at.right}`" />
+    <path v-if="!winner" class="name-rule" :d="`M ${at.x} ${nameEnd + 6.5} H ${at.right}`" />
 
     <text
       v-for="(line, i) in citation"
       :key="i"
       class="citation"
       :x="at.x"
-      :y="ruleY + 10 + i * 7.4"
+      :y="nameEnd + at.lead + i * at.leading"
+      :font-size="at.text.citation.size"
     >
       <tspan v-for="(run, j) in line" :key="j" :font-weight="run.weight">
         {{ (j ? '\u00a0' : '') + run.text }}
       </tspan>
     </text>
 
-    <g v-for="(s, i) in signers" :key="i" :transform="`translate(${at.x + i * at.signer} 0)`">
+    <!-- Only the house Secretaries' signatures are official, and only a Winner carries them. -->
+    <g
+      v-for="(s, i) in winner ? signers : []"
+      :key="i"
+      :transform="`translate(${at.x + i * 52} 0)`"
+    >
       <image
         v-if="s.signature"
         :href="s.signature"
-        y="158"
-        width="50"
-        height="19"
+        y="158.4"
+        width="46"
+        height="13.6"
         preserveAspectRatio="xMinYMax meet"
       />
-      <path class="sign-rule" :d="`M 0 178.5 H ${at.signer - 11}`" />
-      <text class="signer" y="184.3">{{ s.name }}</text>
-      <text class="role" y="189.2">{{ s.role }}</text>
+      <path class="sign-rule" d="M 0 173.9 H 46" />
+      <text class="signer" y="179.9">{{ s.name }}</text>
+      <text class="role" y="184.6">{{ s.role }}</text>
     </g>
 
-    <g class="verify" :transform="`translate(${at.right - 283} 0)`">
-      <rect class="paper" x="251" y="157.2" width="36" height="36" />
-      <path class="qr" :d="qr.path" :transform="`translate(255 161.2) scale(${28 / qr.size})`" />
-      <text class="scan" x="250" y="180.2" text-anchor="end">Scan to verify</text>
-      <text class="cert-id" x="250" y="184.7" text-anchor="end">{{ id }}</text>
-      <text class="scan" x="250" y="189.2" text-anchor="end">Issued {{ issued }}</text>
+    <g :transform="`translate(${at.right} ${at.verify}) scale(${at.verifyScale})`">
+      <path class="qr" :d="qr.path" :transform="`translate(-28 0) scale(${28 / qr.size})`" />
+      <text class="scan" x="-33" y="19" text-anchor="end">Scan to verify</text>
+      <text class="cert-id" x="-33" y="23.5" text-anchor="end">{{ id }}</text>
+      <text class="scan" x="-33" y="28" text-anchor="end">Issued {{ issued }}</text>
     </g>
   </svg>
 </template>
 
 <script setup>
-import { computed, useId } from 'vue';
+import { computed } from 'vue';
 import crest from './art/crest.webp';
-import tiger from './art/tiger-mark.svg';
-import CertificateSeal from './CertificateSeal.vue';
 import TrophyPanel from './TrophyPanel.vue';
-import { CURRENTS } from './texture.js';
+import { ACHIEVEMENT, TIGER } from './communities.js';
+import { FRAME } from './texture.js';
 import { useCertificate } from './useCertificate.js';
 
 const props = defineProps({
@@ -175,44 +165,42 @@ const props = defineProps({
   date: { type: String, required: true },
   issued: { type: String, required: true },
   id: { type: String, required: true },
-  signers: { type: Array, default: () => [] }, // { name, role, signature: image URL }
+  signers: { type: Array, default: () => [] }, // { name, role, signature: image URL }: Deputy Secretary, Secretary
 });
 
-const uid = useId();
-const NAME_TOP = 95.5;
-
-// Each composition leaves the text column a different width. `drop` lowers the masthead.
+// Where each composition puts its text, in mm. `name` is the top of the recipient's name, `lead` the
+// drop from there to the citation, and `scale` and
+// `verifyScale` size the masthead and the QR block.
 const LAYOUT = {
   winner: {
-    x: 62,
-    field: [53, 232],
-    right: 283,
-    drop: 0,
-    signer: 66,
+    x: 24,
+    right: 191.6,
+    masthead: 24.8,
+    scale: 0.957,
+    verifyScale: 0.896,
+    kicker: 90,
+    small: 3.7,
+    name: 94.2,
+    lead: 13.4,
+    leading: 6.7,
+    verify: 160,
     text: {
-      heading: { width: 150, max: 16, min: 0, weight: 700 },
-      name: { width: 221, max: 20, min: 13, twoLineMax: 13, weight: 650 },
-      citation: { width: 200, size: 5.6 },
-    },
-  },
-  trophy: {
-    x: 25,
-    field: [12.5, 204],
-    right: 204,
-    drop: 3.5,
-    signer: 57,
-    text: {
-      heading: { width: 179, max: 19, min: 0, weight: 700 },
-      name: { width: 179, max: 20, min: 13, twoLineMax: 13, weight: 650 },
-      citation: { width: 179, size: 5.6 },
+      name: { width: 168, max: 18.7, min: 12.6, twoLineMax: 11.6, weight: 700 },
+      citation: { width: 160, size: 4.9 },
     },
   },
   participation: {
     x: 94,
-    field: [85, 200],
     right: 283,
-    drop: 0,
-    signer: 62,
+    masthead: 19,
+    scale: 1,
+    verifyScale: 1,
+    kicker: 92,
+    small: 5,
+    name: 95.5,
+    lead: 16.5,
+    leading: 7.4,
+    verify: 161.2,
     text: {
       heading: { width: 189, max: 13, min: 0, weight: 700 },
       name: { width: 189, max: 18.5, min: 12.5, twoLineMax: 13, weight: 650 },
@@ -220,14 +208,12 @@ const LAYOUT = {
     },
   },
 };
-const at = computed(() => LAYOUT[trophy.value ? 'trophy' : props.kind]);
-const { community, winner, rank, legend, heading, plaque, name, citation, qr, label } =
+const at = computed(() => LAYOUT[props.kind]);
+const { community, winner, rank, heading, plaque, spine, name, citation, qr, label } =
   useCertificate(props, () => at.value.text);
-// Winners are either the trophy layout or, until their community has a `frame`, strip and medal.
-const trophy = computed(() => winner.value && !!community.value.frame);
-const medal = computed(() => winner.value && !trophy.value);
-const ruleY = computed(
-  () => NAME_TOP + name.value.size * (0.74 + (name.value.lines.length - 1) * 0.98) + 6.5
+// The baseline of the name's last line.
+const nameEnd = computed(
+  () => at.value.name + name.value.size * (0.74 + (name.value.lines.length - 1) * 0.98)
 );
 </script>
 
@@ -251,7 +237,7 @@ const ruleY = computed(
 }
 .frame,
 .frame-in,
-.strip-rule {
+.weave {
   fill: none;
 }
 .frame {
@@ -260,41 +246,33 @@ const ruleY = computed(
 }
 .winner .frame {
   stroke: var(--c-deep);
-  stroke-width: 1.1;
+  stroke-width: 0.9;
 }
 .frame-in {
   stroke: var(--c-deep);
-  stroke-width: 0.25;
+  stroke-width: 0.35;
 }
-.braid {
-  fill: none;
-  stroke: var(--c-comm);
-  stroke-width: 0.4;
+.weave {
+  stroke: var(--c-deep);
+  stroke-width: 0.14;
 }
-.braid-dot,
-.corner {
+.gold {
+  stroke: var(--mari);
+}
+.corner,
+.blackletter {
   fill: var(--c-deep);
 }
 .corner-mark {
   fill: var(--mari);
 }
-.trophy .frame-in {
-  stroke-width: 0.5;
+.rule-thick {
+  stroke: var(--c-ink);
+  stroke-width: 0.75;
 }
-.currents {
-  fill: none;
-  stroke: color-mix(in srgb, var(--mari) 21%, var(--c-paper));
-  stroke-width: 0.18;
-}
-.strip-ground {
-  fill: var(--c-deep);
-}
-.strip-rule {
-  stroke: var(--mari);
-  stroke-width: 0.5;
-}
-.emblem {
-  fill: var(--c-paper);
+.rule-thin {
+  stroke: var(--c-ink);
+  stroke-width: 0.2;
 }
 .wash {
   fill: var(--c-wash);
@@ -324,23 +302,29 @@ const ruleY = computed(
   font-size: 4.2px;
   font-weight: 700;
 }
+.winner .house {
+  font-size: 5.8px;
+}
+.winner .degree,
+.winner .community {
+  font-size: 3.8px;
+}
 .kicker {
   fill: var(--c-soft);
-  font-size: 5px;
   font-weight: 500;
 }
 .award {
-  fill: var(--c-award);
+  fill: var(--c-comm);
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-.participation .award {
-  fill: var(--c-comm);
 }
 .name {
   fill: var(--c-ink);
   font-weight: 650;
   letter-spacing: -0.015em;
+}
+.winner .name {
+  font-weight: 700;
 }
 .name-rule {
   stroke: var(--c-comm);
@@ -348,7 +332,6 @@ const ruleY = computed(
 }
 .citation {
   fill: var(--c-ink);
-  font-size: 5.6px;
 }
 .sign-rule {
   stroke: var(--c-ink);
@@ -356,12 +339,12 @@ const ruleY = computed(
 }
 .signer {
   fill: var(--c-ink);
-  font-size: 4.4px;
+  font-size: 3.6px;
   font-weight: 700;
 }
 .role {
   fill: var(--c-soft);
-  font-size: 3.7px;
+  font-size: 2.85px;
   font-weight: 500;
 }
 .qr {

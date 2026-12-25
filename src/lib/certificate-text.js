@@ -63,3 +63,12 @@ export function wrapRuns(runs, { width, size }, measure) {
   if (line.length) lines.push(line);
   return lines;
 }
+
+/** The largest size, up to `max`, at which the text wraps inside a `width` x `height` box. */
+export function fitBox(text, { width, height, max, leading = 1.1, weight }, measure) {
+  for (let size = max; ; size *= 0.96) {
+    const lines = wrapRuns([{ text, weight }], { width, size }, measure).map(([run]) => run.text);
+    const widest = Math.max(0, ...lines.map((line) => measure(line, weight)));
+    if (widest * size <= width && lines.length * size * leading <= height) return { lines, size };
+  }
+}

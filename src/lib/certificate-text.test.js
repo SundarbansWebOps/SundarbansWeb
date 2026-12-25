@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitLines, wrapRuns } from './certificate-text.js';
+import { fitBox, fitLines, wrapRuns } from './certificate-text.js';
 
 // Every character is half as wide as the text is tall.
 const measure = (text) => text.length * 0.5;
@@ -41,4 +41,19 @@ test('runs wrap at words and keep their weights', () => {
     [{ text: 'for taking part in', weight: 450 }],
     [{ text: 'Rang Utsav', weight: 700 }],
   ]);
+});
+
+test('fitBox shrinks until the wrapped text fits the box both ways', () => {
+  const wide = (text) => text.length * 0.5;
+  assert.deepEqual(fitBox('Open Mic', { width: 50, height: 23, max: 7, weight: 700 }, wide), {
+    lines: ['Open Mic'],
+    size: 7,
+  });
+  const long = 'Sundarbans Inter-Region Classical and Contemporary Dance Championship 2026';
+  for (const text of [long, 'x'.repeat(120)]) {
+    const { lines, size } = fitBox(text, { width: 50, height: 23, max: 7, weight: 700 }, wide);
+    assert.equal(lines.join(' '), text);
+    assert.ok(lines.length * size * 1.1 <= 23);
+    assert.ok(Math.max(...lines.map(wide)) * size <= 50);
+  }
 });

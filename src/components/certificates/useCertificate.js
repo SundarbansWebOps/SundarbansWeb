@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { encode } from 'uqr';
 import { CERTIFICATE_COMMUNITIES } from './communities.js';
 import { PLACEMENTS, awardTitle, verifyUrl } from '../../lib/certificate.js';
-import { fitLines, wrapRuns } from '../../lib/certificate-text.js';
+import { fitBox, fitLines, wrapRuns } from '../../lib/certificate-text.js';
 
 /** `layout()` gives the text boxes in mm: { heading, name, citation }. */
 export function useCertificate(props, layout) {
@@ -11,7 +11,6 @@ export function useCertificate(props, layout) {
   const winner = computed(() => props.kind === 'winner');
   const rank = computed(() => PLACEMENTS[props.placement]);
   const title = computed(() => awardTitle(props));
-  const legend = computed(() => `${community.value.label} · Sundarbans House ·`.toUpperCase());
 
   // Widths come from the real typeface, so measure again once it has loaded.
   const fontReady = ref(0);
@@ -27,19 +26,16 @@ export function useCertificate(props, layout) {
   });
   const fitted = (text, box) => (void fontReady.value, fitLines(text, box, measure));
 
-  const heading = computed(() =>
-    fitted(winner.value ? title.value : 'Certificate of Participation', layout().heading)
+  const heading = computed(() => fitted('Certificate of Participation', layout().heading));
+  // The award and the event again, on the trophy's pillar.
+  const boxed = (text, box) => (
+    void fontReady.value,
+    fitBox(text, { ...box, weight: 700 }, measure)
   );
-  // The award again, wrapped to the trophy's pillar; one long word shrinks it.
-  const plaque = computed(() => {
-    void fontReady.value;
-    const box = { width: 29, size: 5.6 };
-    const lines = wrapRuns([{ text: title.value, weight: 700 }], box, measure).map(
-      ([run]) => run.text
-    );
-    const widest = Math.max(...lines.map((line) => measure(line, 700)));
-    return { lines, size: Math.min(box.size, box.width / widest) };
-  });
+  const plaque = computed(() =>
+    boxed(title.value, { width: 23.6, height: rank.value.mark ? 5 : 20, max: 4.1 })
+  );
+  const spine = computed(() => boxed(props.event, { width: 52, height: 23, max: 7 }));
   const name = computed(() => fitted(props.recipient, layout().name));
 
   // "Open Mic Night, with team X, held by the … on …."
@@ -91,5 +87,5 @@ export function useCertificate(props, layout) {
       : `Certificate of participation, ${props.event}: ${props.recipient}`
   );
 
-  return { community, winner, rank, title, legend, heading, plaque, name, citation, qr, label };
+  return { community, winner, rank, heading, plaque, spine, name, citation, qr, label };
 }

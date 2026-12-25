@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
+import { onBeforeUnmount, onMounted, reactive } from 'vue';
 import { useRoute } from 'vue-router';
 import CertificateSheet from '../components/certificates/CertificateSheet.vue';
 import { CERTIFICATE_COMMUNITIES } from '../components/certificates/communities.js';
@@ -82,19 +82,20 @@ for (const key of Object.keys(form)) if (typeof query[key] === 'string') form[ke
 // Scribbles, not anyone's signature.
 const scribble = (d) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 57"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 57" preserveAspectRatio="xMinYMax"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   )}`;
-const HEAD =
+const DEPUTY =
   'M8 44C18 12 30 4 31 14S14 48 22 44 38 24 42 28 36 44 44 40 54 24 58 28 54 42 62 38 72 14 78 10 70 44 78 40 90 26 96 30 92 42 104 36 124 28 142 32';
-const COHEAD =
+const SECRETARY =
   'M10 20C30 6 50 10 40 24S14 46 26 46 52 26 58 26 52 42 60 40 70 28 74 30 72 42 82 36 88 8 94 8 84 46 92 42 108 30 112 34 118 42 138 24M20 52C60 46 100 46 134 50';
-const signers = computed(() => {
-  const community = CERTIFICATE_COMMUNITIES[form.communityId].label;
-  return [
-    { name: 'Name of Head', role: `Head, ${community}`, signature: scribble(HEAD) },
-    { name: 'Name of Co-Head', role: `Co-Head, ${community}`, signature: scribble(COHEAD) },
-  ];
-});
+const signers = [
+  {
+    name: 'Name of DY SEC',
+    role: 'Deputy Secretary, Sundarbans House',
+    signature: scribble(DEPUTY),
+  },
+  { name: 'Name of SEC', role: 'Secretary, Sundarbans House', signature: scribble(SECRETARY) },
+];
 
 const print = () => window.print();
 
