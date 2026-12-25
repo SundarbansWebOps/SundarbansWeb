@@ -122,7 +122,10 @@ export async function downloadSheet(sheet, filename) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
-  await paint(canvas.getContext('2d', { alpha: false }), sheet);
+  // willReadFrequently asks for painting on the processor. On the graphics card (seen on AMD) Chrome
+  // leaves hairlines around filled shapes, which look like joins in the finished certificate.
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  await paint(ctx, sheet);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
   canvas.width = canvas.height = 0; // frees about 60 MB at once on phones
   if (!blob) throw new Error('This device could not make the PDF.');
