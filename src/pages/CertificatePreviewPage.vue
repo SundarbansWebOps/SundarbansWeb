@@ -3,7 +3,10 @@
   <main class="wrap">
     <header class="head rise" style="--i: 0">
       <h1>Certificate templates</h1>
-      <p class="sub">Change any field and the certificate redraws. Signatures here are samples.</p>
+      <p class="sub">
+        Change any field and the certificate redraws. Without the private signature files, the
+        signatures are samples.
+      </p>
     </header>
 
     <form class="fields" @submit.prevent="print">
@@ -88,18 +91,26 @@ const DEPUTY =
   'M8 44C18 12 30 4 31 14S14 48 22 44 38 24 42 28 36 44 44 40 54 24 58 28 54 42 62 38 72 14 78 10 70 44 78 40 90 26 96 30 92 42 104 36 124 28 142 32';
 const SECRETARY =
   'M10 20C30 6 50 10 40 24S14 46 26 46 52 26 58 26 52 42 60 40 70 28 74 30 72 42 82 36 88 8 94 8 84 46 92 42 108 30 112 34 118 42 138 24M20 52C60 46 100 46 134 50';
-const signers = [
+// Real signatures never enter the repo: `scratch/` is ignored by Git, and without them the scribbles stay.
+const signers = reactive([
   {
-    name: 'Name of Secretary',
+    name: 'Divya Prakash',
     role: 'Secretary, Sundarbans House',
     signature: scribble(SECRETARY),
+    file: 'secretary.svg',
   },
   {
-    name: 'Name of Deputy Secretary',
+    name: 'Ansh Kumar',
     role: 'Deputy Secretary, Sundarbans House',
     signature: scribble(DEPUTY),
+    file: 'deputy-secretary.svg',
   },
-];
+]);
+for (const signer of signers) {
+  const image = new Image();
+  image.onload = () => (signer.signature = image.src);
+  image.src = `/scratch/certificate-signatures/${signer.file}`;
+}
 
 const print = () => window.print();
 
