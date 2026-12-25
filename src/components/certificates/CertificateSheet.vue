@@ -134,9 +134,9 @@
       <image
         v-if="s.signature"
         :href="s.signature"
-        y="155"
+        y="159.2"
         width="46"
-        height="17"
+        height="12.6"
         preserveAspectRatio="xMinYMax meet"
       />
       <path class="sign-rule" d="M 0 173.9 H 46" />
