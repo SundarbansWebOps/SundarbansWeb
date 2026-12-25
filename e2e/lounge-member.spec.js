@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 import { mockSupabase } from './supabase-mock.js';
 
 const FORM_ID = '11111111-1111-4111-8111-111111111111';
-const CERT_ID = '22222222-2222-4222-8222-222222222222';
 
 const loungeData = {
   list_lounge_events: [],
@@ -40,12 +39,6 @@ const loungeData = {
     phone: '+919990000004',
     tour_seen_at: null,
   },
-  verify_issued_certificate: {
-    id: CERT_ID,
-    event_name: 'Build night',
-    issued_at: '2026-09-01T00:00:00Z',
-    valid: true,
-  },
 };
 
 test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
@@ -65,15 +58,6 @@ test('signed-in member opens a routed form and sees the invite only after submit
     'https://chat.whatsapp.com/TESTINVITE'
   );
   await expect(page.getByText(/request to join/)).toBeVisible();
-});
-
-test('public verify shows only the issued record, not a recipient name', async ({ page }) => {
-  await mockSupabase(page, { signedIn: false, data: loungeData });
-  await page.goto(`/#/verify-certificate?id=${CERT_ID}`);
-  await expect(page.getByRole('heading', { name: 'Build night' })).toBeVisible();
-  await expect(page.getByText('Verified')).toBeVisible();
-  await expect(page.getByText('Riya')).toHaveCount(0);
-  await expect(page.getByText(CERT_ID)).toBeVisible();
 });
 
 test('preferred name is not stored in browser-global localStorage keys', async ({ page }) => {

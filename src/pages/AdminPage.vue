@@ -178,7 +178,7 @@
   </div>
 </template>
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminNav from '../components/admin/AdminNav.vue';
 import LineIcon from '../components/site/LineIcon.vue';
@@ -211,6 +211,10 @@ import {
 } from '../lib/auth.js';
 import { loadAdminOverview, loadLookups } from '../lib/admin.js';
 import { theme, toggleTheme } from '../lib/theme.js';
+// It carries the certificate art, so it loads when opened.
+const AdminCertificates = defineAsyncComponent(
+  () => import('../components/admin/AdminCertificates.vue')
+);
 const route = useRoute();
 const router = useRouter();
 // Super Admins and RCs manage student records; a Head or Co-Head also sees Students (their
@@ -269,6 +273,15 @@ const allTabs = [
     component: AdminNotices,
     notices: true,
     description: 'Publish notices for your audience.',
+  },
+  {
+    id: 'certificates',
+    label: 'Certificates',
+    icon: 'cert',
+    component: AdminCertificates,
+    sa: true,
+    description:
+      'Give Winner and Participation certificates by email, and see who still has to claim theirs.',
   },
   {
     id: 'lookup',

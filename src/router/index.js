@@ -54,6 +54,12 @@ const routes = [
     component: () => import('../pages/CertificatePage.vue'),
     meta: { member: true },
   },
+  {
+    path: '/certificate/:code',
+    name: 'IssuedCertificate',
+    component: () => import('../pages/IssuedCertificatePage.vue'),
+    meta: { member: true },
+  },
   // The admin lounge: Regional Coordinators, Heads/Co-Heads and Super Admins.
   {
     path: '/admin',
@@ -98,7 +104,7 @@ const routes = [
     component: () => import('../pages/GradeCalculatorView.vue'),
   },
 
-  // Certificate designs with sample data. Dev only until organizers can issue from them.
+  // Certificate designs with sample data. Dev only.
   ...(import.meta.env.DEV
     ? [
         {

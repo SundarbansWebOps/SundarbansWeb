@@ -1,7 +1,7 @@
 <!-- Dev only: fill the certificate templates with sample data and save them as a PDF. -->
 <template>
   <main class="wrap">
-    <header class="head rise" style="--i: 0">
+    <header class="head rise no-print" style="--i: 0">
       <h1>Certificate templates</h1>
       <p class="sub">
         Change any field and the certificate redraws. Without the private signature files, the
@@ -9,7 +9,7 @@
       </p>
     </header>
 
-    <form class="fields" @submit.prevent="print">
+    <form class="fields no-print" @submit.prevent="print">
       <label>
         <span>Community</span>
         <select v-model="form.communityId">
@@ -57,14 +57,14 @@
       <button type="submit" class="go">Save as PDF</button>
     </form>
 
-    <CertificateSheet class="cert" v-bind="form" :signers="signers" issued="24 December 2026" />
+    <PrintableSheet v-bind="form" :signers="signers" issued="24 December 2026" />
   </main>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, reactive } from 'vue';
+import { reactive } from 'vue';
 import { useRoute } from 'vue-router';
-import CertificateSheet from '../components/certificates/CertificateSheet.vue';
+import PrintableSheet from '../components/certificates/PrintableSheet.vue';
 import { CERTIFICATE_COMMUNITIES } from '../components/certificates/communities.js';
 
 // The address can preset any field, e.g. ?kind=participation&recipient=Asha.
@@ -113,10 +113,6 @@ for (const signer of signers) {
 }
 
 const print = () => window.print();
-
-// Printing hides the site around the sheet, but only while this page is open.
-onMounted(() => document.documentElement.classList.add('cert-print'));
-onBeforeUnmount(() => document.documentElement.classList.remove('cert-print'));
 </script>
 
 <style scoped>
@@ -176,39 +172,9 @@ select {
   font-weight: 700;
   cursor: pointer;
 }
-.cert {
-  box-shadow: var(--shadow);
-}
 @media (max-width: 560px) {
   .wrap {
     padding: 14px 16px 90px;
-  }
-}
-
-@page certificate {
-  size: A4 landscape;
-  margin: 0;
-}
-@media print {
-  .head,
-  .fields {
-    display: none;
-  }
-  .wrap {
-    max-width: none;
-    padding: 0;
-    gap: 0;
-  }
-  .cert {
-    page: certificate;
-    width: 297mm;
-    height: 209.9mm;
-    box-shadow: none;
-  }
-  :global(html.cert-print #app > :not(main)),
-  :global(html.cert-print body::before),
-  :global(html.cert-print body::after) {
-    display: none;
   }
 }
 </style>

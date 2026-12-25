@@ -15,23 +15,25 @@ export async function loadLounge() {
   if (error) throw error;
   const uid = data.session?.user?.id;
   if (!uid) throw new Error('Sign in to enter the Lounge.');
-  const [profile, events, forms, notices, certificates, regionRequests, gifts] = await Promise.all([
-    supabase
-      .from('members')
-      .select(
-        'id,member_code,full_name,preferred_name,gender,email,phone,region_id,tour_seen_at,group_forms_hidden,joined_groups_shown,certificate_name,certificate_name_confirmed_at,cohort,region:regions(code,name)'
-      )
-      .eq('id', uid)
-      .single()
-      .then(unwrap),
-    listLoungeEvents(),
-    listForms(),
-    listNotices(),
-    listCertificates(),
-    listRegionRequests(),
-    listWelcomeGifts(),
-  ]);
-  return { uid, profile, events, forms, notices, certificates, regionRequests, gifts };
+  const [profile, events, forms, notices, certificates, awards, regionRequests, gifts] =
+    await Promise.all([
+      supabase
+        .from('members')
+        .select(
+          'id,member_code,full_name,preferred_name,gender,email,phone,region_id,tour_seen_at,group_forms_hidden,joined_groups_shown,certificate_name,certificate_name_confirmed_at,cohort,region:regions(code,name)'
+        )
+        .eq('id', uid)
+        .single()
+        .then(unwrap),
+      listLoungeEvents(),
+      listForms(),
+      listNotices(),
+      listCertificates(),
+      listAwards(),
+      listRegionRequests(),
+      listWelcomeGifts(),
+    ]);
+  return { uid, profile, events, forms, notices, certificates, awards, regionRequests, gifts };
 }
 export const updateProfile = ({ preferred_name = null, phone = null }) =>
   rpc('update_my_profile', { p_preferred_name: preferred_name, p_phone: phone });
@@ -334,7 +336,28 @@ export const reviewCertificateNameRequest = (id, approve, note = '') =>
     p_approve: approve,
     p_note: note || null,
   });
-export const verifyCertificate = (id) => rpc('verify_issued_certificate', { p_id: id });
+// Community certificates (Winner and Participation). A database without them yet has none.
+export const listAwards = () =>
+  rpc('list_my_awards').catch((error) => {
+    if (error?.code === 'PGRST202') return [];
+    throw error;
+  });
+// The printable certificate with its signatures, for its owner and Super Admins; null otherwise.
+export const getCertificate = (code) => rpc('get_certificate', { p_code: code });
+
+/**
+ * The public record behind a printed ID, or null. Certificates from 2025–26 (SH2526…) were made by
+ * hand and live in a public file; their records carry `legacy: true`.
+ */
+export async function verifyCertificate(id) {
+  if (/^SH2526/i.test(id)) {
+    const res = await fetch('/data/certificates.json');
+    if (!res.ok) throw new Error('The older certificate records did not load.');
+    const record = (await res.json())[id.toUpperCase()];
+    return record?.valid ? { ...record, legacy: true } : null;
+  }
+  return rpc('verify_certificate', { p_code: id });
+}
 export const importAttendance = (eventId, rows, options = {}) =>
   rpc('import_event_attendance', {
     p_event_id: eventId,

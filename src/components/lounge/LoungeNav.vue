@@ -111,6 +111,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
     </button>
   </div>
+  <div v-else-if="waiting" class="lnav-strip" role="region" aria-label="Your certificate">
+    <button type="button" class="lnav-strip-open" @click="emit('certs', waiting.id)">
+      <span class="lnav-strip-k">Certificate</span>
+      <span class="lnav-strip-text"
+        ><b>You have a certificate waiting.</b>
+        <span class="lnav-strip-body">Confirm the name to print on it.</span></span
+      >
+    </button>
+  </div>
   <!-- Until the member's full name and gender are set (notices take the strip first). -->
   <div v-else-if="details" class="lnav-strip" role="region" aria-label="Your details">
     <button type="button" class="lnav-strip-open" @click="emit('edit')">
@@ -133,11 +142,12 @@ import { avatarFailed, avatarUrl } from '../../lib/auth.js';
 import * as tide from './tide.js';
 
 defineProps({ view: { type: String, default: 'home' }, profileOpen: Boolean });
-const emit = defineEmits(['notices', 'profile', 'edit']);
+const emit = defineEmits(['notices', 'profile', 'edit', 'certs']);
 
 /* events.js and tide.js belong to other workers; read them defensively. */
 const unread = computed(() => ev.unreadCount?.value ?? 0);
 const strip = computed(() => ev.bannerNotice?.value ?? null);
+const waiting = computed(() => ev.waitingAward?.value ?? null);
 const initials = computed(() => initialsOf(callName.value));
 const details = computed(() => {
   const { name, gender } = missingDetails.value;
@@ -148,7 +158,10 @@ const details = computed(() => {
 
 /* Views pad their top by --banner-h while the strip shows. */
 watchEffect(() =>
-  document.documentElement.classList.toggle('has-banner', !!(strip.value || details.value))
+  document.documentElement.classList.toggle(
+    'has-banner',
+    !!(strip.value || waiting.value || details.value)
+  )
 );
 onBeforeUnmount(() => document.documentElement.classList.remove('has-banner'));
 </script>

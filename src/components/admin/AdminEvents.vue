@@ -591,7 +591,7 @@
             Download records
           </button>
           <button
-            v-if="ops.entry_mode !== 'open'"
+            v-if="isSuperAdmin && ops.entry_mode !== 'open'"
             type="button"
             class="adm-btn mari"
             :disabled="busy"

@@ -408,6 +408,77 @@ try {
 } catch {
   // Storage can be blocked; the fixture still works for this page load.
 }
+state.awards ??= [];
+
+/* Community certificates, as the database answers them. The signed-in fixture is the only member;
+   any other IITM email counts as being on the roster, except one starting with "unknown". */
+const myAwards = () =>
+  state.awards.filter((a) => a.email === state.profile.email && !a.cancelled_at);
+const awardState = (a) =>
+  a.cancelled_at
+    ? 'cancelled'
+    : a.code
+      ? 'issued'
+      : a.email === state.profile.email
+        ? 'needs_name'
+        : 'waiting_login';
+function issueWaiting() {
+  if (!state.profile.certificate_name) return;
+  for (const a of myAwards().filter((x) => !x.code))
+    Object.assign(a, {
+      code: `SH26-${String(state.awards.indexOf(a) + 1).padStart(6, '0')}`,
+      issued_at: new Date().toISOString(),
+      name: state.profile.certificate_name,
+    });
+}
+function giveAwards({ p_batch: batch, p_rows: rows, p_check_only: checkOnly }) {
+  return rows.map((row) => {
+    const mine = row.email === state.profile.email;
+    const name = mine ? state.profile.full_name : null;
+    const answer = (result) => ({ email: row.email, name, state: result });
+    if (row.email.startsWith('unknown')) return answer('not_on_list');
+    const same = (a) =>
+      !a.cancelled_at &&
+      a.email === row.email &&
+      a.event_name === batch.event_name &&
+      (a.placement ?? '') === (row.placement ?? '');
+    if (state.awards.some(same)) return answer('duplicate');
+    if (!checkOnly) {
+      const id = crypto.randomUUID();
+      state.awards.push({ ...batch, ...row, id, name, awarded_at: new Date().toISOString() });
+      issueWaiting();
+    }
+    if (!mine) return answer('waiting_login');
+    return answer(state.profile.certificate_name ? 'issued' : 'needs_name');
+  });
+}
+function verifyAward(code) {
+  const award = state.awards.find((a) => a.code && a.code === code.trim().toUpperCase());
+  return award ? { ...award, status: award.cancelled_at ? 'cancelled' : 'valid' } : null;
+}
+// The real signatures when this machine has them (scratch/ is not in Git), else a plain stroke.
+async function localSigners() {
+  const sign = async (file) => {
+    const res = await fetch(`/scratch/certificate-signatures/${file}.svg`).catch(() => null);
+    const text = res?.ok ? await res.text() : '';
+    const at = text.indexOf('<svg');
+    return at >= 0 && !text.includes('<html')
+      ? text.slice(at)
+      : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40"><path d="M5 30C40 0 60 45 145 12" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  };
+  return [
+    {
+      name: 'Divya Prakash',
+      role: 'Secretary, Sundarbans House',
+      signature: await sign('secretary'),
+    },
+    {
+      name: 'Ansh Kumar',
+      role: 'Deputy Secretary, Sundarbans House',
+      signature: await sign('deputy-secretary'),
+    },
+  ];
+}
 const persist = () => {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(state));
@@ -577,6 +648,7 @@ export const localSupabase = {
       persist();
       return ok({ registered: true, invite_url: e.invite_url });
     }
+    if (name === 'verify_certificate') return ok(verifyAward(args.p_code));
     if (!state.signedIn) return fail('sign in first');
     let value;
     switch (name) {
@@ -737,7 +809,34 @@ export const localSupabase = {
         if (state.profile.certificate_name_confirmed_at) return fail('certificate name locked');
         state.profile.certificate_name = args.p_name;
         state.profile.certificate_name_confirmed_at = new Date().toISOString();
+        issueWaiting();
         value = args.p_name;
+        break;
+      case 'list_my_awards':
+        return ok(myAwards().map((a) => ({ ...a, cancelled_at: undefined })));
+      case 'get_certificate': {
+        const award = state.awards.find((a) => a.code === args.p_code && !a.cancelled_at);
+        const allowed = award && (localRole === 'super_admin' || myAwards().includes(award));
+        return ok(
+          allowed ? { ...award, signers: award.placement ? await localSigners() : [] } : null
+        );
+      }
+      case 'list_certificate_awards':
+        if (localRole !== 'super_admin') return fail('Super Admins only');
+        return ok({
+          signers: await localSigners(),
+          rows: state.awards.map((a) => ({ ...a, state: awardState(a) })),
+        });
+      case 'award_certificates':
+        if (localRole !== 'super_admin') return fail('Super Admins only');
+        value = giveAwards(args);
+        break;
+      case 'cancel_certificate_award':
+        Object.assign(
+          state.awards.find((a) => a.id === args.p_id),
+          { cancelled_at: new Date().toISOString(), cancel_reason: args.p_reason }
+        );
+        value = args.p_id;
         break;
       default:
         return fail(`unsupported RPC ${name}`);

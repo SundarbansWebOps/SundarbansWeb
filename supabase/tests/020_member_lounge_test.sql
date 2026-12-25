@@ -199,13 +199,18 @@ select is((select duration_seconds from public.event_attendance where member_id=
 select is((select count(*)::integer from public.event_attendance),3,'masked and unregistered rows retained separately');
 select lives_ok($$select public.import_event_attendance((select id from event_fx where k='regional'),'[{"email":"26f3000005@ds.study.iitm.ac.in","duration_seconds":1300}]')$$,'attendance reimport succeeds');
 select is((select count(*)::integer from public.event_attendance),3,'attendance reimport no duplicates');
+select throws_ok($$select public.release_event_certificates((select id from event_fx where k='regional'))$$,'42501',null,'an organizer cannot release certificates');
+set local request.jwt.claims='{"sub":"b9000000-0000-4000-8000-000000000001","role":"authenticated"}';
 select throws_ok($$select public.release_event_certificates((select id from event_fx where k='regional'))$$,'22023',null,'release requires signed template');
+set local request.jwt.claims='{"sub":"b9000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select throws_ok($$update public.events set certificate_template_url='https://example.test/storage/v1/object/public/certificate-templates/e9000000-0000-4000-8000-000000000001/signed.png' where id=(select id from event_fx where k='regional')$$,'22023',null,'template must come from project storage');
 select throws_ok($$update public.events set certificate_template_url='https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/certificate-templates/e9000000-0000-4000-8000-000000000010/signed.png' where id=(select id from event_fx where k='regional')$$,'22023',null,'template must belong to this event');
 select throws_ok($$update public.events set certificate_template_url='https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/certificate-templates/e9000000-0000-4000-8000-000000000001/missing.png' where id=(select id from event_fx where k='regional')$$,'22023',null,'template object must exist');
 select lives_ok($$update public.events set certificate_template_url='https://abcdefghijklmnopqrst.supabase.co/storage/v1/object/public/certificate-templates/e9000000-0000-4000-8000-000000000001/signed.png' where id=(select id from event_fx where k='regional')$$,'organizer attaches signed blank template');
+set local request.jwt.claims='{"sub":"b9000000-0000-4000-8000-000000000001","role":"authenticated"}';
 select is((public.release_event_certificates((select id from event_fx where k='regional'))->>'pending_names')::integer,1,'eligible student without confirmed name waits for name');
 select is((public.release_event_certificates((select id from event_fx where k='regional'))->>'issued')::integer,0,'repeat release issues no duplicates');
+set local request.jwt.claims='{"sub":"b9000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select throws_ok($$select public.import_event_attendance((select id from event_fx where k='regional'),'[{"email":"26f3000005@ds.study.iitm.ac.in","duration_seconds":0}]')$$,'PT409',null,'released attendance locked');
 select is(jsonb_array_length(public.export_form_responses('f9000000-0000-4000-8000-000000000001')),1,'organizer scoped responses export');
 select ok(not(public.export_form_responses('f9000000-0000-4000-8000-000000000001')->0 ?| array['name','phone']),'export does not expose unrequested profile contact fields');
@@ -227,7 +232,7 @@ select is(public.get_lounge_form_invite('f9000000-0000-4000-8000-000000000001'),
 select ok(exists(select 1 from public.lounge_forms where id='f9000000-0000-4000-8000-000000000020'),'a responder still reads the form they answered after leaving its audience');
 reset role;
 select is((select count(*)::integer from public.issued_certificates),1,'unregistered attendee receives no certificate');
-select is((select issued_by from public.issued_certificates),(select id from fx where k='rc'),'issuer is the organizer who released, not the last editor');
+select is((select issued_by from public.issued_certificates),(select id from fx where k='sa'),'issuer is the Super Admin who released, not the last editor');
 create temp table cert_fx as select id from public.issued_certificates;
 grant select on cert_fx to anon;
 set local role anon;
