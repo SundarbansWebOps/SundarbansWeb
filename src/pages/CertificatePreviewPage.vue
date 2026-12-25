@@ -90,14 +90,14 @@ const SECRETARY =
   'M10 20C30 6 50 10 40 24S14 46 26 46 52 26 58 26 52 42 60 40 70 28 74 30 72 42 82 36 88 8 94 8 84 46 92 42 108 30 112 34 118 42 138 24M20 52C60 46 100 46 134 50';
 const signers = [
   {
-    name: 'Name of Deputy Secretary',
-    role: 'Deputy Secretary, Sundarbans House',
-    signature: scribble(DEPUTY),
-  },
-  {
     name: 'Name of Secretary',
     role: 'Secretary, Sundarbans House',
     signature: scribble(SECRETARY),
+  },
+  {
+    name: 'Name of Deputy Secretary',
+    role: 'Deputy Secretary, Sundarbans House',
+    signature: scribble(DEPUTY),
   },
 ];
 

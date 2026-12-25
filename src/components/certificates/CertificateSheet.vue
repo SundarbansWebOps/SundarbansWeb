@@ -172,7 +172,7 @@ const props = defineProps({
   date: { type: String, required: true },
   issued: { type: String, required: true },
   id: { type: String, required: true },
-  signers: { type: Array, default: () => [] }, // { name, role, signature: image URL }: Deputy Secretary, Secretary
+  signers: { type: Array, default: () => [] }, // { name, role, signature: image URL }: Secretary, Deputy Secretary
 });
 
 // Where each composition puts its text, in mm. `name` is the top of the recipient's name, `lead` the
