@@ -46,4 +46,10 @@ export const CERTIFICATE_COMMUNITIES = {
     award: 'color-mix(in srgb, var(--poster-talks) 93%, blue)',
     emblems: emblems('esports'),
   },
+  girls: {
+    label: 'Girls Community',
+    ink: 'var(--poster-girls)',
+    award: 'var(--poster-girls)',
+    emblems: emblems('girls'),
+  },
 };
