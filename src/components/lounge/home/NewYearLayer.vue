@@ -72,6 +72,7 @@ import {
   year,
 } from './newyear/moment.js';
 import { LENGTH, openSound } from './newyear/sound.js';
+import { steady } from './newyear/sky.js';
 import { BEATS, createSkywriter, drawStill, lookUp } from './newyear/skywriter.js';
 
 const props = defineProps({
@@ -327,6 +328,8 @@ async function start(byTap) {
   t = 0;
   let last = motionNow();
   let slow = 0;
+  const clock = steady();
+  let shown = clock(last);
   cues = [
     [0, () => ((phase.value = 'opening'), emit('lantern', false))],
     [BEATS.pop, () => (phase.value = 'open')],
@@ -340,7 +343,9 @@ async function start(byTap) {
     const dt = now - last;
     last = now;
     /* A stutter holds the show back rather than skipping part of it. */
-    t += Math.min(dt, 80) / 1000;
+    const next = clock(now);
+    t += Math.min(next - shown, 80) / 1000;
+    shown = next;
     /* Slow for a while: draw fewer pixels. */
     slow = Math.max(0, slow + (dt > 26 ? 1 : -0.5));
     if (slow > 14) {

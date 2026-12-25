@@ -27,58 +27,86 @@ export function createRockets(canvas, now) {
       }
       return all;
     };
-    sky.load({ segs: join('segs'), sparks: join('sparks') });
+    sky.load({ segs: join('segs'), sparks: join('sparks'), stars: join('stars') });
   }
+
+  const root = () => Math.sqrt(u);
+  const some = (a, b) => a + Math.random() * (b - a);
 
   /* What a shell does when it opens at x, y. */
   const OPEN = {
     peony(s, x, y, t, reach, color) {
-      s.burst(x, y, t, { n: 170, reach, color, life: 1.9, size: 1.5 });
-      s.burst(x, y, t, { n: 30, reach: reach * 0.45, color: CREAM, life: 1.1, size: 1.1 });
+      s.burst(x, y, t, { n: 150, reach, color, life: 2.1, size: 1.5, trail: 0.42 });
+      s.burst(x, y, t, { n: 36, reach: reach * 0.45, color: CREAM, life: 1.4, size: 1.1 });
     },
     ring(s, x, y, t, reach, color) {
       const turn = Math.random() * Math.PI;
-      const flat = 0.35 + Math.random() * 0.4;
-      halo(s, x, y, t, reach * 1.05, color, 72, (a) => {
+      const flat = some(0.35, 0.75);
+      halo(s, x, y, t, reach, color, 64, (a) => {
         const [p, q] = [Math.cos(a), Math.sin(a) * flat];
         return [p * Math.cos(turn) - q * Math.sin(turn), p * Math.sin(turn) + q * Math.cos(turn)];
       });
-      s.burst(x, y, t, { n: 70, reach: reach * 0.5, color: GOLD, life: 1.4, size: 1.3 });
+      s.burst(x, y, t, { n: 60, reach: reach * 0.5, color: GOLD, life: 1.6, size: 1.2 });
     },
-    /* Gold that hangs and trails down like a tree over the water. */
+    /* Gold that opens slowly, bends over and hangs down to the bank in long burning threads,
+       shedding embers that glow a little longer where it passed. */
     willow(s, x, y, t, reach) {
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0; i < 120; i++) {
+        const z = Math.random() * 2 - 1;
         const a = Math.random() * 6.2832;
-        const v = reach * 1.5 * Math.sqrt(Math.random()) * 1.05;
-        for (let k = 0; k < 2; k++)
+        const flat = Math.sqrt(1 - z * z);
+        const life = some(2.9, 4.6);
+        const at = s.star({
+          x,
+          y,
+          dx: Math.cos(a) * flat,
+          dy: z - 0.12,
+          reach: reach * some(0.9, 1.12),
+          slow: 1.5,
+          drag: 2.6,
+          t: t + Math.random() * 0.04,
+          life,
+          size: some(1.05, 1.5) * root(),
+          color: Math.random() < 0.2 ? CREAM : GOLD,
+          g: some(74, 96) * u,
+          glow: 0.8,
+          trail: 0.95,
+          glitter: 0.35,
+        });
+        for (let k = 0; k < 7; k++) {
+          const age = life * some(0.12, 0.85);
+          const [ex, ey] = at(age);
+          if (ey > scene.hz - 12) continue;
           s.spark({
-            x,
-            y,
-            vx: Math.cos(a) * v,
-            vy: Math.sin(a) * v - 20 * u,
-            t: t + k * 0.09,
-            life: 2.3 + Math.random() * 1.1,
-            size: (k ? 0.9 : 1.35) * Math.sqrt(u),
-            color: Math.random() < 0.25 ? CREAM : GOLD,
-            drag: 1.5,
-            g: 62 * u,
-            glow: k ? 0.3 : 0.6,
-            streak: 4.2,
+            x: ex,
+            y: ey,
+            vx: some(-7, 7) * u,
+            vy: some(2, 16) * u,
+            t: t + age,
+            life: some(0.7, 1.5),
+            size: some(0.55, 0.85) * root(),
+            color: GOLD,
+            drag: 2.5,
+            g: 34 * u,
+            glow: 0.42 * (1 - (0.5 * age) / life),
           });
+        }
       }
     },
     /* Its stars go off again, each on its own. */
     crackle(s, x, y, t, reach, color) {
-      s.burst(x, y, t, { n: 120, reach, color, life: 1.1, size: 1.4 });
+      s.burst(x, y, t, { n: 110, reach, color, life: 1.5, size: 1.4, trail: 0.4 });
       for (let i = 0; i < 26; i++) {
         const a = Math.random() * 6.2832;
-        const r = reach * (0.45 + Math.random() * 0.6);
-        s.burst(x + Math.cos(a) * r, y + Math.sin(a) * r + 14 * u, t + 0.75 + Math.random() * 0.8, {
+        const r = reach * some(0.45, 1.05);
+        s.burst(x + Math.cos(a) * r, y + Math.sin(a) * r + 14 * u, t + some(0.75, 1.55), {
           n: 9,
-          reach: 15 * u,
+          reach: 16 * u,
           color: CREAM,
-          life: 0.4,
-          size: 1.1,
+          life: 0.55,
+          size: 1,
+          slow: 0.4,
+          trail: 0.12,
         });
       }
     },
@@ -87,19 +115,18 @@ export function createRockets(canvas, now) {
   function halo(s, x, y, t, reach, color, n, at) {
     for (let i = 0; i < n; i++) {
       const [dx, dy] = at(((i + Math.random() * 0.7) / n) * 6.2832);
-      const v = reach * 2.3 * (0.93 + Math.random() * 0.12);
-      s.spark({
+      s.star({
         x,
         y,
-        vx: dx * v,
-        vy: dy * v,
+        dx,
+        dy,
+        reach: reach * some(0.95, 1.05),
         t,
-        life: 1.4 + Math.random() * 0.8,
-        size: 1.7 * Math.sqrt(u),
+        life: some(1.6, 2.4),
+        size: 1.6 * root(),
         color,
-        drag: 2.3,
-        g: 55 * u,
-        streak: 2.4,
+        g: 70 * u,
+        trail: 0.34,
       });
     }
   }
@@ -123,8 +150,9 @@ export function createRockets(canvas, now) {
         rate: 90,
         slow: 1.8,
       });
+      s.flash(x, y, t + up, 5 * u * size);
       OPEN[kind](s, x, y, t + up, reach, color);
-      add(s.done(), t + up + 3.6);
+      add(s.done(), t + up + (kind === 'willow' ? 5.6 : 3.2));
       return { opens: wait + up, up, kind };
     },
     /* A fan of sparks thrown up from the far bank, or from anything that burns: `burn` seconds. */
@@ -232,12 +260,13 @@ export function createRockets(canvas, now) {
       );
       add(s.done(), t + 12);
     },
-    draw: (out) => sky.draw(now(), { out }),
+    /* `t`: the moment to draw, in now()'s seconds. */
+    draw: (t, out) => sky.draw(t, { out }),
     /* Is anything still in the air? */
     busy: () => live.some((l) => l.until > now()),
     clear() {
       live = [];
-      sky.load({ segs: new Float32Array(), sparks: new Float32Array() });
+      sky.load({ segs: new Float32Array(), sparks: new Float32Array(), stars: new Float32Array() });
       sky.draw(0, { out: 0 });
     },
     ease: sky.ease,

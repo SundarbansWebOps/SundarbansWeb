@@ -22,7 +22,9 @@ export const PALETTE = [
   [1, 0.66, 0.2],
 ];
 const SEG = 12; /* floats per stroke segment */
-const SPARK = 16; /* floats per spark */
+const SPARK = 16; /* floats per spark, and per star */
+const FALL = 1.6; /* how soon a falling star reaches its steady speed */
+const TAIL = 16; /* pieces in a star's tail */
 
 /* How big things are drawn on this hero. */
 export const unit = ({ phone, hw }) => (phone ? 0.62 : clamp(hw / 1440, 0.8, 1.3));
@@ -36,10 +38,30 @@ export function sequence(seed) {
   };
 }
 
-/* Collects light to draw: spark, line, shed, fly, burst add to it; done() hands it over. */
+/* The time to draw for each frame. Frames reach the screen evenly but their code runs a little
+   early or late; following that would make smooth flight tremble. */
+export function steady() {
+  let shown = null;
+  let last = 0;
+  let step = 0;
+  return (now) => {
+    const dt = now - last;
+    last = now;
+    if (shown === null || dt > 60 || dt <= 0) {
+      step = 0;
+      return (shown = now);
+    }
+    step = step ? step + (dt - step) * 0.08 : dt;
+    shown += step;
+    return (shown += (now - shown) * 0.06);
+  };
+}
+
+/* Collects light to draw: spark, star, line, shed, fly, burst add to it; done() hands it over. */
 export function sketch(u, rnd) {
   const segs = [];
   const sparks = [];
+  const stars = [];
 
   const spark = (o) => {
     const c = o.color ?? GOLD;
@@ -106,33 +128,55 @@ export function sketch(u, rnd) {
     shed(points, { rate, speed: 70 * u, life: 0.6, size: 1.15 * Math.sqrt(u) });
   }
 
-  /* A burst: sparks thrown out evenly over a ball, slowed by the air. */
-  function burst(x, y, t, { n, reach, color, life = 1.6, size = 1.5, glow = 1, inner = 0 }) {
-    const drag = 2.3;
+  /* One star of a shell: it burns along a curve and drags a glowing tail of `trail` seconds.
+     `reach` px is how far it has gone after `slow` seconds; air stops it less and less, so it
+     never halts before it starts to fall. */
+  function star(o) {
+    const c = o.color ?? GOLD;
+    const drag = o.drag ?? 4;
+    const v = (o.reach * drag) / Math.log(1 + drag * (o.slow ?? 1.2));
+    const vx = o.dx * v;
+    const vy = o.dy * v;
+    const g = o.g ?? 100 * u;
+    stars.push(o.x, o.y, vx, vy, o.t, o.life, o.size, rnd());
+    stars.push(c[0], c[1], c[2], o.glow ?? 1, drag, g, o.trail ?? 0.4, o.glitter ?? 0.25);
+    /* Where it is after `a` seconds: the same sum as in STAR_VS. */
+    return (a) => {
+      const q = Math.log(1 + drag * a) / drag;
+      return [o.x + vx * q, o.y + vy * q + (g * (a - (1 - Math.exp(-FALL * a)) / FALL)) / FALL];
+    };
+  }
+
+  /* A burst: stars thrown out evenly over a ball, with a short flash at its heart. */
+  function burst(x, y, t, { n, reach, color, life = 1.6, size = 1.5, inner = 0, ...o }) {
     for (let i = 0; i < n; i++) {
       const z = rnd() * 2 - 1;
       const a = rnd() * 6.2832;
       const flat = Math.sqrt(1 - z * z);
-      const v = reach * drag * (inner + (1 - inner) * (0.82 + rnd() * 0.22));
-      spark({
+      star({
+        ...o,
         x,
         y,
-        vx: Math.cos(a) * flat * v,
-        vy: z * v,
+        dx: Math.cos(a) * flat,
+        dy: z,
+        reach: reach * (inner + (1 - inner) * (0.86 + rnd() * 0.2)),
         t: t + rnd() * 0.03,
-        life: life * (0.7 + rnd() * 0.5),
-        size: size * Math.sqrt(u),
+        life: life * (0.75 + rnd() * 0.5),
+        size: size * Math.sqrt(u) * (0.8 + rnd() * 0.4),
         color: rnd() < 0.12 ? CREAM : color,
-        drag,
-        g: 95 * u,
-        glow,
-        streak: 2.6,
       });
     }
   }
+  function flash(x, y, t, size) {
+    spark({ x, y, vx: 0, vy: 0, t, life: 0.3, size, color: CREAM, g: 0, glow: 0.7 });
+  }
 
-  const done = () => ({ segs: new Float32Array(segs), sparks: new Float32Array(sparks) });
-  return { spark, line, shed, fly, burst, done };
+  const done = () => ({
+    segs: new Float32Array(segs),
+    sparks: new Float32Array(sparks),
+    stars: new Float32Array(stars),
+  });
+  return { spark, star, flash, line, shed, fly, burst, done };
 }
 
 /* ---------- Shaders ---------- */
@@ -263,9 +307,10 @@ void main() {
   float life = age / aTime.y;
   if (life > 1.0) { gone(); return; }
   vec2 b = thrown(age), a = thrown(max(0.0, age - (0.022 + 0.02 * age) * aAir.w));
-  /* It cools: white-hot, its own colour, a dull ember; the last third flickers. */
+  /* It cools: white-hot, its own colour, a dull ember. */
   float fade = pow(1.0 - life, 1.3);
-  fade *= mix(1.0, 0.45 + 0.9 * step(0.45, fract(seed * 57.0 + uT * 11.0)), smoothstep(0.55, 0.8, life));
+  /* Its shimmer is a slow wave, never on and off: that reads as a stutter. */
+  fade *= 1.0 + 0.3 * sin(uT * (5.0 + 6.0 * seed) + seed * 57.0) * smoothstep(0.3, 0.6, life);
   vec3 c = mix(aColor.rgb, vec3(1.0, 0.93, 0.8), exp(-life * 9.0));
   c *= mix(vec3(1.0), vec3(1.0, 0.62, 0.45), smoothstep(0.4, 1.0, life));
   /* A burst's sparks share one spot at first: they brighten as they part, not as one flash. */
@@ -278,6 +323,56 @@ flat in vec3 vColor;
 void main() {
   vec3 k = ink();
   outColor = vec4(vColor * k.y * (1.0 - 0.35 * k.x), 1.0);
+}`;
+
+/* A star and its tail: one ribbon laid along the path it has just flown, so the tail bends as
+   the star slows and falls. */
+const STAR_VS = `${HEAD}
+layout(location=0) in vec4 aMove;   // origin, velocity
+layout(location=1) in vec4 aTime;   // born, life, size, seed
+layout(location=2) in vec4 aColor;  // rgb, glow
+layout(location=3) in vec4 aAir;    // drag, gravity, tail in seconds, glitter
+uniform float uGround;              // the far bank: stars go out as they come down to it
+out vec3 vColor; out float vSide;
+const float FALL = ${FALL.toFixed(1)};
+vec2 flown(float a) {
+  float q = log(1.0 + aAir.x * a) / aAir.x;
+  return aMove.xy + aMove.zw * q + vec2(0.0, aAir.y * (a - (1.0 - exp(-FALL * a)) / FALL) / FALL);
+}
+void main() {
+  float age = uT - aTime.x, life = age / aTime.y, seed = aTime.w;
+  vColor = vec3(0.0); vSide = 0.0;
+  if (age <= 0.0 || life >= 1.0) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
+  int i = gl_VertexID >> 1;
+  float s = max(0.0, float(i - 1) / float(${TAIL - 1}));
+  vSide = float(gl_VertexID & 1) * 2.0 - 1.0;
+  /* The tail shortens again as the star burns out. */
+  float tail = aAir.z * (1.0 - 0.45 * life);
+  float a = max(0.0, age - tail * s);
+  vec2 p = flown(a), d = flown(a + 0.012) - flown(max(0.0, a - 0.012));
+  float len = length(d);
+  vec2 dir = len > 1e-4 ? d / len : vec2(0.0, 1.0);
+  float w = max(aTime.z * mix(1.0, 0.4, s) * (1.0 - 0.35 * life), uPx * 0.75);
+  /* The first piece rounds off the head. */
+  if (i == 0) p += dir * w * 1.6;
+
+  /* Dimmer while the stars are still packed together, or a shell opens as a white ball. */
+  float burn = mix(0.3, 1.0, smoothstep(0.03, 0.45, age)) * (1.0 - smoothstep(0.45, 1.0, life)) * (1.0 - 0.3 * life);
+  float along = i == 0 ? 0.0 : pow(1.0 - s, 1.5);
+  vec3 c = mix(aColor.rgb, vec3(1.0, 0.95, 0.85), (0.45 * exp(-age * 4.0) + 0.16) * (1.0 - s));
+  c *= mix(vec3(1.0), vec3(1.0, 0.6, 0.38), max(smoothstep(0.45, 1.0, life), s * 0.7));
+  float glint = sin(uT * (4.0 + 5.0 * seed) + seed * 80.0) * sin(uT * (2.3 + 3.0 * seed) + seed * 31.0);
+  burn *= 1.0 + aAir.w * glint * smoothstep(0.15, 0.5, life);
+  if (aMove.y < uGround - 30.0) burn *= 1.0 - smoothstep(uGround - 46.0, uGround + 4.0, p.y);
+  vColor = c * burn * along * aColor.w * 2.3;
+  p += vec2(-dir.y, dir.x) * vSide * w * 1.9;
+  vec2 n = (p + vec2(0.0, uCam)) / uSize * 2.0 - 1.0;
+  gl_Position = vec4(n.x, -n.y, 0.0, 1.0);
+}`;
+const STAR_FS = `${HEAD}
+in vec3 vColor; in float vSide; out vec4 outColor;
+void main() {
+  outColor = vec4(vColor * (exp(-vSide * vSide * 4.2) - 0.015), 1.0);
 }`;
 
 const FULL_VS = `#version 300 es
@@ -389,6 +484,7 @@ export function createSky(canvas) {
   }
   const lineP = program(LINE_VS, LINE_FS);
   const sparkP = program(SPARK_VS, SPARK_FS);
+  const starP = program(STAR_VS, STAR_FS);
   const downP = program(FULL_VS, DOWN_FS);
   const upP = program(FULL_VS, UP_FS);
   const finalP = program(FULL_VS, FINAL_FS);
@@ -408,6 +504,7 @@ export function createSky(canvas) {
   }
   const lines = instances(SEG);
   const sparks = instances(SPARK);
+  const stars = instances(SPARK);
 
   let scene;
   let targets = [];
@@ -455,11 +552,12 @@ export function createSky(canvas) {
     scene = next;
     size();
   }
-  /* What is in the sky: { segs, sparks } from sketch(). */
+  /* What is in the sky: { segs, sparks, stars } from sketch(). */
   function load(light) {
     for (const [set, data, n] of [
       [lines, light.segs, SEG],
       [sparks, light.sparks, SPARK],
+      [stars, light.stars, SPARK],
     ]) {
       gl.bindBuffer(gl.ARRAY_BUFFER, set.buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
@@ -489,21 +587,24 @@ export function createSky(canvas) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    for (const [prog, set, mode] of [
+    for (const [prog, set, mode, corners] of [
       /* Strokes keep the brightest value, so joints and crossings never double up. */
-      [lineP, lines, gl.MAX],
-      [sparkP, sparks, gl.FUNC_ADD],
+      [lineP, lines, gl.MAX, 4],
+      /* Tails too: where a shell opens they all cross, and would add up to a white ball. */
+      [starP, stars, gl.MAX, TAIL * 2 + 2],
+      [sparkP, sparks, gl.FUNC_ADD, 4],
     ]) {
       gl.useProgram(prog.p);
       gl.uniform2f(prog.at.uSize, scene.hw, scene.hh);
       gl.uniform1f(prog.at.uT, t);
       gl.uniform1f(prog.at.uCam, cam);
       gl.uniform1f(prog.at.uPx, scene.hw / main.w);
+      if (prog.at.uGround) gl.uniform1f(prog.at.uGround, scene.hz);
       if (prog.at.uGleam) gl.uniform2f(prog.at.uGleam, ...gleam);
       gl.blendEquation(mode);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(set.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, set.count);
+      if (set.count) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, set.count);
     }
 
     gl.bindVertexArray(none);

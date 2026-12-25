@@ -26,7 +26,7 @@ import { animate, motionFrame, motionNow, motionTimeout, onScreen, reduced } fro
 import { playing, year } from './newyear/moment.js';
 import { createRockets } from './newyear/rockets.js';
 import { openSound } from './newyear/sound.js';
-import { PALETTE } from './newyear/sky.js';
+import { PALETTE, steady } from './newyear/sky.js';
 
 const props = defineProps({ phone: { type: Boolean, default: false } });
 
@@ -45,7 +45,7 @@ function later(fn, ms) {
   timers.add(cancel);
 }
 
-const seconds = () => motionNow() / 1000 - epoch;
+const seconds = (ms = motionNow()) => ms / 1000 - epoch;
 /* The graphics chip counts in short floats: keep the clock near zero. */
 const epoch = motionNow() / 1000;
 
@@ -75,6 +75,7 @@ function run() {
   running.value = true;
   let last = motionNow();
   let slow = 0;
+  const clock = steady();
   const frame = (now) => {
     const dt = now - last;
     last = now;
@@ -85,7 +86,7 @@ function run() {
     }
     const out = fade === null ? 1 : 1 - (now - fade) / 500;
     if (out <= 0 || !rockets.busy() || rockets.lost() || !onScreen(hero)) return rest();
-    rockets.draw(out);
+    rockets.draw(seconds(clock(now)), out);
     cancelFrame = motionFrame(frame);
   };
   cancelFrame = motionFrame(frame);
