@@ -2,7 +2,7 @@
 // the river. It only ever starts from the member's own tap; the first showing, which opens by
 // itself, is silent. Every sound is scheduled from the picture's own beats and pauses with it
 // when the tab is left.
-import { onMotionChange } from '../motion.js';
+import { motionTimeout, onMotionChange } from '../motion.js';
 import { sequence } from './sky.js';
 import { BEATS as B } from './skywriter.js';
 
@@ -128,11 +128,12 @@ export function orchestra(c) {
     src.stop(at + attack + decay * 1.6);
   }
 
-  /* A music-box tine: a clear note, a glassy partial that dies fast, and the pluck. */
-  function tine(at, midi, v, pan = 0) {
+  /* A music-box tine: a clear note, a glassy partial that dies fast, and the pluck. `damped`:
+     the same tine is about to be struck again. */
+  function tine(at, midi, v, pan = 0, damped = false) {
     const p = hz(midi);
-    tone(at, p, p, v, 0.003, 1.8, { send: 0.45, pan });
-    tone(at, p * 1.002, p * 1.002, v * 0.35, 0.003, 1.3, { pan });
+    tone(at, p, p, v, 0.003, damped ? 0.32 : 1.8, { send: 0.45, pan });
+    tone(at, p * 1.002, p * 1.002, v * 0.35, 0.003, damped ? 0.28 : 1.3, { pan });
     tone(at, p * 3.01, p * 3.01, v * 0.15, 0.002, 0.45, { send: 0.3, pan });
     tone(at, p * 6.2, p * 6.2, v * 0.045, 0.001, 0.12, { pan });
   }
@@ -165,24 +166,24 @@ export function orchestra(c) {
      `v` is its loudness; small ones are far off, so duller. */
   function boom(at, v, pan = 0, far = false) {
     if (!far) {
-      air(at, 'bandpass', 2600, 900, 0.5, v * 1.9, 0.001, 0.09, { pan, send: 0.6 });
+      air(at, 'bandpass', 1750, 750, 0.65, v * 0.95, 0.004, 0.12, { pan, send: 0.6 });
     }
     /* The middle of it, the part a laptop or a phone can play. */
-    air(at, 'bandpass', far ? 620 : 900, 300, 0.6, v * (far ? 1.1 : 2.1), 0.003, 0.3, {
+    air(at, 'bandpass', far ? 620 : 900, 300, 0.6, v * (far ? 1.1 : 2.05), 0.007, 0.62, {
       pan,
       send: 0.7,
     });
     tone(at, 330, 120, v * 0.4, 0.002, 0.24, { pan, type: 'triangle', send: 0.2 });
-    tone(at, far ? 105 : 128, 41, v * (far ? 0.45 : 0.7), 0.004, far ? 0.4 : 0.55, { pan });
-    air(at, 'lowpass', far ? 420 : 950, 130, 0.5, v * 0.7, 0.006, far ? 0.6 : 0.95, {
+    tone(at, far ? 105 : 128, 41, v * (far ? 0.45 : 0.56), 0.004, far ? 0.4 : 0.55, { pan });
+    air(at, 'lowpass', far ? 420 : 950, 130, 0.5, v * 0.7, 0.006, far ? 0.6 : 1.3, {
       pan,
       send: 0.9,
     });
   }
   /* A rocket on its way up. */
   function lift(at, dur, v, pan = 0) {
-    air(at, 'bandpass', 700, 3000, 1.6, v * 0.5, dur * 0.3, dur * 0.9, { pan, send: 0.25 });
-    tone(at, 640, 1750, v * 0.13, dur * 0.35, dur * 0.8, { pan, send: 0.4 });
+    air(at, 'bandpass', 700, 3000, 1.6, v * 0.72, dur * 0.48, dur * 1.28, { pan, send: 0.25 });
+    tone(at, 640, 1750, v * 0.13, dur * 0.5, dur * 1.05, { pan, send: 0.4 });
   }
   /* Glitter: loose snaps, thinning out. */
   function crackle(at, dur, v, pan = 0) {
@@ -202,8 +203,11 @@ export function orchestra(c) {
     const p = c.createStereoPanner();
     src.buffer = fizz;
     src.loop = true;
+    /* It burns down: lower and slower, so the grain never repeats itself. */
+    src.playbackRate.setValueAtTime(0.98, at);
+    src.playbackRate.linearRampToValueAtTime(0.8, at + dur);
     fl.type = 'bandpass';
-    fl.frequency.value = 4300;
+    fl.frequency.value = 3000;
     fl.Q.value = 0.45;
     p.pan.value = pan;
     g.gain.setValueAtTime(0, at);
@@ -216,9 +220,11 @@ export function orchestra(c) {
   }
 
   const play = (tune, at, beat, v) =>
-    tune.forEach(([b, m], i) =>
-      tine(at + beat(b), m, v * (m > 80 ? 0.85 : 1), (i % 2 ? 1 : -1) * 0.16)
-    );
+    tune.forEach(([b, m], i) => {
+      const [nb, nm] = tune[i + 1] ?? [];
+      const again = nm === m && beat(nb) - beat(b) < 0.25;
+      tine(at + beat(b), m, v * (m > 80 ? 0.85 : 1), (i % 2 ? 1 : -1) * 0.16, again);
+    });
 
   return {
     out,
@@ -241,7 +247,7 @@ export function orchestra(c) {
       tone(t + B.pop, 465, 960, 0.24, 0.002, 0.085, { send: 0.3 });
       tone(t + B.pop, 150, 62, 0.34, 0.004, 0.32);
       lift(t + B.pop, B.burst - B.pop, 0.26, -0.3);
-      boom(t + B.burst, 0.42);
+      boom(t + B.burst, 0.32);
       crackle(t + B.burst + 0.12, 0.7, 0.11);
 
       /* The sparks write; the tune is written with them, and a chord changes with each bar. */
@@ -256,7 +262,7 @@ export function orchestra(c) {
       /* The name is there. */
       chord(t + B.done, [43, 50, 59, 62, 67], 0.028, 0.1, 0.9, 1.6);
       [79, 86].forEach((m, i) => tine(t + B.done + 0.03 * (i + 1), m, 0.06, i ? 0.3 : -0.3));
-      boom(t + B.done, 0.2);
+      boom(t + B.done + 0.09, 0.13, 0, true);
       /* The fireworks round the words, off to the sides and far over the village. */
       [
         [0.25, 0.17, -0.7],
@@ -271,8 +277,10 @@ export function orchestra(c) {
         [2.75, 0.08, -0.3],
         [2.8, 0.14, -0.7],
       ].forEach(([d, v, pan]) => {
-        boom(t + B.done + d + 0.09, v, pan, v < 0.12);
-        if (v > 0.12) crackle(t + B.done + d + 0.5, 0.6, v * 0.22, pan);
+        /* The tune is coming back: the later ones leave it room. */
+        const late = d > 1.5;
+        boom(t + B.done + d + 0.09, late ? v * 0.6 : v, pan, v < 0.12);
+        if (v > 0.12 && !late) crackle(t + B.done + d + 0.5, 0.6, v * 0.22, pan);
       });
 
       /* The letters fall as snow; the tune slows as it comes down. */
@@ -306,26 +314,29 @@ export function openSound(volume = 1) {
   const band = orchestra(c);
   band.out.gain.value = volume;
   let stopped = false;
-  let sleep = 0;
+  let sleep = () => {};
+  let until = 0;
   const wake = () => c.resume().catch(() => {});
   const rest = () => c.suspend().catch(() => {});
   let asleep = false;
   const unpause = onMotionChange((on) => (on && !asleep ? wake() : rest()));
   return {
     ...band,
-    /* `busy`: seconds until what is scheduled next has rung out. */
+    /* `busy`: seconds until what is scheduled next has rung out. The sleep waits on the motion
+       clock, which stops with the sound while the tab is away. */
     now(busy = 8) {
-      clearTimeout(sleep);
+      sleep();
       asleep = false;
       wake();
-      sleep = setTimeout(() => ((asleep = true), rest()), busy * 1000);
+      until = Math.max(until, c.currentTime + busy);
+      sleep = motionTimeout(() => ((asleep = true), rest()), (until - c.currentTime) * 1000);
       return c.currentTime + 0.03;
     },
     stop() {
       if (stopped) return;
       stopped = true;
       unpause();
-      clearTimeout(sleep);
+      sleep();
       band.out.gain.setTargetAtTime(0, c.currentTime, 0.14);
       setTimeout(() => c.close().catch(() => {}), 900);
     },

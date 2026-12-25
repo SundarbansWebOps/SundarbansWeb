@@ -154,7 +154,7 @@ function volley() {
   for (const [wait, x, y, kind, c, size] of VOLLEY)
     fire(
       { x: geo.hw * x, y: geo.hz * y, wait, kind, color: PALETTE[c], size },
-      wait > 4 ? 0.3 : 0.24
+      wait > 4 ? 0.22 : 0.18
     );
 }
 
@@ -214,8 +214,8 @@ function moonrise(moon) {
   const t = sound.now(8);
   sound.lift(t, opens, 0.12, 0.4);
   sound.boom(t + opens + LATE, 0.2, 0.1);
-  sound.chord(t + opens, [50, 57, 62, 66, 69], 0.03, 0.2, 1.4, 2);
-  [78, 74, 78, 81].forEach((m, i) => sound.tine(t + opens + 0.25 + i * 0.19, m, 0.1, i * 0.15));
+  sound.chord(t + opens, [50, 57, 62, 66, 69], 0.024, 0.2, 1.4, 2);
+  [78, 74, 78, 81].forEach((m, i) => sound.tine(t + opens + 0.25 + i * 0.19, m, 0.08, i * 0.15));
 }
 
 function release(lantern) {
@@ -260,7 +260,7 @@ function blossom(tree) {
   if (!sound) return;
   const t = sound.now(7);
   [81, 86, 83, 90, 88, 93, 86, 81, 78, 74].forEach((m, i) =>
-    sound.tine(t + i * 0.1 + i * i * 0.022, m, 0.06 - i * 0.002, 0.45 + (i % 2) * 0.25)
+    sound.tine(t + i * 0.1 + i * i * 0.022, m, 0.078 - i * 0.0026, 0.45 + (i % 2) * 0.25)
   );
 }
 
@@ -306,7 +306,7 @@ watch(theme, async (now) => {
   hush();
   if (now !== 'dark' || playing.value) return;
   /* The switch is a tap of the member's own, so the fireworks may be heard. */
-  if (navigator.userActivation?.isActive) sound = openSound(0.6);
+  if (navigator.userActivation?.isActive) sound = openSound(0.8);
   await fadeReady();
   later(() => open() && onScreen(hero) && volley(), fadeDelay() + 350);
 });
