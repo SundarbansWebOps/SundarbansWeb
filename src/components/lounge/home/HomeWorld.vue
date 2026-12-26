@@ -139,7 +139,7 @@
       <span class="rays r1"></span>
       <span class="rays r2"></span>
       <img class="sun" :src="SUN" alt="" draggable="false" />
-      <span class="moon-glow"></span>
+      <img class="moon-glow" :src="MOON_GLOW" alt="" draggable="false" />
       <img class="moon" :src="MOON" alt="" draggable="false" />
     </div>
   </div>
@@ -149,7 +149,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { mode } from '../state.js';
 import { fadeReady } from '../tide.js';
-import { BIRDS, CLOUDS, KITES, LANTERN_FAR, MOON, PLATE, SUN } from './art.js';
+import { BIRDS, CLOUDS, KITES, LANTERN_FAR, MOON, MOON_GLOW, PLATE, SUN } from './art.js';
 import { animate, motionTimeout, motionActive, lite, rare, reduced } from './motion.js';
 import { winter } from './season.js';
 import WinterLayer from './WinterLayer.vue';
@@ -800,9 +800,9 @@ onBeforeUnmount(() => {
   );
 }
 .moon-glow {
-  inset: -18%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(244 232 208 / 0.22), transparent 70%);
+  inset: -22%;
+  width: 144%;
+  height: 144%;
 }
 /* Rays: two fans of soft light turning against each other at different speeds, so the
    light seems to shimmer. Each is one layer, rotated by the compositor; painted once. */
