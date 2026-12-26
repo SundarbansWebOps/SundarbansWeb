@@ -4,20 +4,21 @@
 import { computed } from 'vue';
 import { fullDate, img, live, panbsRegistered, upcoming } from './events.js';
 
-// One event: anything on air first, then a PAN BS session taking registrations, then the soonest
-// public event of either kind. A PAN BS session this browser already registered for is skipped
-// unless it is live, since then the notice is the way in to join. House events have no per-browser
-// record (they register in the Lounge or on an outside form), so theirs stays until the event starts.
+const istDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+// One event: anything on air first, then the soonest public event of either kind, as in the Lounge.
+// When several start on that same IST day, a PAN BS session taking registrations leads. A PAN BS
+// session this browser already registered for is skipped unless it is live, since then the notice is
+// the way in to join. House events have no per-browser record (they register in the Lounge or on an
+// outside form), so theirs stays until the event starts.
 export const next = computed(() => {
   const open = [...live, ...upcoming].filter(
     (e) => e.stage === 'live' || !(e.panbs && panbsRegistered.includes(e.dbId))
   );
-  return (
-    open.find((e) => e.stage === 'live') ??
-    open.find((e) => e.panbs && e.registers) ??
-    open[0] ??
-    null
-  );
+  const first = open[0]; // live, then upcoming soonest first
+  if (!first || first.stage === 'live') return first ?? null;
+  const sameDay = (e) => e.at && first.at && istDay(e.at) === istDay(first.at);
+  return open.find((e) => e.panbs && e.registers && sameDay(e)) ?? first;
 });
 
 export const isLive = computed(() => next.value?.stage === 'live');
@@ -60,8 +61,7 @@ export const dateParts = computed(() => {
 const daysLeft = computed(() => {
   const at = next.value?.at;
   if (!at || isLive.value) return null;
-  const ist = (d) => new Date(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
-  const n = Math.round((ist(at) - ist(new Date())) / 864e5);
+  const n = Math.round((new Date(istDay(at)) - new Date(istDay(new Date()))) / 864e5);
   return n >= 0 ? n : null;
 });
 
