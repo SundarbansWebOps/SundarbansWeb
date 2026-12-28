@@ -65,7 +65,7 @@ function seeAll() {
   display: grid;
   gap: 12px;
 }
-/* A painted cartouche: ink outline, a vermilion inner rule, marigold studs at the ends. */
+/* A painted cartouche: classic ink & vermilion rule in light; icy-blue midnight rule in dark. */
 .box {
   position: relative;
   display: flex;
@@ -79,7 +79,16 @@ function seeAll() {
   box-shadow:
     inset 0 0 0 3px var(--pcard),
     inset 0 0 0 4.5px var(--pv);
-  transition: box-shadow 0.25s;
+  transition:
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+:root[data-theme='dark'] .box {
+  border: 1.5px solid var(--pline, var(--pi));
+  box-shadow:
+    inset 0 0 0 3px var(--pcard),
+    inset 0 0 0 4px color-mix(in srgb, var(--pv) 45%, transparent),
+    var(--pshadow, none);
 }
 .box::before,
 .box::after {
@@ -93,17 +102,38 @@ function seeAll() {
   border-radius: 50%;
   background: var(--pmari);
 }
+:root[data-theme='dark'] .box::before,
+:root[data-theme='dark'] .box::after {
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border: 1.5px solid var(--pdark, var(--pi));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--pmari) 45%, transparent);
+}
 .box::before {
   left: -7px;
 }
 .box::after {
   right: -7px;
 }
+:root[data-theme='dark'] .box::before {
+  left: -6px;
+}
+:root[data-theme='dark'] .box::after {
+  right: -6px;
+}
 .box:focus-within {
   box-shadow:
     inset 0 0 0 3px var(--pcard),
     inset 0 0 0 4.5px var(--pv),
     0 0 0 4px color-mix(in srgb, var(--pmari) 55%, transparent);
+}
+:root[data-theme='dark'] .box:focus-within {
+  border-color: var(--pv);
+  box-shadow:
+    inset 0 0 0 3px var(--pcard),
+    inset 0 0 0 4px var(--pv),
+    0 0 0 4px color-mix(in srgb, var(--pmari) 26%, transparent);
 }
 .box .ic {
   flex: none;
@@ -132,9 +162,13 @@ input::-webkit-search-cancel-button {
   border: 1.5px solid var(--pi);
   border-radius: 99px;
   background: var(--pmari);
-  color: #1d1915;
+  color: var(--pdark, #1d1915);
   font-size: 14px;
   font-weight: 650;
+}
+:root[data-theme='dark'] .all {
+  border-color: var(--pmari);
+  font-weight: 700;
 }
 .hits {
   display: grid;
@@ -158,7 +192,11 @@ input::-webkit-search-cancel-button {
   animation: drop 0.35s var(--ease-out) both;
   transition:
     transform 0.2s var(--ease-spring),
-    background 0.2s;
+    background 0.2s,
+    border-color 0.2s;
+}
+:root[data-theme='dark'] .hits button {
+  border: 1px solid var(--pline, var(--pi));
 }
 .hits li:nth-child(2) button {
   animation-delay: 40ms;
@@ -178,6 +216,9 @@ input::-webkit-search-cancel-button {
 .hits button:hover {
   background: var(--pmari-soft);
   transform: translateX(3px);
+}
+:root[data-theme='dark'] .hits button:hover {
+  border-color: var(--pv);
 }
 .hits b {
   font-size: 16px;
@@ -213,11 +254,26 @@ input::-webkit-search-cancel-button {
   color: var(--pi);
   font-size: 13.5px;
   font-weight: 600;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    color 0.2s;
+}
+:root[data-theme='dark'] .try button,
+:root[data-theme='dark'] .none button {
+  border: 1px dashed color-mix(in srgb, var(--pv) 55%, transparent);
+  background: color-mix(in srgb, var(--pcard) 70%, transparent);
 }
 .try button:hover,
 .none button:hover {
   border-style: solid;
   background: var(--pcard);
+}
+:root[data-theme='dark'] .try button:hover,
+:root[data-theme='dark'] .none button:hover {
+  border-color: var(--pv);
+  background: var(--pmari-soft);
+  color: var(--pmari);
 }
 @media (max-width: 760px) {
   .hits button {
