@@ -1,23 +1,31 @@
 <template>
   <header class="anav">
     <div class="anav-in">
-      <a class="anav-brand" href="#/lounge" aria-label="Sundarbans House Admin">
+      <RouterLink class="anav-brand" to="/lounge" aria-label="Sundarbans House Admin">
         <img :src="CREST" alt="" width="34" height="34" />
         <span class="anav-word" aria-hidden="true">
           <b>Sundarbans</b>
           <small>Admin</small>
         </span>
-      </a>
+      </RouterLink>
 
       <nav class="anav-links" aria-label="Site destinations">
-        <a href="#/lounge">Lounge</a>
-        <a class="anav-site" href="#/" aria-label="Open the website">
+        <RouterLink to="/lounge">Lounge</RouterLink>
+        <RouterLink class="anav-site" to="/" aria-label="Open the website">
           <span>Website</span>
           <LineIcon name="external" />
-        </a>
+        </RouterLink>
       </nav>
 
       <div class="anav-actions">
+        <button
+          type="button"
+          class="anav-icon anav-search"
+          aria-label="Search and commands"
+          @click="emit('search')"
+        >
+          <LineIcon name="search" />
+        </button>
         <button
           v-if="membersVisible && canAddStudents"
           type="button"
@@ -37,7 +45,7 @@
         </button>
         <button
           type="button"
-          class="anav-icon"
+          class="anav-icon anav-theme"
           :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
           @click="emit('toggle-theme', $event)"
         >
@@ -78,7 +86,7 @@ defineProps({
   avatarUrl: { type: String, default: '' },
   avatarFailed: { type: Function, required: true },
 });
-const emit = defineEmits(['add-students', 'create', 'profile', 'toggle-theme']);
+const emit = defineEmits(['add-students', 'create', 'profile', 'search', 'toggle-theme']);
 </script>
 
 <style scoped>
@@ -309,63 +317,57 @@ const emit = defineEmits(['add-students', 'create', 'profile', 'toggle-theme']);
   }
 }
 
+/* Phone: the crest, then only what a thumb needs often. The Lounge, the website, the theme and Add
+   students are one tap further, in the account menu and Create. */
+/* With a keyboard this is Ctrl K. */
+.anav-search {
+  display: none;
+}
 @media (max-width: 760px) {
-  .anav-links {
-    position: static;
-    transform: none;
+  .anav-icon.anav-search {
+    display: grid;
   }
-
-  .anav-actions {
-    margin-left: 0;
-  }
-
-  .anav-word {
+  .anav-links,
+  .anav-add,
+  .anav-theme {
     display: none;
   }
 
-  .anav-brand img {
-    width: 32px;
-    height: 32px;
-  }
-}
-
-@media (max-width: 560px) {
   .anav-in {
-    gap: 2px;
+    padding: 0 8px 0 14px;
   }
 
-  .anav-brand img {
-    width: clamp(28px, 7vw, 32px);
-    height: clamp(28px, 7vw, 32px);
-  }
-
-  .anav-action {
-    width: 32px;
-    height: 32px;
-  }
-
-  .anav-links {
-    gap: 8px;
-  }
-
-  .anav-links a {
-    padding: 8px 0;
-    font-size: 12px;
-  }
-
-  .anav-site svg {
-    width: clamp(11px, 2.3vw, 13px);
-    height: clamp(11px, 2.3vw, 13px);
-  }
-
-  .anav-icon,
-  .anav-profile {
-    width: 32px;
-    height: 32px;
+  .anav-brand {
+    min-height: 44px;
   }
 
   .anav-actions {
-    gap: 2px;
+    gap: 6px;
+  }
+
+  .anav-action.anav-create,
+  .anav-icon,
+  .anav-profile {
+    width: 44px;
+    height: 44px;
+  }
+
+  .anav-create {
+    border-radius: 12px;
+  }
+
+  .plus {
+    font-size: 21px;
+  }
+
+  .anav-icon {
+    border-color: transparent;
+    background: none;
+  }
+
+  .anav-icon :deep(svg) {
+    width: 22px;
+    height: 22px;
   }
 }
 </style>

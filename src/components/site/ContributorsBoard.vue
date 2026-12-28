@@ -91,8 +91,9 @@
           <div
             ref="boxEl"
             class="tide-box"
+            @pointerdown="onBoxMove"
             @pointermove="onBoxMove"
-            @pointerleave="hoverWeek = null"
+            @pointerleave="$event.pointerType === 'mouse' && (hoverWeek = null)"
           >
             <svg
               v-if="chart"
@@ -769,7 +770,8 @@ onBeforeUnmount(() => {
 }
 .split {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   align-items: baseline;
   font-size: 17px;
   font-weight: 600;

@@ -5,6 +5,7 @@
 // it, so the public pages stay light.
 import { computed, reactive, ref } from 'vue';
 import { createProfileSession } from './auth-profile.js';
+import { noConnection } from './no-connection.js';
 
 let client;
 const sb = async () => (client ??= (await import('./supabase.js')).supabase);
@@ -143,6 +144,7 @@ export async function signOut() {
 // Error text from an RPC, ready to show (the database writes them for people).
 export function errorText(error) {
   if (!error) return '';
+  if (noConnection(error)) return 'No connection. Check your internet and try again.';
   if (error.code === '42501') return error.message || 'You are not allowed to do that.';
   return error.message || 'Something went wrong. Please try again.';
 }

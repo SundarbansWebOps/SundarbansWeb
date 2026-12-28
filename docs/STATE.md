@@ -1,9 +1,10 @@
 # Sundarbans House — State
 
-> IITM BS frontend/backend · Last checkpoint: 2026-12-15
+> IITM BS frontend/backend · Last checkpoint: 2026-12-29
 
 ## In progress / next
 
+- **Phone Admin + installable app** — `feat/mobile-pwa`. Installed and used offline on a real Android phone. Still to check on a real iPhone: install and Google sign-in inside the app. See `sessions/2026-12-29.md`.
 - **Christmas art try** on `feat/lounge-christmas-fir` from local PR #255 fixes. Raja to review the decorated original mangrove, daytime garland and painted moon. See `sessions/2026-12-15.md`.
 - **Lounge Christmas theme — PR #255 open.** Sleigh, river lights, day ornaments, dressed lantern/kite/boat/mangrove/ticket; 20–28 Dec IST, `?christmas=1|0`. See `sessions/2026-12-11.md`.
 - **Custom scrollbars (try)** — branch `feat/ui-custom-scrollbars`, worktree `../SundarbansWeb-wt/custom-scrollbars`. Public + Lounge scrollbars; Raja verifies locally, then ship. See `sessions/2026-11-20.md`.
@@ -49,6 +50,8 @@
 
 ## Gotchas
 
+- The service worker runs only in the production build. Playwright blocks it except in `e2e/pwa.spec.js`, because requests it handles skip the Supabase mock.
+- Links inside Admin must be `RouterLink`: a plain `#/` link looks like Back to the unsaved-form guard.
 - Winter art.js swap is Lounge-wide: winter plates also show on the Events band and WelcomeTour (keeps the Home↔Events morph consistent).
 - Night snow is masked to light pools measured from `.h-mine`/`.h-boat` offsets; moving those elements in `lounge.css` needs `WinterLayer.vue` measure() kept in sync.
 - Preserve unrelated changes in every worktree; don't reset or clean.

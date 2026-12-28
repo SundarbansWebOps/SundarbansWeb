@@ -109,8 +109,7 @@ kbd {
 }
 .menu-list {
   display: grid;
-  gap: 6px;
-  margin-top: 16px;
+  gap: 8px;
 }
 .menu-list button,
 .menu-list a {
@@ -296,9 +295,33 @@ kbd {
     padding: 20px;
   }
 }
+.phone-only,
+.menu-list .phone-only {
+  display: none;
+}
 @media (max-width: 760px) {
   .admin-page {
     --admin-gutter: 12px;
+    /* The bottom bar's height, for what sits just above it. */
+    --desk-bar: calc(66px + env(safe-area-inset-bottom));
+  }
+  .menu-list button.phone-only,
+  .menu-list a.phone-only,
+  .adm-profile-action.phone-only {
+    display: flex;
+  }
+  .wide-only {
+    display: none;
+  }
+  .page-head {
+    margin-bottom: 14px;
+  }
+  .page-head p {
+    font-size: 13.5px;
+  }
+  .menu-list.pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   .command-desk {
     display: block;
@@ -311,7 +334,9 @@ kbd {
   }
   .bottom-nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    min-height: var(--desk-bar);
     position: fixed;
     bottom: 0;
     left: 0;
@@ -343,7 +368,7 @@ kbd {
     position: relative;
     display: grid;
     place-items: center;
-    width: 56px;
+    width: min(56px, 100%);
     height: 30px;
     border-radius: 99px;
     transition:
@@ -382,8 +407,9 @@ kbd {
     box-sizing: content-box;
   }
 }
-@media (max-width: 560px) {
-  .admin-page {
-    --admin-gutter: 8px;
+/* No keyboard, no use for its shortcuts. */
+@media (hover: none) and (max-width: 760px) {
+  .adm-profile-action.keys-only {
+    display: none;
   }
 }

@@ -90,6 +90,14 @@ const COLS = [
   .tree {
     --g: 12px;
   }
+  /* The Lower House Council's whole row of faces fits a 320px phone. */
+  .tree .pill {
+    max-width: 100%;
+    padding-inline: 14px;
+  }
+  .tree .faces img + img {
+    margin-left: -15px;
+  }
 }
 
 .pill {
@@ -281,10 +289,18 @@ const COLS = [
 
 /* Phone: two chip columns share the width, so tighten the chip around its heads. */
 @media (max-width: 560px) {
+  .col {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .chip {
     gap: 6px;
-    padding: 0 8px;
-    font-size: 13.5px;
+    height: auto;
+    min-height: 44px;
+    /* The longest name with two faces fits half of a 320px screen, or wraps in a wider font. */
+    padding: 0 clamp(4px, calc(10vw - 28px), 8px);
+    line-height: 1.15;
+    white-space: normal;
+    font-size: clamp(12.5px, 4vw, 13.5px);
   }
   .heads img {
     width: 20px;

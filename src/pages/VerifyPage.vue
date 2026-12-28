@@ -190,6 +190,7 @@ async function verify() {
   margin: 0 auto;
   padding: 40px 24px 72px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
 }
 h1 {
@@ -211,6 +212,7 @@ h1 {
 .slip {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 22px 24px 18px;
   border-radius: var(--r);

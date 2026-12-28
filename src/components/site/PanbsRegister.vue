@@ -923,4 +923,12 @@ h2 {
   margin: 0;
   white-space: pre-line;
 }
+@media (max-width: 760px) {
+  /* Below 16px an iPhone zooms the page when the field is focused. */
+  .f input,
+  .f select,
+  .f textarea {
+    font-size: 16px;
+  }
+}
 </style>

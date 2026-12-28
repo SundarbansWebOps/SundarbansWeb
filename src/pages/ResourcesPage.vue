@@ -300,6 +300,7 @@ function pick(d) {
 }
 .content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-width: 0;
 }
@@ -622,9 +623,13 @@ function pick(d) {
   .branch {
     padding: 9px 8px 10px;
   }
-  /* Phone: the four codes and counts carry the choice; the full name stays in aria-label. */
+  /* Phone: the four codes and counts carry the choice; the full name is only read aloud. */
   .branch-name {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .board {
     grid-template-columns: minmax(0, 1fr);

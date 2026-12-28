@@ -412,7 +412,11 @@ function exportCsvResult() {
 .tall {
   min-height: 150px;
   font-family: var(--mono);
-  font-size: 13px;
+}
+@media (min-width: 761px) {
+  .tall {
+    font-size: 13px;
+  }
 }
 .results {
   margin: 0;

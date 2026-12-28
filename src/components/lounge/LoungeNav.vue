@@ -554,8 +554,13 @@ html:where(.lounge-active).vt-page .lnav-strip {
 
   :where(html.lounge-active) .lnav-btn,
   :where(html.lounge-active) .lnav-me {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
+  }
+
+  :where(html.lounge-active) .lnav-strip-x {
+    width: 44px;
+    height: 44px;
   }
 
   :where(html.lounge-active) .lnav-strip-body {

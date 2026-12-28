@@ -28,6 +28,7 @@
     <SiteFooter v-if="Component && !isStandalone && route.name !== 'Admin'" />
   </RouterView>
   <CourseSheet />
+  <InstallHelp v-if="installHelpOpen" />
   <LoungeDoor v-if="door.rect" overlay entry :rect="door.rect" @done="endDoor" />
   <!-- matched: before the first route resolves, route.path reads '/' on every page. -->
   <LaunchFilm v-if="launch.offer && route.matched.length && route.path === '/'" />
@@ -44,7 +45,9 @@ import SiteFooter from './components/site/SiteFooter.vue';
 import CourseSheet from './components/site/CourseSheet.vue';
 import LoungeDoor from './components/site/LoungeDoor.vue';
 import LaunchFilm from './components/site/LaunchFilm.vue';
-import { store } from './lib/store.js';
+import InstallHelp from './components/site/InstallHelp.vue';
+import { installHelpOpen } from './lib/pwa.js';
+import { store, toast } from './lib/store.js';
 import { door, endDoor } from './lib/door.js';
 import { checkLaunch, launch } from './lib/launch.js';
 
@@ -55,6 +58,9 @@ const router = useRouter();
 // it ends the door, so nothing is left covering a page.
 router.afterEach((to) => {
   if (door.rect && to.path !== door.target) endDoor();
+});
+router.onError(() => {
+  if (!navigator.onLine) toast('You are offline. Connect to open this page.');
 });
 const isLounge = computed(
   () =>

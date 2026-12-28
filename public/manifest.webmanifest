@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "Sundarbans House",
+  "short_name": "Sundarbans",
+  "description": "Notes, past papers, events and the members' Lounge of Sundarbans House, IIT Madras BS.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f2e8",
+  "theme_color": "#f7f2e8",
+  "categories": ["education", "social"],
+  "icons": [
+    { "src": "/icons/crest-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/crest-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Lounge", "url": "/#/lounge", "icons": [{ "src": "/icons/crest-192.png", "sizes": "192x192" }] },
+    { "name": "Resources", "url": "/#/resources", "icons": [{ "src": "/icons/crest-192.png", "sizes": "192x192" }] },
+    { "name": "Events", "url": "/#/events", "icons": [{ "src": "/icons/crest-192.png", "sizes": "192x192" }] }
+  ]
+}

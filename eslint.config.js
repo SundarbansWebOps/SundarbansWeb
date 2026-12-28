@@ -29,12 +29,24 @@ export default [
 
   // Tooling configs run in Node, not the browser.
   {
-    files: ['vite.config.js', 'eslint.config.js', 'playwright.config.js', 'middleware.js'],
+    files: [
+      'vite.config.js',
+      'eslint.config.js',
+      'playwright.config.js',
+      'middleware.js',
+      'src/pwa/plugin.js',
+    ],
     languageOptions: {
       globals: {
         ...globals.node,
       },
     },
+  },
+
+  // The service worker: BUILD is filled in at build time by src/pwa/plugin.js.
+  {
+    files: ['src/pwa/sw.js'],
+    languageOptions: { globals: { ...globals.serviceworker, __BUILD__: 'readonly' } },
   },
 
   // Must stay last: turns off every rule that would fight Prettier.

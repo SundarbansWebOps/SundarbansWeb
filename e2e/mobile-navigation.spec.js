@@ -95,7 +95,11 @@ for (const role of ['member', 'rc', 'sa']) {
       await page.locator('.bottom-nav').getByRole('button', { name: 'More', exact: true }).click();
       await expect(page.locator('.menu-list')).toBeVisible();
       await page.keyboard.press('Escape');
-      await page.locator('.anav-links').getByRole('link', { name: 'Lounge', exact: true }).click();
+      await page.getByRole('button', { name: 'Your account', exact: true }).click();
+      await page
+        .getByRole('dialog', { name: 'Your account' })
+        .getByRole('link', { name: 'Lounge', exact: true })
+        .click();
       await expect(page.locator('.lnav-tabs')).toBeVisible();
     }
     await page.locator('.lnav-tabs').getByRole('link', { name: 'Website', exact: true }).click();

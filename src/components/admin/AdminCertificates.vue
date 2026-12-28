@@ -496,8 +496,12 @@ async function cancel() {
   letter-spacing: -0.02em;
 }
 .list {
-  font-size: 13.5px;
   white-space: pre;
+}
+@media (min-width: 761px) {
+  .list {
+    font-size: 13.5px;
+  }
 }
 .adm-card .adm-msg,
 .adm-card .adm-actions {

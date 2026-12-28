@@ -255,7 +255,8 @@ function isChunkLoadError(error) {
   // whose fetch blips.
   return (
     /dynamically imported module/i.test(message) ||
-    /Importing a module script failed/i.test(message)
+    /Importing a module script failed/i.test(message) ||
+    /Unable to preload CSS/i.test(message) // Vite's own error for a page's stylesheet
   );
 }
 
@@ -279,6 +280,8 @@ function writeReloadMarker(value) {
 
 router.onError((error, to) => {
   if (!isChunkLoadError(error)) return;
+  // No connection: a reload cannot help, and would lose the page the reader is on (App.vue says so).
+  if (!navigator.onLine) return;
   if (readReloadMarker() === to.fullPath) return;
   // Storage disabled (private mode / embedded webview) means the loop guard
   // cannot be armed. One broken page beats an unbreakable reload loop.

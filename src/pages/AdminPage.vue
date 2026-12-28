@@ -10,6 +10,7 @@
       @add-students="create('students')"
       @create="createOpen = true"
       @profile="profileOpen = true"
+      @search="paletteOpen = true"
       @toggle-theme="toggleTheme"
     />
     <div class="command-desk">
@@ -48,7 +49,7 @@
             :key="tab"
             ref="panel"
             :lookups="lookups"
-            :initial-id="selectedId"
+            :initial-id="record.tab === tab ? record.id : null"
             @changed="refresh"
             @navigate="navigate"
             @edit-form="openEventForm"
@@ -87,26 +88,31 @@
         @create="create"
       />
       <AdminConfirmHost />
-      <AdminDialog v-if="moreOpen" title="Admin sections" @close="moreOpen = false"
-        ><div class="menu-list">
-          <button v-for="item in tabs" :key="item.id" @click="navigate(item.id)">
-            <LineIcon :name="item.icon" />{{ item.label }}</button
-          ><button
-            @click="
-              profileOpen = true;
-              moreOpen = false;
-            "
+      <!-- What the bottom bar has no room for; everything else is one tap away already. -->
+      <AdminDialog v-if="moreOpen" sheet title="More" @close="moreOpen = false"
+        ><div class="menu-list pairs">
+          <button
+            v-for="item in moreTabs"
+            :key="item.id"
+            :aria-current="tab === item.id ? 'page' : undefined"
+            @click="navigate(item.id)"
           >
-            Your account
+            <LineIcon :name="item.icon" />{{ item.label }}
           </button>
         </div></AdminDialog
       >
-      <AdminDialog v-if="createOpen" title="Create" @close="createOpen = false"
+      <AdminDialog v-if="createOpen" sheet title="Create" @close="createOpen = false"
         ><div class="menu-list">
           <button @click="create('events')"><LineIcon name="cal" />New event</button
           ><button @click="create('forms')"><LineIcon name="book" />New form</button
           ><button v-if="noticesVisible" @click="create('notices')">
-            <LineIcon name="chat" />New notice
+            <LineIcon name="chat" />New notice</button
+          ><button
+            v-if="membersVisible && !isWebOps"
+            class="phone-only"
+            @click="create('students')"
+          >
+            <LineIcon name="people" />Add students
           </button>
         </div></AdminDialog
       >
@@ -136,7 +142,31 @@
           <nav class="adm-profile-actions" aria-label="Account actions">
             <button
               type="button"
-              class="adm-profile-action"
+              class="adm-profile-action phone-only"
+              @click="toggleTheme($event)"
+            >
+              <span class="adm-profile-action-icon">
+                <LineIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
+              </span>
+              <span>{{ theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme' }}</span>
+            </button>
+            <RouterLink class="adm-profile-action phone-only" to="/lounge">
+              <span class="adm-profile-action-icon"><LineIcon name="door" /></span>
+              <span>Lounge</span>
+              <LineIcon name="next" />
+            </RouterLink>
+            <RouterLink class="adm-profile-action phone-only" to="/">
+              <span class="adm-profile-action-icon"><LineIcon name="external" /></span>
+              <span>Website</span>
+              <LineIcon name="next" />
+            </RouterLink>
+            <button v-if="canInstall" type="button" class="adm-profile-action" @click="installApp">
+              <span class="adm-profile-action-icon"><LineIcon name="install" /></span>
+              <span>Install app</span>
+            </button>
+            <button
+              type="button"
+              class="adm-profile-action keys-only"
               @click="
                 helpOpen = true;
                 profileOpen = false;
@@ -178,8 +208,17 @@
   </div>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import AdminNav from '../components/admin/AdminNav.vue';
 import LineIcon from '../components/site/LineIcon.vue';
 import AdminDialog from '../components/admin/AdminDialog.vue';
@@ -210,13 +249,43 @@ import {
   signOut,
 } from '../lib/auth.js';
 import { loadAdminOverview, loadLookups } from '../lib/admin.js';
+import { closeTopDialog } from '../lib/admin-dialogs.js';
+import { usePhone } from '../lib/media.js';
+import { reloadOnce } from '../lib/reload-once.js';
+import { canInstall, installApp } from '../lib/pwa.js';
 import { theme, toggleTheme } from '../lib/theme.js';
 // It carries the certificate art, so it loads when opened.
-const AdminCertificates = defineAsyncComponent(
-  () => import('../components/admin/AdminCertificates.vue')
-);
+const AdminCertificates = defineAsyncComponent({
+  loader: () =>
+    reloadOnce('certificates', () => import('../components/admin/AdminCertificates.vue')),
+  errorComponent: () =>
+    h(
+      'p',
+      { class: 'adm-msg err', role: 'alert' },
+      'This section did not load. Check your connection, then reload the page.'
+    ),
+});
 const route = useRoute();
 const router = useRouter();
+const phone = usePhone();
+// Back with a dialog open closes the dialog, asking first if something was typed in it.
+let popped = null;
+const stopListening = router.options.history.listen((_to, _from, { delta }) => {
+  // Links in Admin go through the router, so this is Back or Forward.
+  popped = { delta };
+});
+const closeDialogFirst = (_to, from) => {
+  const back = popped;
+  popped = null;
+  if (!back || !closeTopDialog()) return true;
+  // The router steps forward again by itself, except between pages it counts as one (delta 0,
+  // after a plain # link): there only the address needs putting back.
+  if (!back.delta) router.options.history.replace(from.fullPath);
+  return false;
+};
+onBeforeRouteUpdate(closeDialogFirst);
+onBeforeRouteLeave(closeDialogFirst);
+onBeforeUnmount(stopListening);
 // Super Admins and RCs manage student records; a Head or Co-Head also sees Students (their
 // community's tagged students) and Requests (to ask for a tag removal). Web Ops sees what a Super
 // Admin sees except the house-upload Directory, drafts house-wide records and files RC requests.
@@ -346,19 +415,24 @@ const tab = computed(() =>
   tabs.value.some((t) => t.id === route.query.tab) ? route.query.tab : 'overview'
 );
 const current = computed(() => tabs.value.find((t) => t.id === tab.value));
+// The bottom bar: four sections and More. Who decides requests has them there; a Head or Co-Head
+// runs events and forms.
 const phoneTabs = computed(() =>
   tabs.value.filter((t) =>
     [
       'overview',
-      ...(membersVisible.value ? ['requests', 'students'] : ['students', 'events', 'forms']),
+      'students',
+      'events',
+      ...(membersVisible.value ? ['requests'] : ['forms']),
     ].includes(t.id)
   )
 );
+const moreTabs = computed(() => tabs.value.filter((t) => !phoneTabs.value.includes(t)));
 const lookups = ref(null);
 const overview = ref({});
 const loadError = ref('');
 const panel = ref(null);
-const selectedId = ref(null);
+const record = ref({}); // the record a section was asked to open: { tab, id }
 const paletteOpen = ref(false);
 const moreOpen = ref(false);
 const createOpen = ref(false);
@@ -387,13 +461,23 @@ const roleLabel = computed(() =>
 async function navigate(id, recordId = null) {
   if (!tabs.value.some((t) => t.id === id)) return;
   const same = tab.value === id;
-  selectedId.value = recordId;
+  record.value = { tab: id, id: recordId };
   paletteOpen.value = moreOpen.value = createOpen.value = false;
-  await router.replace({ query: { tab: id } });
+  // On a phone a new section is a step in the history, so Back returns to the last one.
+  if (!same) {
+    // An open request is its own screen on a phone, kept in the address (AdminRequests).
+    const open = phone.value && id === 'requests' && recordId ? recordId : undefined;
+    await router[phone.value ? 'push' : 'replace']({ query: { tab: id, open } });
+  }
   await nextTick();
+  // The menu that was tapped is gone; carry on from the new section, not the top of the page.
+  if (document.activeElement === document.body)
+    document.getElementById('main-content')?.focus({ preventScroll: true });
   if (same && recordId) panel.value?.openRecord?.(recordId);
+  else if (same) panel.value?.showQueue?.();
   window.scrollTo({ top: 0 });
 }
+watch(tab, () => window.scrollTo({ top: 0 }));
 async function openStudent(id) {
   await navigate('students');
   panel.value?.openRecord?.(id);
@@ -420,7 +504,9 @@ let gAt = 0;
 function shortcuts(event) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
-    paletteOpen.value = !paletteOpen.value;
+    // Not over an open dialog: going elsewhere from there would drop what was typed in it.
+    if (paletteOpen.value) paletteOpen.value = false;
+    else if (!document.querySelector('dialog[open]')) paletteOpen.value = true;
     return;
   }
   if (

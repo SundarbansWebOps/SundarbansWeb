@@ -220,4 +220,9 @@ small {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (max-width: 760px) {
+  .mode-btn {
+    min-height: 40px;
+  }
+}
 </style>

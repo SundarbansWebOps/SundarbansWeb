@@ -277,4 +277,12 @@ textarea:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (max-width: 760px) {
+  /* Below 16px an iPhone zooms the page when the field is focused. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
 </style>

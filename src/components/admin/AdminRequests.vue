@@ -1,6 +1,6 @@
 <template>
   <div>
-    <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
+    <p v-if="error" ref="errorEl" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
     <div class="request-desk" :class="{ 'mobile-open': mobileOpen }">
       <aside class="adm-card queue" aria-label="Request queue">
@@ -25,7 +25,8 @@
           v-for="r in visible"
           :key="r.id"
           class="queue-row"
-          :aria-current="selected?.id === r.id ? 'true' : undefined"
+          :aria-current="!phone && selected?.id === r.id ? 'true' : undefined"
+          :disabled="busy || loading"
           @click="select(r)"
         >
           <b
@@ -41,7 +42,7 @@
             }}</small
           >
         </button>
-        <div v-if="!visible.length && !loading" class="empty">
+        <div v-if="!visible.length && !loading && !error" class="empty">
           <img :src="clearArt" alt="" /><b>Nothing here</b>
           <p>
             {{
@@ -63,9 +64,7 @@
         <p class="queue-footer keys">J / K move · A approve · R rejection note</p>
       </aside>
       <article v-if="selected" class="adm-card request-detail">
-        <button class="adm-btn ghost small back" @click="mobileOpen = false">
-          Back to requests
-        </button>
+        <button class="adm-btn ghost small back" @click="showQueue">Back to requests</button>
         <p class="adm-kicker">{{ requestLabel(selected) }}</p>
         <h2>{{ targetName(selected) }}</h2>
         <p class="adm-note">
@@ -165,13 +164,13 @@
             <div class="decision-actions">
               <button
                 :class="['adm-btn', selected.type === 'member_hard_delete' ? 'danger' : 'mari']"
-                :disabled="busy"
+                :disabled="busy || loading"
                 @click="approve(selected)"
               >
                 {{
                   selected.type === 'member_hard_delete' ? 'Approve and erase' : 'Approve'
                 }}</button
-              ><button class="adm-btn danger" :disabled="busy" @click="reject(selected)">
+              ><button class="adm-btn danger" :disabled="busy || loading" @click="reject(selected)">
                 Reject
               </button>
             </div></template
@@ -197,15 +196,19 @@
         </p>
       </article>
       <div v-else class="adm-card request-detail empty">
-        <img :src="clearArt" alt="" />
-        <h2>Choose a request</h2>
-        <p>Open a request to see the reason, before values and proposed change.</p>
+        <p v-if="loading" class="adm-note">Loading requests...</p>
+        <template v-else>
+          <img :src="clearArt" alt="" />
+          <h2>Choose a request</h2>
+          <p>Open a request to see the reason, before values and proposed change.</p>
+        </template>
       </div>
     </div>
   </div>
 </template>
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { auth, errorText, isSuperAdmin } from '../../lib/auth.js';
 import {
@@ -221,6 +224,7 @@ import {
   syncSignInAccess,
 } from '../../lib/admin.js';
 
+import { usePhone } from '../../lib/media.js';
 import { nameOf, dateOf, ageOf, requestDiff, requestConsequence } from '../../lib/admin-display.js';
 import { ADMIN_ART } from './admin-art.js';
 const clearArt = ADMIN_ART.emptyClear;
@@ -232,10 +236,19 @@ const props = defineProps({
 const emit = defineEmits(['changed', 'navigate']);
 
 const me = computed(() => auth.profile?.id);
-const status = ref('pending');
+// On a phone the queue and the open request take turns on the screen, and the address says which:
+// ?open=<id>. So Back returns to the queue, and a reload opens the same request.
+const route = useRoute();
+const router = useRouter();
+const phone = usePhone();
+const status = ref(route.query.list === 'decided' ? 'decided' : 'pending');
 const bucket = ref('mine');
 const selectedId = ref(props.initialId);
-const mobileOpen = ref(!!props.initialId);
+// The address wins on any width: turning a phone sideways must not change which request is open.
+const chosenId = computed(() => route.query.open || (phone.value ? null : selectedId.value));
+// Set until the request asked for by id (from Overview, or a reload) has been looked for.
+let asked = !!chosenId.value;
+const errorEl = ref(null);
 const total = ref(0);
 const page = ref(0);
 const legacy = ref(false);
@@ -245,22 +258,61 @@ const visible = computed(() =>
     ? requests.value
     : requests.value.filter((r) => (bucket.value === 'mine' ? r.can_decide : !r.can_decide))
 );
-const selected = computed(
-  () => visible.value.find((r) => r.id === selectedId.value) || visible.value[0]
+// A request that was asked for is that one or nothing, never the next in line: Approve sits right
+// under it. Only a desktop that has not chosen yet shows the first.
+const selected = computed(() =>
+  chosenId.value || phone.value
+    ? visible.value.find((r) => r.id === chosenId.value)
+    : visible.value[0]
 );
-watch(() => props.initialId, openRecord);
+const mobileOpen = computed(() => !!route.query.open && (!!selected.value || loading.value));
+watch(
+  () => props.initialId,
+  (id) => id && openRecord(id)
+);
 function openRecord(id) {
+  asked = true;
+  choose(id);
+  if (!loading.value) settle();
+}
+// Shows the request that was asked for, or says that it is not here. On a desktop it stays chosen
+// all the same, so nothing else appears in its place until a row is picked.
+function settle() {
+  if (!asked) return;
+  asked = false;
+  const id = chosenId.value;
+  if (!id) return; // Back was pressed while it loaded
   const row = requests.value.find((r) => r.id === id);
-  if (row) bucket.value = row.can_decide ? 'mine' : 'waiting';
+  if (row) {
+    bucket.value = row.can_decide ? 'mine' : 'waiting';
+    return;
+  }
   selectedId.value = id;
-  mobileOpen.value = true;
+  notice.value = 'That request is no longer waiting here. It may already be decided.';
+  showQueue();
+}
+function choose(id) {
+  selectedId.value = id;
+  if (!phone.value && !route.query.open) return;
+  const list = status.value === 'decided' ? 'decided' : undefined;
+  const query = { ...route.query, open: id, list };
+  if (route.query.open) router.replace({ query });
+  else router.push({ query });
 }
 function select(r) {
-  selectedId.value = r.id;
-  mobileOpen.value = true;
+  choose(r.id);
+  if (phone.value) window.scrollTo({ top: 0 });
+}
+function showQueue() {
+  if (!route.query.open) return;
+  const queue = { query: { ...route.query, open: undefined, list: undefined } };
+  // Step back onto the queue it was opened from, rather than adding a second copy of it.
+  if (window.history.state?.back === router.resolve(queue).fullPath) router.back();
+  else router.replace(queue);
 }
 function shortcut(key, event) {
-  if (!selected.value) return;
+  // On a phone with a keyboard, only the request on the screen can be decided.
+  if (!selected.value || (phone.value && !mobileOpen.value)) return;
   if (key === 'j' || key === 'k') {
     event.preventDefault();
     const i = visible.value.indexOf(selected.value);
@@ -268,7 +320,14 @@ function shortcut(key, event) {
       visible.value[Math.max(0, Math.min(visible.value.length - 1, i + (key === 'j' ? 1 : -1)))]
     );
   }
-  if (key === 'a' && selected.value.can_decide && !busy.value) {
+  if (
+    key === 'a' &&
+    !event.repeat &&
+    selected.value.status === 'pending' &&
+    selected.value.can_decide &&
+    !busy.value &&
+    !loading.value
+  ) {
     event.preventDefault();
     approve(selected.value);
   }
@@ -277,7 +336,7 @@ function shortcut(key, event) {
     rejectionNote.value?.focus();
   }
 }
-defineExpose({ openRecord, shortcut });
+defineExpose({ openRecord, shortcut, showQueue });
 const requests = ref([]);
 const loading = ref(false);
 const busy = ref(false);
@@ -297,21 +356,32 @@ const requestLabel = (r) =>
 // Approvals that change whether the student may sign in.
 const AFFECTS_SIGN_IN = new Set(['member_deletion', 'member_blacklist', 'member_status_change']);
 
+let loads = 0;
 async function load(more = false) {
+  const turn = ++loads;
   loading.value = true;
   error.value = '';
   try {
-    const nextPage = more ? page.value + 1 : 0;
-    const result = await loadRequestDesk({ status: status.value, page: nextPage });
-    requests.value = more ? requests.value.concat(result.rows) : result.rows;
-    total.value = result.total;
-    legacy.value = !!result.legacy;
-    page.value = nextPage;
-    if (props.initialId) openRecord(props.initialId);
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
+    let nextPage = more ? page.value + 1 : 0;
+    for (;;) {
+      const result = await loadRequestDesk({ status: status.value, page: nextPage });
+      if (turn !== loads) return; // another list was asked for meanwhile
+      requests.value = nextPage ? requests.value.concat(result.rows) : result.rows;
+      total.value = result.total;
+      legacy.value = !!result.legacy;
+      page.value = nextPage;
+      // A reload may be on a request from further down: keep looking for it.
+      const found = !asked || requests.value.some((r) => r.id === chosenId.value);
+      if (found || !chosenId.value || legacy.value || !result.rows.length) break;
+      if (requests.value.length >= total.value) break;
+      nextPage++;
+    }
     loading.value = false;
+    settle();
+  } catch (e) {
+    if (turn === loads) error.value = errorText(e);
+  } finally {
+    if (turn === loads) loading.value = false;
   }
 }
 onMounted(() => load());
@@ -319,21 +389,38 @@ function show(s, group = 'mine') {
   status.value = s;
   bucket.value = group;
   selectedId.value = null;
-  mobileOpen.value = false;
   notice.value = '';
+  // Not the last list's rows under this one's name, should it fail to load.
+  requests.value = [];
+  total.value = 0;
+  showQueue();
   load();
 }
 
-async function act(run, message) {
+async function act(r, run, message) {
   busy.value = true;
   error.value = notice.value = '';
   try {
     const result = await run();
     notice.value = typeof message === 'function' ? message(result) : message;
+    // It is decided even if the list below fails to reload.
+    requests.value = requests.value.filter((row) => row.id !== r.id);
+    total.value--;
+    // Back to the queue before it reloads: the next request must never slide in under the thumb
+    // that just decided this one.
+    showQueue();
+    if (phone.value) window.scrollTo({ top: 0 });
+    selectedId.value = null;
     await load();
+    // Decided, but something after it needs attention.
+    if (result?.warning) error.value = result.warning;
     emit('changed');
+    // On a desktop the next request is now under the pointer: a double click must not decide it.
+    await new Promise((resolve) => setTimeout(resolve, 700));
   } catch (e) {
     error.value = errorText(e);
+    await nextTick();
+    if (phone.value) errorEl.value?.scrollIntoView({ block: 'center' });
   } finally {
     busy.value = false;
   }
@@ -344,6 +431,7 @@ function approve(r) {
   if (r.category === 'certificate') return reviewCert(r, true);
   if (r.type === 'member_contact_change')
     return act(
+      r,
       () => executeContactChange(r.id, notes[r.id]),
       'Approved. Their sign-in now uses the new email.'
     );
@@ -357,6 +445,7 @@ function approve(r) {
       (yes) =>
         yes &&
         act(
+          r,
           () => executeHardDelete(r.id),
           (result) => {
             const remaining = result?.form_files_remaining;
@@ -367,33 +456,39 @@ function approve(r) {
         )
     );
   }
-  return act(async () => {
-    await approveRequest(r.id, notes[r.id]);
-    if (AFFECTS_SIGN_IN.has(r.type)) {
-      try {
-        await syncSignInAccess(r.target_member_id);
-      } catch (e) {
-        throw new Error(
-          `Approved, but sign-in access was not updated yet (${e.message}). Ask the web admin to check the apply-account-status function.`
-        );
+  return act(
+    r,
+    async () => {
+      await approveRequest(r.id, notes[r.id]);
+      if (AFFECTS_SIGN_IN.has(r.type)) {
+        try {
+          await syncSignInAccess(r.target_member_id);
+        } catch (e) {
+          return {
+            warning: `Approved, but sign-in access was not updated yet (${e.message}). Ask the web admin to check the apply-account-status function.`,
+          };
+        }
       }
-    }
-  }, 'Approved and applied.');
+    },
+    'Approved and applied.'
+  );
 }
 const reject = (r) =>
   r.category === 'region'
     ? reviewRegion(r, false)
     : r.category === 'certificate'
       ? reviewCert(r, false)
-      : act(() => rejectRequest(r.id, notes[r.id]), 'Rejected. Nothing was changed.');
-const cancel = (r) => act(() => cancelRequest(r.id), 'Request cancelled.');
+      : act(r, () => rejectRequest(r.id, notes[r.id]), 'Rejected. Nothing was changed.');
+const cancel = (r) => act(r, () => cancelRequest(r.id), 'Request cancelled.');
 const reviewRegion = (r, approve) =>
   act(
+    r,
     () => reviewRegionRequest(r.id, approve, notes[r.id]),
     approve ? 'Region change applied.' : 'Region request rejected. Nothing was changed.'
   );
 const reviewCert = (r, approve) =>
   act(
+    r,
     () => reviewCertificateNameRequest(r.id, approve, notes[r.id]),
     approve
       ? 'Certificate name updated for future certificates.'
@@ -592,6 +687,9 @@ blockquote {
     position: static;
     max-height: none;
   }
+  .filters .adm-chip {
+    padding: 0 10px;
+  }
   .request-detail {
     display: none;
     padding: 16px;
@@ -605,6 +703,24 @@ blockquote {
   .back {
     display: inline-flex;
     margin-bottom: 16px;
+  }
+  .person {
+    padding: 10px 12px;
+  }
+  /* Approve and Reject stay in reach above the bottom bar while the request scrolls. */
+  .decision {
+    display: contents;
+  }
+  .decision-actions {
+    position: sticky;
+    bottom: var(--desk-bar);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 14px -16px -16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--r) var(--r);
+    background: var(--card);
   }
 }
 </style>

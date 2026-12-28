@@ -1275,8 +1275,12 @@ function diffOf(r) {
 }
 @media (max-width: 560px) {
   .entry {
-    grid-template-columns: minmax(0, 1fr) 32px;
-    padding: 12px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding: 12px 6px 12px 12px;
+  }
+  .chev {
+    width: 44px;
+    height: 44px;
   }
   .avatar {
     display: none;

@@ -34,19 +34,27 @@
       <button type="button" class="adm-btn mari" @click="edit()">New event</button>
     </div>
 
-    <div v-if="events.length" class="adm-toolbar filters" role="search" aria-label="Filter events">
-      <label class="adm-field grow">
-        <span>Search</span>
-        <input
-          ref="eventSearchInput"
-          v-model.trim="eventQuery"
-          class="adm-input"
-          type="search"
-          maxlength="100"
-          placeholder="Search event name, location, or scope"
-          @keydown.esc.prevent="eventQuery = ''"
-        />
-      </label>
+    <AdminFilters
+      v-if="events.length"
+      class="filters"
+      role="search"
+      aria-label="Filter events"
+      :count="eventFilterCount"
+    >
+      <template #search>
+        <label class="adm-field grow">
+          <span>Search</span>
+          <input
+            ref="eventSearchInput"
+            v-model.trim="eventQuery"
+            class="adm-input"
+            type="search"
+            maxlength="100"
+            placeholder="Search event name, location, or scope"
+            @keydown.esc.prevent="eventQuery = ''"
+          />
+        </label>
+      </template>
       <label class="adm-field">
         <span>Type</span>
         <AdminSelect v-model="typeFilter" :options="eventTypeFilters" />
@@ -84,7 +92,7 @@
       <button v-if="hasEventFilters" type="button" class="adm-btn ghost" @click="clearEventFilters">
         Clear
       </button>
-    </div>
+    </AdminFilters>
 
     <p v-if="events.length && hasEventFilters" class="adm-note count" role="status">
       Showing {{ filteredEvents.length }} of {{ events.length }}
@@ -118,7 +126,7 @@
             </span>
           </div>
         </div>
-        <div class="adm-chips">
+        <div class="adm-chips row-acts">
           <button
             v-if="e.pending_request_mine"
             type="button"
@@ -133,17 +141,24 @@
             <button type="button" class="adm-btn ghost small" @click="openOps(e)">
               Attendance
             </button>
-            <button
-              type="button"
-              :class="['adm-btn', 'small', e.cancelled_at ? 'ghost' : 'danger']"
-              :disabled="busy"
-              @click="toggleCancel(e)"
-            >
-              {{ e.cancelled_at ? 'Restore' : 'Cancel' }}
-            </button>
-            <button type="button" class="adm-btn danger small" :disabled="busy" @click="remove(e)">
-              Remove
-            </button>
+            <AdminMore :title="e.name">
+              <button
+                type="button"
+                :class="['adm-btn', 'small', e.cancelled_at ? 'ghost' : 'danger']"
+                :disabled="busy"
+                @click="toggleCancel(e)"
+              >
+                {{ e.cancelled_at ? 'Restore' : 'Cancel' }}
+              </button>
+              <button
+                type="button"
+                class="adm-btn danger small"
+                :disabled="busy"
+                @click="remove(e)"
+              >
+                Remove
+              </button>
+            </AdminMore>
           </template>
         </div>
       </li>
@@ -609,6 +624,8 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import LineIcon from '../site/LineIcon.vue';
 import AdminDialog from './AdminDialog.vue';
+import AdminFilters from './AdminFilters.vue';
+import AdminMore from './AdminMore.vue';
 import AdminSelect from './AdminSelect.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import AdminCohortSelect from './AdminCohortSelect.vue';
@@ -719,6 +736,10 @@ const eventScopeFilter = ref('all');
 const eventRegionFilter = ref(null);
 const eventCommunityFilter = ref(null);
 const eventSort = ref('default');
+// What the phone's Filters button counts: only what narrows the list (a region is part of its scope).
+const eventFilterCount = computed(
+  () => (typeFilter.value !== 'all') + (eventScopeFilter.value !== 'all')
+);
 const hasEventFilters = computed(
   () =>
     !!eventQuery.value ||

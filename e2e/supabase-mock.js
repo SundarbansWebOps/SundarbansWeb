@@ -28,6 +28,12 @@ export const PEOPLE = {
     full_name: 'Meera Nair',
     dashboard: { role: 'admin', position: 'head', region_id: null, community_id: 2 },
   },
+  cohead: {
+    id: 'a9000000-0000-4000-8000-000000000007',
+    email: '99f9000007@ds.study.iitm.ac.in',
+    full_name: 'Dev Pillai',
+    dashboard: { role: 'admin', position: 'co_head', region_id: null, community_id: 2 },
+  },
   webops: {
     id: 'a9000000-0000-4000-8000-000000000006',
     email: '99f9000006@ds.study.iitm.ac.in',
