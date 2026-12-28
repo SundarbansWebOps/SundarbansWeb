@@ -101,10 +101,12 @@ async function builds() {
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
   let build = 1;
   let broken = null;
+  let answer = 503;
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
     const type = TYPES[extname(path === '/' ? '/index.html' : path)];
-    if (broken?.test(path)) return res.writeHead(503).end();
+    if (broken?.test(path))
+      return res.writeHead(answer, { 'content-type': 'text/html' }).end('<p>Not here</p>');
     try {
       const of = Number(path.match(/_v(\d)\./)?.[1] ?? 1);
       if (path.startsWith('/assets/') && type && of !== build) throw new Error('not in this build');
@@ -122,7 +124,8 @@ async function builds() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
     url: `http://127.0.0.1:${server.address().port}`,
-    deploy: (n, failing = null) => {
+    deploy: (n, failing = null, status = 503) => {
+      answer = status;
       build = n;
       broken = failing;
     },
@@ -221,6 +224,13 @@ site(
     await expect(council(page)).toBeVisible();
     expect((await teamsKept(page)).some((p) => p.includes('_v2.'))).toBe(false);
     await context.setOffline(false);
+    // A web page in place of a missing script is not kept as one.
+    site.deploy(2, /TeamsPage/, 200);
+    expect(await update(page, 2)).toBe('redundant');
+    // The host itself is down: the kept page opens instead of an error.
+    site.deploy(1, /^\/$/);
+    await page.reload();
+    await expect(council(page)).toBeVisible();
     site.deploy(2);
     expect(await update(page, 2)).toBe('activated');
   }

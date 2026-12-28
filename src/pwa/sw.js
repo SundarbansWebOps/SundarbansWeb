@@ -12,6 +12,12 @@ const CACHE = PREFIX + BUILD.id;
 const APP = 'sundarbans-app'; // exists once the installed app has opened on this phone
 const HOME = '/';
 
+// Some hosts answer a missing file with a web page, which must never be kept as code.
+const usable = (response) =>
+  response.status === 200 &&
+  !response.redirected &&
+  !/text\/html/.test(response.headers.get('content-type') ?? '');
+
 // Puts the files in this build's cache, a few at a time so the page being read is not crowded out.
 // A file the last build also had is copied, not downloaded again.
 async function keepAll(urls) {
@@ -22,8 +28,9 @@ async function keepAll(urls) {
     while (left.length) {
       const url = left.shift();
       const same = await caches.match(url);
-      if (same) await cache.put(url, same);
-      else await cache.add(url);
+      const file = same ?? (await fetch(url));
+      if (!usable(file)) throw new Error(`Did not get ${url}`);
+      await cache.put(url, file);
     }
   };
   await Promise.all(Array.from({ length: 6 }, next));
@@ -77,10 +84,12 @@ self.addEventListener('message', (event) => {
 });
 
 async function openPage(event) {
+  const kept = () => caches.match(HOME, { cacheName: CACHE }).catch(() => undefined);
   try {
-    return (await event.preloadResponse) || (await fetch(event.request));
+    const response = (await event.preloadResponse) || (await fetch(event.request));
+    return response.status >= 500 ? ((await kept()) ?? response) : response;
   } catch (error) {
-    const page = await caches.match(HOME, { cacheName: CACHE }).catch(() => undefined);
+    const page = await kept();
     if (page) return page;
     throw error;
   }
@@ -91,7 +100,7 @@ async function openFile(event, path) {
   if (file) return file;
   const response = await fetch(event.request);
   // Never holds up or breaks the answer: storage may be full or switched off.
-  if (response.status === 200 && !response.redirected && BUILD.all.includes(path)) {
+  if (usable(response) && BUILD.all.includes(path)) {
     const copy = response.clone();
     event.waitUntil(
       caches
