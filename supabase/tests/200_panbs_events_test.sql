@@ -138,6 +138,23 @@ select is((select (x->>'submitted')::boolean from jsonb_array_elements(public.li
   where x->>'id' = 'c2000000-0000-4000-8000-0000000000f1'), false, 'the member can still register in the Lounge');
 reset role;
 
+-- Registration closes and Join opens 10 minutes before the start, whatever the form says.
+select is((select closes_at from public.lounge_forms where id = 'c2000000-0000-4000-8000-0000000000f1'),
+  (select starts_at - interval '10 minutes' from public.events where id = 'c2000000-0000-4000-8000-0000000000e1'), 'a PANBS form gets its closing time from the event');
+update public.lounge_forms set closes_at = now() + interval '1 day' where id = 'c2000000-0000-4000-8000-0000000000f1';
+select is((select closes_at from public.lounge_forms where id = 'c2000000-0000-4000-8000-0000000000f1'),
+  (select starts_at - interval '10 minutes' from public.events where id = 'c2000000-0000-4000-8000-0000000000e1'), 'a typed closing time does not override it');
+select throws_ok($$update public.lounge_forms set opens_at = now() + interval '1 day' where id = 'c2000000-0000-4000-8000-0000000000f1'$$,
+  '22023', null, 'registration cannot open after it closes');
+update public.lounge_forms set closes_at = now() + interval '3 hours' where id = 'c2000000-0000-4000-8000-0000000000f2';
+select is((select closes_at from public.lounge_forms where id = 'c2000000-0000-4000-8000-0000000000f2'), now() + interval '3 hours', 'a house form keeps its own closing time');
+update public.events set gmail_link = 'https://meet.google.com/aaa-bbbb-ccc', starts_at = now() + interval '11 minutes' where id = 'c2000000-0000-4000-8000-0000000000e1';
+select is(private.panbs_form_open('c2000000-0000-4000-8000-0000000000f1'), true, '11 minutes before: registration is open');
+select is(public.get_panbs_join_link('c2000000-0000-4000-8000-0000000000e1'), null, '11 minutes before: no link yet');
+update public.events set starts_at = now() + interval '10 minutes' where id = 'c2000000-0000-4000-8000-0000000000e1';
+select is(private.panbs_form_open('c2000000-0000-4000-8000-0000000000f1'), false, '10 minutes before: registration has closed');
+select is(public.get_panbs_join_link('c2000000-0000-4000-8000-0000000000e1'), 'https://meet.google.com/aaa-bbbb-ccc', '10 minutes before: the link is out');
+
 -- Inside the join window the link is public for PANBS, never for a house event.
 update public.events set gmail_link = 'https://meet.google.com/aaa-bbbb-ccc', starts_at = now() - interval '5 minutes'
  where id in ('c2000000-0000-4000-8000-0000000000e1', 'c2000000-0000-4000-8000-0000000000e2');

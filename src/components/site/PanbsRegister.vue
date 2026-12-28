@@ -2,7 +2,7 @@
   PANBS on the public event sheet (spec 007): one button that sits under the event facts, so a long
   description never pushes it out of sight. Register opens a pop-up with the form; anyone with an
   IITM student email registers without signing in; the server files every such sign-up as a guest.
-  Signed-in members go to the same form in the Members Lounge. From 15 minutes before the start
+  Signed-in members go to the same form in the Members Lounge. From 10 minutes before the start
   until the end, the button is Join now and opens the meeting.
 -->
 <template>
@@ -270,7 +270,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { closeEvent, fullDate, img, panbsRegistered, rememberPanbs } from '../../lib/events.js';
+import {
+  PANBS_JOIN_LEAD,
+  closeEvent,
+  fullDate,
+  img,
+  panbsRegistered,
+  rememberPanbs,
+} from '../../lib/events.js';
 import { POSTER_ART } from '../../lib/art.js';
 import { signedIn, signInWithGoogle } from '../../lib/auth.js';
 import {
@@ -329,10 +336,9 @@ const phoneRequired = computed(() =>
   guestQuestions.value.some((f) => f.prefill === 'phone' && f.required)
 );
 
-// The join window opens 15 minutes before the start. A page left open checks for the link when it
+// The join window opens 10 minutes before the start, as registration closes. A page left open checks for the link when it
 // opens, then every 30 s until the event ends (the link may be set late, or this clock may run
 // ahead of the server's). A check only swaps in Join now; it never touches the form or the pop-up.
-const JOIN_LEAD = 15 * 60 * 1000;
 let timer = 0;
 let run = 0; // only the latest load may write state
 const wantOpen = ref(false); // Register was tapped before the form loaded
@@ -346,7 +352,7 @@ function schedule(mine) {
   clearTimeout(timer);
   const now = Date.now();
   if (!props.e.at || (props.e.end && now >= props.e.end.getTime())) return;
-  const wait = props.e.at.getTime() - JOIN_LEAD - now;
+  const wait = props.e.at.getTime() - PANBS_JOIN_LEAD - now;
   if (wait > 864e5) return;
   timer = setTimeout(() => poll(mine), wait > 0 ? wait + 1000 : 30_000);
 }

@@ -391,10 +391,13 @@ test('a PAN BS form shows its fixed registration questions first and saves rewor
   const questions = dialog.locator('.question');
   await expect(questions.filter({ hasText: 'PAN BS default' })).toHaveCount(5);
   await expect(questions.nth(5).getByLabel('Question', { exact: true })).toHaveValue('Your act');
+  // The closing time follows the event: 10 minutes before it starts.
+  await expect(dialog.getByLabel('Closes')).toBeDisabled();
   await questions.nth(1).getByLabel('Question', { exact: true }).fill('IITM email');
   await questions.nth(3).getByText('Required').click();
   await dialog.getByRole('button', { name: 'Save draft' }).click();
   const saved = await callTo(calls, '/rest/v1/rpc/save_lounge_form');
+  expect(Date.parse(later) - Date.parse(JSON.parse(saved.body).p_form.closes_at)).toBe(600_000);
   const fields = JSON.parse(saved.body).p_form.fields;
   expect(fields.map((f) => f.fixed ?? null)).toEqual([
     'name',

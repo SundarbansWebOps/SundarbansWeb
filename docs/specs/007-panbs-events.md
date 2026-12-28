@@ -67,7 +67,9 @@ limit (owner decision: small audience); a form stops taking guests at 5000 rows 
 
 ## Joining a live PANBS event
 
-- From 15 minutes before `starts_at` until `ends_at`, the public event sheet shows **Join now** to
+- Registration always closes 10 minutes before `starts_at` (owner decision 2026-12-28): the server
+  sets the form's `closes_at` and moves it with the event. **Accepting responses** closes it earlier.
+- From 10 minutes before `starts_at` until `ends_at`, the public event sheet shows **Join now** to
   everyone (signed in or not, registered or not). `get_panbs_join_link(event_id)` (anon) returns the
   event's meeting link only inside that window, and only for a published, public PANBS event.
   House events never expose their link publicly.

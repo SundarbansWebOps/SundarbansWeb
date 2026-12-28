@@ -372,9 +372,20 @@
             </label>
             <label class="adm-field">
               <span>Closes</span>
-              <input v-model="form.closes" class="adm-input" type="datetime-local" />
+              <input
+                v-if="panbsCloses"
+                :value="toLocal(panbsCloses)"
+                class="adm-input"
+                type="datetime-local"
+                disabled
+              />
+              <input v-else v-model="form.closes" class="adm-input" type="datetime-local" />
             </label>
-            <p class="adm-note wide">
+            <p v-if="panbsCloses" class="adm-note wide">
+              PAN BS registration closes 10 minutes before the event starts, when Join opens. To
+              close it earlier, untick Accepting responses.
+            </p>
+            <p v-else class="adm-note wide">
               Times follow your device clock (India time). Leave a date empty for no limit.{{
                 form.form_kind === 'recruitment' && !form.closes
                   ? " Without a closing time, the card says 'Open until the team closes it'."
@@ -975,6 +986,7 @@ import {
   saveFormBanner,
   sortResponses,
 } from '../../lib/admin.js';
+import { PANBS_JOIN_LEAD } from '../../lib/events.js';
 
 const props = defineProps({
   lookups: { type: Object, required: true },
@@ -1529,6 +1541,12 @@ const formEvent = computed(() =>
     : null
 );
 const isPanbsForm = computed(() => !!formEvent.value?.panbs);
+// The server sets this closing time on every save; the editor only shows it.
+const panbsCloses = computed(() =>
+  isPanbsForm.value && formEvent.value.starts_at
+    ? new Date(Date.parse(formEvent.value.starts_at) - PANBS_JOIN_LEAD).toISOString()
+    : null
+);
 const blockKind = (field) =>
   field.fixed
     ? isPanbsForm.value
@@ -1866,11 +1884,8 @@ async function save(mode) {
     formError.value = layoutProblem.value || optionsProblem.value;
     return;
   }
-  if (
-    form.value.opens &&
-    form.value.closes &&
-    fromLocal(form.value.closes) <= fromLocal(form.value.opens)
-  ) {
+  const closesAt = panbsCloses.value || fromLocal(form.value.closes);
+  if (form.value.opens && closesAt && closesAt <= fromLocal(form.value.opens)) {
     formError.value = 'Closing time must be after opening time.';
     return;
   }
@@ -1918,7 +1933,7 @@ async function save(mode) {
       is_open: !!form.value.is_open,
       published_at,
       opens_at: fromLocal(form.value.opens),
-      closes_at: fromLocal(form.value.closes),
+      closes_at: closesAt,
       audience_cohorts: form.value.audience_cohorts ?? [],
       form_kind: form.value.form_kind || 'general',
       group_label: hasCardCopy ? form.value.group_label || null : null,

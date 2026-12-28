@@ -51,6 +51,25 @@ test('the day is counted in IST, not UTC', async ({ page }) => {
   await expect(page.locator('.pat-wrap')).toContainText('House game night');
 });
 
+test('a PAN BS session offers Join from 10 minutes before, even to a registered guest', async ({
+  page,
+}) => {
+  const talk = event(2, 'PAN BS talk', '2026-12-26T12:10:00Z', PANBS);
+  await page.addInitScript(
+    (id) => localStorage.setItem('sundarbans-panbs-registered', JSON.stringify([id])),
+    talk.id
+  );
+  await openHome(page, [talk, house]);
+  await expect(page.locator('.pat-wrap')).toContainText('PAN BS talk');
+  await expect(page.locator('.pat-wrap')).toContainText('Join now');
+});
+
+test('a PAN BS session still says Register 11 minutes before', async ({ page }) => {
+  await openHome(page, [event(2, 'PAN BS talk', '2026-12-26T12:11:00Z', PANBS)]);
+  await expect(page.locator('.pat-wrap')).toContainText('Register');
+  await expect(page.locator('.pat-wrap')).not.toContainText('Join now');
+});
+
 test('a live event still beats a PAN BS session the same day', async ({ page }) => {
   await openHome(page, [
     event(2, 'PAN BS talk', '2026-12-26T14:00:00Z', PANBS),
