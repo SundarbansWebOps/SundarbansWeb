@@ -504,7 +504,9 @@ let gAt = 0;
 function shortcuts(event) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
-    paletteOpen.value = !paletteOpen.value;
+    // Not over an open dialog: going elsewhere from there would drop what was typed in it.
+    if (paletteOpen.value) paletteOpen.value = false;
+    else if (!document.querySelector('dialog[open]')) paletteOpen.value = true;
     return;
   }
   if (

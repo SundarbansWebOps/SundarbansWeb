@@ -244,7 +244,8 @@ const phone = usePhone();
 const status = ref(route.query.list === 'decided' ? 'decided' : 'pending');
 const bucket = ref('mine');
 const selectedId = ref(props.initialId);
-const chosenId = computed(() => (phone.value ? route.query.open : selectedId.value) || null);
+// The address wins on any width: turning a phone sideways must not change which request is open.
+const chosenId = computed(() => route.query.open || (phone.value ? null : selectedId.value));
 // Set until the request asked for by id (from Overview, or a reload) has been looked for.
 let asked = !!chosenId.value;
 const errorEl = ref(null);
@@ -286,12 +287,13 @@ function settle() {
     bucket.value = row.can_decide ? 'mine' : 'waiting';
     return;
   }
+  selectedId.value = id;
   notice.value = 'That request is no longer waiting here. It may already be decided.';
   showQueue();
 }
 function choose(id) {
   selectedId.value = id;
-  if (!phone.value) return;
+  if (!phone.value && !route.query.open) return;
   const list = status.value === 'decided' ? 'decided' : undefined;
   const query = { ...route.query, open: id, list };
   if (route.query.open) router.replace({ query });
@@ -391,6 +393,7 @@ function show(s, group = 'mine') {
   // Not the last list's rows under this one's name, should it fail to load.
   requests.value = [];
   total.value = 0;
+  showQueue();
   load();
 }
 
@@ -405,13 +408,15 @@ async function act(r, run, message) {
     total.value--;
     // Back to the queue before it reloads: the next request must never slide in under the thumb
     // that just decided this one.
-    if (phone.value) {
-      showQueue();
-      window.scrollTo({ top: 0 });
-    }
+    showQueue();
+    if (phone.value) window.scrollTo({ top: 0 });
     selectedId.value = null;
     await load();
+    // Decided, but something after it needs attention.
+    if (result?.warning) error.value = result.warning;
     emit('changed');
+    // On a desktop the next request is now under the pointer: a double click must not decide it.
+    await new Promise((resolve) => setTimeout(resolve, 700));
   } catch (e) {
     error.value = errorText(e);
     await nextTick();
@@ -459,9 +464,9 @@ function approve(r) {
         try {
           await syncSignInAccess(r.target_member_id);
         } catch (e) {
-          throw new Error(
-            `Approved, but sign-in access was not updated yet (${e.message}). Ask the web admin to check the apply-account-status function.`
-          );
+          return {
+            warning: `Approved, but sign-in access was not updated yet (${e.message}). Ask the web admin to check the apply-account-status function.`,
+          };
         }
       }
     },

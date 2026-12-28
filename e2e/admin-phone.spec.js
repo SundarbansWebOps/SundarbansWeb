@@ -168,6 +168,29 @@ test.describe('on a computer', () => {
     expect(calls.approved()).toEqual([request(2).id]);
   });
 
+  test('a double click on Approve decides one request, not two', async ({ page }) => {
+    const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan', 'Chitra Das']);
+    await expect(approve(page)).toBeEnabled();
+    const box = await approve(page).boundingBox();
+    const at = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(...at);
+    await expect(page.getByRole('heading', { name: 'Bilal Khan', level: 2 })).toBeVisible();
+    await page.mouse.click(...at);
+    await expect(approve(page)).toBeEnabled();
+    expect(calls.approved()).toEqual([request(1).id]);
+  });
+
+  test('Ctrl K does not open over a form being filled in', async ({ page }) => {
+    await mockSupabase(page, { as: 'sa' });
+    await page.goto('/#/admin?tab=events');
+    await page.getByRole('button', { name: 'New event' }).click();
+    await page.getByRole('dialog', { name: 'New event' }).getByLabel('Name').fill('Half typed');
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Search and commands' })).toHaveCount(0);
+  });
+
   test('deciding one moves on to the next, as before', async ({ page }) => {
     const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
     await approve(page).click();
@@ -175,6 +198,34 @@ test.describe('on a computer', () => {
     await expect(approve(page)).toBeEnabled();
     expect(calls.approved()).toEqual([request(1).id]);
   });
+});
+
+test('turning the phone sideways keeps the same request open', async ({ page }) => {
+  const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  await page.locator('.queue-row', { hasText: 'Bilal Khan' }).tap();
+  await expect(page).toHaveURL(OPEN);
+  await page.reload();
+  const heading = page.getByRole('heading', { name: 'Bilal Khan', level: 2 });
+  await expect(heading).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect(heading).toBeVisible();
+  await approve(page).tap();
+  await expect(page.getByText('Approved and applied.')).toBeVisible();
+  expect(calls.approved()).toEqual([request(2).id]);
+});
+
+test('an approval stays done when only the sign-in update after it fails', async ({ page }) => {
+  const blacklist = { ...request(1, 'Asha Nair'), type: 'member_blacklist' };
+  await openQueue(page, [], { extra: [blacklist] });
+  await page.route('**/functions/v1/**', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Down' } })
+  );
+  await page.locator('.queue-row').tap();
+  await approve(page).tap();
+  await expect(page.getByRole('alert')).toContainText('sign-in access was not updated');
+  await expect(page.locator('.queue-row')).toHaveCount(0);
+  await expect(approve(page)).toHaveCount(0);
 });
 
 test('Open the form goes from a publish request to that form', async ({ page }) => {
@@ -317,6 +368,33 @@ test('a save that failed still counts as unsaved', async ({ page }) => {
   await form.getByRole('button', { name: 'Close' }).tap();
   await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toBeVisible();
   await expect(form).toBeVisible();
+});
+
+test('a form that failed to save, or changed only by its buttons, still asks', async ({ page }) => {
+  await mockSupabase(page, { as: 'sa' });
+  await page.goto('/#/admin?tab=forms');
+  await page.getByRole('button', { name: 'New form' }).tap();
+  const form = page.getByRole('dialog', { name: 'New form' });
+  await form.getByLabel('Title', { exact: true }).fill('Half saved');
+  await page.route('**/rest/v1/rpc/**', (route) =>
+    route.fulfill({ status: 500, json: { message: 'Down' } })
+  );
+  await form.locator('form').evaluate((el) => {
+    el.noValidate = true;
+    el.requestSubmit();
+  });
+  await expect(form.locator('.adm-msg.err').first()).toBeVisible();
+  await form.getByRole('button', { name: 'Close' }).tap();
+  const ask = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await ask.getByRole('button', { name: 'Discard' }).tap();
+  await expect(form).toHaveCount(0);
+  await page.locator('.bottom-nav').getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Notices' }).tap();
+  await page.getByRole('button', { name: 'New notice' }).tap();
+  const notice = page.getByRole('dialog', { name: 'New notice' });
+  await notice.getByRole('button', { name: 'Selected cohorts' }).tap();
+  await notice.getByRole('button', { name: 'Close' }).tap();
+  await expect(ask).toBeVisible();
 });
 
 test('Forward to the website asks before losing a half-typed form', async ({ page }) => {

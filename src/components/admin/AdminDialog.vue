@@ -35,7 +35,7 @@
         </button>
       </div>
     </header>
-    <div ref="body" class="body" @input="edited" @change="edited" @submit="submitted">
+    <div class="body" @input="edited" @change="edited" @submit="submitted" @click="pressed">
       <slot />
     </div>
     <footer v-if="$slots.footer" class="foot">
@@ -61,11 +61,15 @@ defineProps({
 const emit = defineEmits(['close']);
 const dlg = ref(null);
 const uid = useId();
-const body = ref(null);
 const dirty = ref(false);
 let sent = false;
 function edited() {
   dirty.value = true;
+}
+// Chips, selects and add/remove buttons change a form without an input event.
+function pressed(event) {
+  const control = event.target.closest('button[type="button"], [role="option"]');
+  if (control?.closest('form') && !control.matches('[aria-haspopup], [aria-expanded]')) edited();
 }
 function submitted() {
   sent = true;
@@ -73,7 +77,7 @@ function submitted() {
 }
 // A save that failed says so in the dialog, and what was typed is still only here.
 const unsaved = () =>
-  dirty.value || (sent && !!body.value?.querySelector('.adm-msg.err, [role="alert"]'));
+  dirty.value || (sent && !!dlg.value?.querySelector('.adm-msg.err, [role="alert"]'));
 
 let release;
 onMounted(() => {
