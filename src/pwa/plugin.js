@@ -1,4 +1,5 @@
 // Vite plugin: writes /sw.js at build time with the names of the files that build made.
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 // Big code only an admin or a certificate needs; kept when first used, not ahead of time.
@@ -16,24 +17,31 @@ export function serviceWorker() {
         const url = (name) => `/${name}`;
         // The home page too: it is where the app opens, and it loads apart from the entry.
         const home = files.find((f) => f.facadeModuleId?.endsWith('/pages/HomePage.vue'));
-        const shell = new Set();
-        const need = (chunk) => {
-          if (!chunk || shell.has(chunk.fileName)) return;
-          shell.add(chunk.fileName);
-          for (const css of chunk.viteMetadata?.importedCss ?? []) shell.add(css);
-          for (const name of chunk.imports) need(bundle[name]);
+        // A chunk with everything it imports: code and styles.
+        const withImports = (chunks) => {
+          const found = new Set();
+          const add = (chunk) => {
+            if (!chunk || found.has(chunk.fileName)) return;
+            found.add(chunk.fileName);
+            for (const css of chunk.viteMetadata?.importedCss ?? []) found.add(css);
+            for (const name of chunk.imports) add(bundle[name]);
+          };
+          chunks.forEach(add);
+          return [...found].map(url);
         };
-        need(entry);
-        need(home);
-        const names = files.map((f) => f.fileName).sort();
+        const pages = files.filter(
+          (f) => f.type === 'chunk' && !ON_DEMAND.test(f.fileName.slice('assets/'.length))
+        );
         const build = {
-          shell: [...shell].map(url),
-          pages: names
-            .filter((n) => /\.(js|css)$/.test(n) && !ON_DEMAND.test(n.slice('assets/'.length)))
-            .map(url),
-          all: names.map(url),
+          shell: withImports([entry, home]),
+          pages: withImports(pages).sort(),
+          all: files.map((f) => url(f.fileName)).sort(),
         };
         const source = await readFile(new URL('./sw.js', import.meta.url), 'utf8');
+        build.id = createHash('sha256')
+          .update(source + JSON.stringify(build) + (bundle['index.html']?.source ?? ''))
+          .digest('hex')
+          .slice(0, 10);
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
