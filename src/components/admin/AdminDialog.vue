@@ -44,15 +44,11 @@
   </dialog>
 </template>
 
-<script>
-// Sheets can stack (a menu opening a form), so the page stays locked until the last one closes.
-let openCount = 0;
-</script>
-
 <script setup>
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import LineIcon from '../site/LineIcon.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
+import { holdPage } from '../../lib/admin-dialogs.js';
 
 defineProps({
   title: { type: String, required: true },
@@ -67,16 +63,12 @@ const dlg = ref(null);
 const uid = useId();
 const dirty = ref(false);
 
-function lockPage(on) {
-  openCount = Math.max(0, openCount + (on ? 1 : -1));
-  document.documentElement.classList.toggle('adm-sheet-open', openCount > 0);
-}
-
+let release;
 onMounted(() => {
   dlg.value?.showModal();
-  lockPage(true);
+  release = holdPage(requestClose);
 });
-onBeforeUnmount(() => lockPage(false));
+onBeforeUnmount(() => release?.());
 
 function close() {
   dlg.value?.close();
@@ -122,7 +114,7 @@ defineExpose({ close });
 .adm-dlg::backdrop {
   background: color-mix(in srgb, var(--ink) 42%, transparent);
 }
-:global(:root[data-theme='dark']) .adm-dlg::backdrop {
+:root[data-theme='dark'] .adm-dlg::backdrop {
   background: color-mix(in srgb, var(--sunk) 66%, transparent);
 }
 .adm-dlg.adm-wide {

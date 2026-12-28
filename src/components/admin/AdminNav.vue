@@ -319,7 +319,14 @@ const emit = defineEmits(['add-students', 'create', 'profile', 'search', 'toggle
 
 /* Phone: the crest, then only what a thumb needs often. The Lounge, the website, the theme and Add
    students are one tap further, in the account menu and Create. */
+/* With a keyboard this is Ctrl K. */
+.anav-search {
+  display: none;
+}
 @media (max-width: 760px) {
+  .anav-icon.anav-search {
+    display: grid;
+  }
   .anav-links,
   .anav-add,
   .anav-theme {

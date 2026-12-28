@@ -90,6 +90,14 @@ const COLS = [
   .tree {
     --g: 12px;
   }
+  /* The Lower House Council's whole row of faces fits a 320px phone. */
+  .tree .pill {
+    max-width: 100%;
+    padding-inline: 14px;
+  }
+  .tree .faces img + img {
+    margin-left: -15px;
+  }
 }
 
 .pill {
@@ -283,8 +291,9 @@ const COLS = [
 @media (max-width: 560px) {
   .chip {
     gap: 6px;
-    padding: 0 8px;
-    font-size: 13.5px;
+    /* The longest name with two faces still fits half of a 320px screen. */
+    padding: 0 clamp(4px, calc(10vw - 28px), 8px);
+    font-size: clamp(12.5px, 4vw, 13.5px);
   }
   .heads img {
     width: 20px;

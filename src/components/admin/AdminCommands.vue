@@ -62,6 +62,7 @@ import LineIcon from '../site/LineIcon.vue';
 import { searchMembers } from '../../lib/admin.js';
 import { errorText } from '../../lib/auth.js';
 import { nameOf } from '../../lib/admin-display.js';
+import { holdPage } from '../../lib/admin-dialogs.js';
 const props = defineProps({
   tabs: { type: Array, required: true },
   membersVisible: Boolean,
@@ -136,8 +137,13 @@ function run(item) {
   emit('close');
   emit(item.action, item.id);
 }
-onMounted(() => dialog.value.showModal());
+let release;
+onMounted(() => {
+  dialog.value.showModal();
+  release = holdPage(() => dialog.value?.close());
+});
 onBeforeUnmount(() => {
+  release?.();
   clearTimeout(timer);
   sequence++;
 });
@@ -163,6 +169,9 @@ onBeforeUnmount(() => {
 }
 .adm-command::backdrop {
   background: color-mix(in srgb, var(--ink) 48%, transparent);
+}
+:root[data-theme='dark'] .adm-command::backdrop {
+  background: color-mix(in srgb, var(--sunk) 66%, transparent);
 }
 .palette {
   margin: 10svh auto auto;

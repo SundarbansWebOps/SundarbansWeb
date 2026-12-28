@@ -997,10 +997,10 @@ td.serial {
 }
 @media (max-width: 640px) {
   .adm-table.stack .student-row {
-    grid-template-columns: minmax(0, 1fr) auto 32px;
+    grid-template-columns: minmax(0, 1fr) auto 44px;
     align-items: center;
     gap: 8px;
-    padding: 6px 6px 6px 14px;
+    padding: 6px 0 6px 14px;
   }
   .adm-table.stack .student-row td:first-child,
   .adm-table.stack .student-row td:last-child {
@@ -1031,7 +1031,7 @@ td.serial {
     font-size: 13px;
   }
   .student-row .open {
-    width: 32px;
+    width: 44px;
     height: 44px;
     padding: 0;
     border: 0;

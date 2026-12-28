@@ -37,6 +37,7 @@ async function openQueue(page, names) {
     },
   };
   const calls = await mockSupabase(page, { as: 'sa', data });
+  calls.queue = queue;
   await page.goto('/#/admin?tab=requests');
   await expect(page.locator('.queue-row')).toHaveCount(names.length);
   return calls;
@@ -95,19 +96,119 @@ test('Back closes the open request, then returns to the section before', async (
   await expect(page.getByRole('heading', { name: 'Students', level: 1 })).toBeVisible();
 });
 
-for (const role of ['sa', 'webops', 'rc', 'head'])
-  test(`the bottom bar is one row for ${role}, and More holds only the rest`, async ({ page }) => {
+test('a request decided elsewhere is never swapped for the next one', async ({ page }) => {
+  const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  await page.goto('/#/admin?tab=overview');
+  const row = page.locator('.request-row', { hasText: 'Asha Nair' });
+  await expect(row).toBeVisible();
+  calls.queue.shift(); // another Super Admin decides Asha's
+  await row.tap();
+  await expect(page.getByText('no longer waiting here')).toBeVisible();
+  await expect(page.locator('.queue-row')).toHaveCount(1);
+  await expect(page.locator('.queue-row')).toBeVisible();
+  await expect(approve(page)).toBeHidden();
+});
+
+test('rows cannot be opened while the queue reloads after a decision', async ({ page }) => {
+  const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  await page.locator('.queue-row', { hasText: 'Asha Nair' }).tap();
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route('**/rest/v1/approval_requests*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await approve(page).tap();
+  await expect(page.locator('.queue-row')).toHaveCount(2);
+  for (const row of await page.locator('.queue-row').all()) await expect(row).toBeDisabled();
+  release();
+  await expect(page.locator('.queue-row')).toHaveCount(1);
+  await expect(page.locator('.queue-row')).toBeEnabled();
+  expect(calls.filter((c) => c.path === '/rest/v1/rpc/approve_request')).toHaveLength(1);
+});
+
+test('the A key decides nothing while only the queue shows', async ({ page }) => {
+  const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  const decided = () => calls.filter((c) => c.path === '/rest/v1/rpc/approve_request');
+  await page.keyboard.press('a');
+  await page.locator('.queue-row', { hasText: 'Bilal Khan' }).tap();
+  await expect(approve(page)).toBeVisible();
+  // With the request on the screen the key works, so the first press was ignored, not late.
+  await page.keyboard.press('a');
+  await expect(page.getByText('Approved and applied.')).toBeVisible();
+  expect(decided().map((c) => JSON.parse(c.body).p_request_id)).toEqual([request(2).id]);
+});
+
+test('a reload keeps the open request, and Back is still one step to the queue', async ({
+  page,
+}) => {
+  await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  const bar = page.locator('.bottom-nav');
+  await bar.getByRole('button', { name: 'Students' }).tap();
+  await expect(page.getByRole('heading', { name: 'Students', level: 1 })).toBeVisible();
+  await bar.getByRole('button', { name: 'Requests' }).tap();
+  await page.locator('.queue-row', { hasText: 'Bilal Khan' }).tap();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Bilal Khan', level: 2 })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to requests' }).tap();
+  await expect(page.locator('.queue-row')).toHaveCount(2);
+  await expect(page.locator('.queue-row').first()).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Students', level: 1 })).toBeVisible();
+});
+
+test('Back with a half-typed form asks before losing it', async ({ page }) => {
+  await mockSupabase(page, { as: 'sa', data: { events: [event] } });
+  await page.goto('/#/admin');
+  await page.locator('.bottom-nav').getByRole('button', { name: 'Events' }).tap();
+  await page.getByRole('button', { name: 'New event' }).tap();
+  const form = page.getByRole('dialog', { name: 'New event' });
+  await form.getByLabel('Name').fill('Half typed');
+  await page.evaluate(() => history.back());
+  const ask = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await ask.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(form.getByLabel('Name')).toHaveValue('Half typed');
+  await expect(page).toHaveURL(/tab=events/);
+  await page.evaluate(() => history.back());
+  await ask.getByRole('button', { name: 'Discard' }).tap();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Events', level: 1 })).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole('heading', { name: 'Events', level: 1 })).toHaveCount(0);
+});
+
+// Every section a role has on a computer, and nothing twice.
+const SECTIONS = {
+  sa: 'Overview Requests Students Events | Forms Notices Certificates Find email Directory Positions Activity',
+  webops: 'Overview Requests Students Events | Forms Notices Find email Positions Activity',
+  rc: 'Overview Requests Students Events | Forms Notices Find email',
+  head: 'Overview Students Events Forms | Requests Find email',
+  cohead: 'Overview Students Events Forms | Requests Find email',
+};
+for (const [role, sections] of Object.entries(SECTIONS))
+  test(`the bottom bar is one row for ${role}, and More holds all the rest`, async ({ page }) => {
     await mockSupabase(page, { as: role });
     await page.goto('/#/admin');
     const items = page.locator('.bottom-nav > button');
     await expect(items).toHaveCount(5);
     const tops = await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
     expect(new Set(tops).size).toBe(1);
-    const inBar = (await items.allInnerTexts()).map((t) => t.replace(/\d+\s*/, '').trim());
+    const labels = async (locator) =>
+      (await locator.allInnerTexts()).map((t) => t.replace(/\d+\s*/, '').trim());
+    const bar = (await labels(items)).slice(0, -1);
     await items.last().tap();
-    const rest = (await page.locator('.menu-list button').allInnerTexts()).map((t) => t.trim());
-    expect(rest.length).toBeGreaterThan(0);
-    for (const label of rest) expect(inBar).not.toContain(label);
+    const more = page.getByRole('dialog', { name: 'More' });
+    await expect(more).toBeVisible();
+    const rest = await labels(more.locator('.menu-list button'));
+    expect(`${bar.join(' ')} | ${rest.join(' ')}`).toBe(sections);
+    const wide = await page
+      .locator('.desk-nav button')
+      .evaluateAll((els) => els.map((e) => e.childNodes[1].textContent.trim()));
+    expect([...bar, ...rest].sort()).toEqual(wide.sort());
+    // The section opened from More takes the focus the closed menu had.
+    await more.getByRole('button', { name: 'Find email' }).tap();
+    await expect(page.getByRole('heading', { name: 'Find email', level: 1 })).toBeVisible();
+    await expect(page.locator('#main-content')).toBeFocused();
   });
 
 test('Search opens from the header and finds a page', async ({ page }) => {
@@ -225,10 +326,33 @@ test('the page stays locked while a dialog under another is still open', async (
   await expect(page.locator('html.adm-sheet-open')).toHaveCount(1);
 });
 
-test('no public page is wider than a small phone', async ({ page }) => {
-  for (const path of ['/verify-certificate', '/help', '/events', '/resources', '/grade']) {
-    await page.goto(`/#${path}`);
-    await expect(page.locator('main')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(360);
-  }
-});
+for (const width of [320, 360])
+  test(`no public page is wider than a ${width}px phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    for (const [path, title] of [
+      ['/verify-certificate', 'Verify a certificate'],
+      ['/help', 'Write to the House'],
+      ['/events', 'Events'],
+      ['/resources', null],
+      ['/grade', 'Grade Calculator'],
+      ['/teams', 'Teams'],
+    ]) {
+      await page.goto('about:blank'); // so the page before cannot be the one measured
+      await page.goto(`/#${path}`);
+      await expect(page.locator('main')).toBeVisible();
+      if (title) await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide, path).toBe(width);
+      const pills = await page
+        .locator('.tree .faces')
+        .evaluateAll((els) =>
+          els
+            .map((e) => [e.getBoundingClientRect(), e.lastElementChild.getBoundingClientRect()])
+            .map(([a, b]) => [a.left, b.right])
+        );
+      for (const [left, right] of pills) {
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(width);
+      }
+    }
+  });

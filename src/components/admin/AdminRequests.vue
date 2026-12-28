@@ -26,6 +26,7 @@
           :key="r.id"
           class="queue-row"
           :aria-current="!phone && selected?.id === r.id ? 'true' : undefined"
+          :disabled="busy || loading"
           @click="select(r)"
         >
           <b
@@ -163,13 +164,13 @@
             <div class="decision-actions">
               <button
                 :class="['adm-btn', selected.type === 'member_hard_delete' ? 'danger' : 'mari']"
-                :disabled="busy"
+                :disabled="busy || loading"
                 @click="approve(selected)"
               >
                 {{
                   selected.type === 'member_hard_delete' ? 'Approve and erase' : 'Approve'
                 }}</button
-              ><button class="adm-btn danger" :disabled="busy" @click="reject(selected)">
+              ><button class="adm-btn danger" :disabled="busy || loading" @click="reject(selected)">
                 Reject
               </button>
             </div></template
@@ -195,9 +196,12 @@
         </p>
       </article>
       <div v-else class="adm-card request-detail empty">
-        <img :src="clearArt" alt="" />
-        <h2>Choose a request</h2>
-        <p>Open a request to see the reason, before values and proposed change.</p>
+        <p v-if="loading" class="adm-note">Loading requests...</p>
+        <template v-else>
+          <img :src="clearArt" alt="" />
+          <h2>Choose a request</h2>
+          <p>Open a request to see the reason, before values and proposed change.</p>
+        </template>
       </div>
     </div>
   </div>
@@ -234,13 +238,13 @@ const emit = defineEmits(['changed', 'navigate']);
 const me = computed(() => auth.profile?.id);
 const status = ref('pending');
 const bucket = ref('mine');
-const selectedId = ref(props.initialId);
-// On a phone the queue and the open request take turns on the screen. Opening one adds ?open=1 to
-// the history, so the phone's Back returns to the queue instead of leaving Requests.
+// On a phone the queue and the open request take turns on the screen. Opening one adds ?open=<id>
+// to the history, so the phone's Back returns to the queue and a reload opens the same request.
 const route = useRoute();
+const selectedId = ref(route.query.open || props.initialId);
 const router = useRouter();
 const phone = usePhone();
-const mobileOpen = ref(!!props.initialId);
+const mobileOpen = ref(!!selectedId.value);
 const errorEl = ref(null);
 const total = ref(0);
 const page = ref(0);
@@ -251,35 +255,58 @@ const visible = computed(() =>
     ? requests.value
     : requests.value.filter((r) => (bucket.value === 'mine' ? r.can_decide : !r.can_decide))
 );
-const selected = computed(
-  () => visible.value.find((r) => r.id === selectedId.value) || visible.value[0]
+// A request that was asked for is that one or nothing, never the next in line: Approve sits right
+// under it. Only a desktop that has not chosen yet shows the first.
+const selected = computed(() =>
+  selectedId.value || phone.value
+    ? visible.value.find((r) => r.id === selectedId.value)
+    : visible.value[0]
 );
-watch(() => props.initialId, openRecord);
+watch(
+  () => props.initialId,
+  (id) => id && openRecord(id)
+);
 function openRecord(id) {
   const row = requests.value.find((r) => r.id === id);
+  if (!row && !loading.value) return gone();
   if (row) bucket.value = row.can_decide ? 'mine' : 'waiting';
   selectedId.value = id;
   mobileOpen.value = true;
 }
+// The request asked for is no longer in this list.
+function gone() {
+  notice.value = 'That request is no longer waiting here. It may already be decided.';
+  selectedId.value = null;
+  showQueue();
+}
 function select(r) {
   selectedId.value = r.id;
   mobileOpen.value = true;
-  if (phone.value && !route.query.open) router.push({ query: { ...route.query, open: '1' } });
-  if (phone.value) window.scrollTo({ top: 0 });
+  if (!phone.value) return;
+  const query = { ...route.query, open: r.id };
+  if (route.query.open) router.replace({ query });
+  else router.push({ query });
+  window.scrollTo({ top: 0 });
 }
 function showQueue() {
-  if (route.query.open) router.back();
   mobileOpen.value = false;
+  if (!route.query.open) return;
+  const queue = { query: { ...route.query, open: undefined } };
+  // Step back onto the queue it was opened from, rather than adding a second copy of it.
+  if (window.history.state?.back === router.resolve(queue).fullPath) router.back();
+  else router.replace(queue);
 }
 watch(
   () => route.query.open,
-  (open) => {
-    // Forward to a request that has since been decided would show a different one: stay here.
-    mobileOpen.value = !!open && visible.value.some((r) => r.id === selectedId.value);
+  (id) => {
+    // Forward to a request that has since been decided stays on the queue.
+    mobileOpen.value = visible.value.some((r) => r.id === id);
+    if (mobileOpen.value) selectedId.value = id;
   }
 );
 function shortcut(key, event) {
-  if (!selected.value) return;
+  // On a phone with a keyboard, only the request on the screen can be decided.
+  if (!selected.value || (phone.value && !mobileOpen.value)) return;
   if (key === 'j' || key === 'k') {
     event.preventDefault();
     const i = visible.value.indexOf(selected.value);
@@ -287,7 +314,14 @@ function shortcut(key, event) {
       visible.value[Math.max(0, Math.min(visible.value.length - 1, i + (key === 'j' ? 1 : -1)))]
     );
   }
-  if (key === 'a' && selected.value.can_decide && !busy.value) {
+  if (
+    key === 'a' &&
+    !event.repeat &&
+    selected.value.status === 'pending' &&
+    selected.value.can_decide &&
+    !busy.value &&
+    !loading.value
+  ) {
     event.preventDefault();
     approve(selected.value);
   }
@@ -316,31 +350,30 @@ const requestLabel = (r) =>
 // Approvals that change whether the student may sign in.
 const AFFECTS_SIGN_IN = new Set(['member_deletion', 'member_blacklist', 'member_status_change']);
 
-let firstOpen = props.initialId;
+let firstOpen = selectedId.value;
+let loads = 0;
 async function load(more = false) {
+  const turn = ++loads;
   loading.value = true;
   error.value = '';
   try {
     const nextPage = more ? page.value + 1 : 0;
     const result = await loadRequestDesk({ status: status.value, page: nextPage });
+    if (turn !== loads) return; // another list was asked for meanwhile
     requests.value = more ? requests.value.concat(result.rows) : result.rows;
     total.value = result.total;
     legacy.value = !!result.legacy;
     page.value = nextPage;
-    // Once: reopening it after a decision would show whichever request took its place.
+    loading.value = false;
     if (firstOpen) openRecord(firstOpen);
     firstOpen = null;
   } catch (e) {
-    error.value = errorText(e);
+    if (turn === loads) error.value = errorText(e);
   } finally {
-    loading.value = false;
+    if (turn === loads) loading.value = false;
   }
 }
-onMounted(() => {
-  // A reload keeps ?open=1 but not which request it was.
-  if (route.query.open) router.replace({ query: { ...route.query, open: undefined } });
-  load();
-});
+onMounted(() => load());
 function show(s, group = 'mine') {
   status.value = s;
   bucket.value = group;
@@ -363,6 +396,7 @@ async function act(run, message) {
       window.scrollTo({ top: 0 });
     }
     await load();
+    selectedId.value = null;
     emit('changed');
   } catch (e) {
     error.value = errorText(e);

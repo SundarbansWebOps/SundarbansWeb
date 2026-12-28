@@ -295,7 +295,8 @@ kbd {
     padding: 20px;
   }
 }
-.phone-only {
+.phone-only,
+.menu-list .phone-only {
   display: none;
 }
 @media (max-width: 760px) {
