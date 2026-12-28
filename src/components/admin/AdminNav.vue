@@ -1,20 +1,20 @@
 <template>
   <header class="anav">
     <div class="anav-in">
-      <a class="anav-brand" href="#/lounge" aria-label="Sundarbans House Admin">
+      <RouterLink class="anav-brand" to="/lounge" aria-label="Sundarbans House Admin">
         <img :src="CREST" alt="" width="34" height="34" />
         <span class="anav-word" aria-hidden="true">
           <b>Sundarbans</b>
           <small>Admin</small>
         </span>
-      </a>
+      </RouterLink>
 
       <nav class="anav-links" aria-label="Site destinations">
-        <a href="#/lounge">Lounge</a>
-        <a class="anav-site" href="#/" aria-label="Open the website">
+        <RouterLink to="/lounge">Lounge</RouterLink>
+        <RouterLink class="anav-site" to="/" aria-label="Open the website">
           <span>Website</span>
           <LineIcon name="external" />
-        </a>
+        </RouterLink>
       </nav>
 
       <div class="anav-actions">
@@ -335,6 +335,10 @@ const emit = defineEmits(['add-students', 'create', 'profile', 'search', 'toggle
 
   .anav-in {
     padding: 0 8px 0 14px;
+  }
+
+  .anav-brand {
+    min-height: 44px;
   }
 
   .anav-actions {

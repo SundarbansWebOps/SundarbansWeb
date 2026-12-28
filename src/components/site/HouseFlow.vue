@@ -289,10 +289,17 @@ const COLS = [
 
 /* Phone: two chip columns share the width, so tighten the chip around its heads. */
 @media (max-width: 560px) {
+  .col {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .chip {
     gap: 6px;
-    /* The longest name with two faces still fits half of a 320px screen. */
+    height: auto;
+    min-height: 44px;
+    /* The longest name with two faces fits half of a 320px screen, or wraps in a wider font. */
     padding: 0 clamp(4px, calc(10vw - 28px), 8px);
+    line-height: 1.15;
+    white-space: normal;
     font-size: clamp(12.5px, 4vw, 13.5px);
   }
   .heads img {

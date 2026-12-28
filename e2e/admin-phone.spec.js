@@ -23,25 +23,69 @@ const request = (n, name) => ({
   requester: { full_name: 'Arjun Rao' },
 });
 
-// The queue is server state: an approved request leaves it.
-async function openQueue(page, names) {
-  const queue = names.map((name, i) => request(i + 1, name));
-  const data = {
-    approval_requests: queue,
-    approve_request: ({ p_request_id }) => {
-      queue.splice(
-        queue.findIndex((r) => r.id === p_request_id),
-        1
-      );
-      return null;
+// The queue is server state, read a page at a time as in production: a decided request leaves it.
+const PAGE = 100;
+async function openQueue(page, names, { extra = [], path = '/#/admin?tab=requests' } = {}) {
+  const queue = [...names.map((name, i) => request(i + 1, name)), ...extra];
+  const decided = [];
+  const calls = await mockSupabase(page, {
+    as: 'sa',
+    data: {
+      approval_requests: queue, // what Overview reads
+      list_lounge_forms: [
+        {
+          id: FORM,
+          title: 'Core team',
+          fields: [],
+          published_at: null,
+          is_open: true,
+          can_manage: true,
+        },
+      ],
+      admin_dashboard_requests: ({ p_status, p_offset }) => {
+        const rows = (p_status === 'pending' ? queue : decided).map((r) => ({
+          ...r,
+          category: 'admin',
+          can_decide: r.status === 'pending',
+        }));
+        return { rows: rows.slice(p_offset, p_offset + PAGE), total: rows.length };
+      },
+      approve_request: ({ p_request_id }) => {
+        const at = queue.findIndex((r) => r.id === p_request_id);
+        if (at < 0) throw new Error(`Not in the queue: ${p_request_id}`);
+        decided.push({
+          ...queue.splice(at, 1)[0],
+          status: 'approved',
+          reviewed_at: '2026-10-10T10:00:00Z',
+        });
+        return null;
+      },
     },
-  };
-  const calls = await mockSupabase(page, { as: 'sa', data });
-  calls.queue = queue;
-  await page.goto('/#/admin?tab=requests');
-  await expect(page.locator('.queue-row')).toHaveCount(names.length);
-  return calls;
+  });
+  await page.goto(path);
+  await expect(page.locator('.queue-row, .request-row').first()).toBeVisible();
+  return Object.assign(calls, {
+    queue,
+    approved: () =>
+      calls
+        .filter((c) => c.path === '/rest/v1/rpc/approve_request')
+        .map((c) => JSON.parse(c.body).p_request_id),
+  });
 }
+const FORM = 'f1000000-0000-4000-8000-0000000000aa';
+const DESK = '**/rest/v1/rpc/admin_dashboard_requests*';
+// Holds the queue's answers back until release() is called.
+async function hold(page) {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(DESK, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return release;
+}
+const OPEN = /open=b0000000/;
+const QUEUE = /tab=requests$/;
 const approve = (page) => page.getByRole('button', { name: 'Approve', exact: true });
 
 test('approving a request goes back to the queue, never on to the next person', async ({
@@ -59,8 +103,7 @@ test('approving a request goes back to the queue, never on to the next person', 
   await expect(page.locator('.queue-row')).toHaveCount(1);
   await expect(page.locator('.queue-row')).toContainText('Bilal Khan');
   await expect(page.locator('.queue-row')).toBeVisible();
-  const decided = calls.filter((c) => c.path === '/rest/v1/rpc/approve_request');
-  expect(decided.map((c) => JSON.parse(c.body).p_request_id)).toEqual([request(1).id]);
+  expect(calls.approved()).toEqual([request(1).id]);
 });
 
 test('approving the last request leaves the empty queue, not a dead end', async ({ page }) => {
@@ -97,46 +140,95 @@ test('Back closes the open request, then returns to the section before', async (
 });
 
 test('a request decided elsewhere is never swapped for the next one', async ({ page }) => {
-  const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
-  await page.goto('/#/admin?tab=overview');
-  const row = page.locator('.request-row', { hasText: 'Asha Nair' });
-  await expect(row).toBeVisible();
+  const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan'], { path: '/#/admin' });
   calls.queue.shift(); // another Super Admin decides Asha's
-  await row.tap();
+  await page.locator('.request-row', { hasText: 'Asha Nair' }).tap();
   await expect(page.getByText('no longer waiting here')).toBeVisible();
   await expect(page.locator('.queue-row')).toHaveCount(1);
   await expect(page.locator('.queue-row')).toBeVisible();
   await expect(approve(page)).toBeHidden();
 });
 
-test('rows cannot be opened while the queue reloads after a decision', async ({ page }) => {
+test.describe('on a computer', () => {
+  test.use({ viewport: { width: 1200, height: 800 }, isMobile: false });
+
+  test('a request decided elsewhere is not swapped either', async ({ page }) => {
+    const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan'], { path: '/#/admin' });
+    calls.queue.shift();
+    await page.locator('.request-row', { hasText: 'Asha Nair' }).click();
+    await expect(page.getByText('no longer waiting here')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose a request' })).toBeVisible();
+    await expect(approve(page)).toHaveCount(0);
+    await page.keyboard.press('a');
+    // Picking a row works as ever, and the key then decides that one.
+    await page.locator('.queue-row', { hasText: 'Bilal Khan' }).click();
+    await expect(approve(page)).toBeEnabled();
+    await page.keyboard.press('a');
+    await expect(page.getByText('Approved and applied.')).toBeVisible();
+    expect(calls.approved()).toEqual([request(2).id]);
+  });
+
+  test('deciding one moves on to the next, as before', async ({ page }) => {
+    const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+    await approve(page).click();
+    await expect(page.getByRole('heading', { name: 'Bilal Khan', level: 2 })).toBeVisible();
+    await expect(approve(page)).toBeEnabled();
+    expect(calls.approved()).toEqual([request(1).id]);
+  });
+});
+
+test('Open the form goes from a publish request to that form', async ({ page }) => {
+  const publish = { ...request(1, ''), type: 'form_publish', target_form_id: FORM, target: null };
+  publish.requested_change = { form_title: 'Core team' };
+  await openQueue(page, [], { extra: [publish] });
+  await page.locator('.queue-row', { hasText: 'Core team' }).tap();
+  await page.getByRole('button', { name: 'Open the form' }).tap();
+  await expect(page.getByRole('heading', { name: 'Forms', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/tab=forms/);
+  await page.goBack();
+  await expect(page).toHaveURL(OPEN);
+  await expect(page.getByRole('button', { name: 'Open the form' })).toBeVisible();
+});
+
+test('nothing can be decided twice while the queue reloads, or if it fails to', async ({
+  page,
+}) => {
   const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
   await page.locator('.queue-row', { hasText: 'Asha Nair' }).tap();
-  let release;
-  const held = new Promise((resolve) => (release = resolve));
-  await page.route('**/rest/v1/approval_requests*', async (route) => {
-    await held;
-    await route.fallback();
-  });
+  await expect(page).toHaveURL(OPEN);
+  const release = await hold(page);
   await approve(page).tap();
-  await expect(page.locator('.queue-row')).toHaveCount(2);
-  for (const row of await page.locator('.queue-row').all()) await expect(row).toBeDisabled();
-  release();
+  // Asha's row is gone at once, and Bilal's waits for the fresh list.
   await expect(page.locator('.queue-row')).toHaveCount(1);
+  await expect(page.locator('.queue-row')).toContainText('Bilal Khan');
+  await expect(page.locator('.queue-row')).toBeDisabled();
+  // Forward, to the request just decided, stays on the queue.
+  await expect(page).toHaveURL(QUEUE);
+  await page.evaluate(() => history.forward());
+  await expect(page).toHaveURL(OPEN);
+  release();
   await expect(page.locator('.queue-row')).toBeEnabled();
-  expect(calls.filter((c) => c.path === '/rest/v1/rpc/approve_request')).toHaveLength(1);
+  await expect(page.locator('.queue-row')).toBeVisible();
+  // Now the reload after Bilal's fails.
+  await page.locator('.queue-row').tap();
+  await expect(approve(page)).toBeEnabled();
+  await page.route(DESK, (route) => route.fulfill({ status: 500, json: { message: 'Down' } }));
+  await approve(page).tap();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('.queue-row')).toHaveCount(0);
+  await expect(approve(page)).toHaveCount(0);
+  expect(calls.approved()).toEqual([request(1).id, request(2).id]);
 });
 
 test('the A key decides nothing while only the queue shows', async ({ page }) => {
   const calls = await openQueue(page, ['Asha Nair', 'Bilal Khan']);
-  const decided = () => calls.filter((c) => c.path === '/rest/v1/rpc/approve_request');
   await page.keyboard.press('a');
   await page.locator('.queue-row', { hasText: 'Bilal Khan' }).tap();
   await expect(approve(page)).toBeVisible();
   // With the request on the screen the key works, so the first press was ignored, not late.
   await page.keyboard.press('a');
   await expect(page.getByText('Approved and applied.')).toBeVisible();
-  expect(decided().map((c) => JSON.parse(c.body).p_request_id)).toEqual([request(2).id]);
+  expect(calls.approved()).toEqual([request(2).id]);
 });
 
 test('a reload keeps the open request, and Back is still one step to the queue', async ({
@@ -148,13 +240,99 @@ test('a reload keeps the open request, and Back is still one step to the queue',
   await expect(page.getByRole('heading', { name: 'Students', level: 1 })).toBeVisible();
   await bar.getByRole('button', { name: 'Requests' }).tap();
   await page.locator('.queue-row', { hasText: 'Bilal Khan' }).tap();
+  await expect(page).toHaveURL(OPEN);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Bilal Khan', level: 2 })).toBeVisible();
   await page.getByRole('button', { name: 'Back to requests' }).tap();
+  await expect(page).toHaveURL(QUEUE);
   await expect(page.locator('.queue-row')).toHaveCount(2);
   await expect(page.locator('.queue-row').first()).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Students', level: 1 })).toBeVisible();
+});
+
+test('a reload finds a request opened from Overview, and one from far down the list', async ({
+  page,
+}) => {
+  const filler = Array.from({ length: 120 }, (_, i) => ({
+    ...request(3, `Student ${i}`),
+    id: `c0000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+  }));
+  await openQueue(page, ['Asha Nair'], { extra: filler, path: '/#/admin' });
+  await page.locator('.request-row', { hasText: 'Asha Nair' }).tap();
+  await expect(page).toHaveURL(OPEN);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Asha Nair', level: 2 })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/admin$/);
+  await page.goto(`/#/admin?tab=requests&open=${filler[110].id}`);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Student 110', level: 2 })).toBeVisible();
+});
+
+test('Back while a reloaded request is still loading stays on the queue', async ({ page }) => {
+  await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  await page.locator('.queue-row', { hasText: 'Bilal Khan' }).tap();
+  await expect(page).toHaveURL(OPEN);
+  const release = await hold(page);
+  await page.reload();
+  await expect(page.getByText('Loading requests...').locator('visible=true')).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(QUEUE);
+  release();
+  await expect(page.locator('.queue-row')).toHaveCount(2);
+  await expect(page.locator('.queue-row').first()).toBeVisible();
+  await expect(approve(page)).toBeHidden();
+});
+
+test('a decided request reloads as itself', async ({ page }) => {
+  await openQueue(page, ['Asha Nair', 'Bilal Khan']);
+  await page.locator('.queue-row', { hasText: 'Asha Nair' }).tap();
+  await approve(page).tap();
+  await expect(page).toHaveURL(QUEUE);
+  await page.getByRole('button', { name: 'Decided' }).tap();
+  await page.locator('.queue-row', { hasText: 'Asha Nair' }).tap();
+  await expect(page).toHaveURL(/list=decided/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Asha Nair', level: 2 })).toBeVisible();
+  await expect(approve(page)).toHaveCount(0);
+});
+
+test('a save that failed still counts as unsaved', async ({ page }) => {
+  await mockSupabase(page, { as: 'sa' });
+  await page.goto('/#/admin?tab=notices');
+  await page.getByRole('button', { name: 'New notice' }).tap();
+  const form = page.getByRole('dialog', { name: 'New notice' });
+  await form.getByLabel('Title').fill('Half saved');
+  await page.route('**/rest/v1/**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fallback()
+      : route.fulfill({ status: 500, json: { message: 'Down' } })
+  );
+  await form.locator('form').evaluate((el) => {
+    el.noValidate = true;
+    el.requestSubmit();
+  });
+  await expect(form.locator('.adm-msg.err')).toBeVisible();
+  await form.getByRole('button', { name: 'Close' }).tap();
+  await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toBeVisible();
+  await expect(form).toBeVisible();
+});
+
+test('Forward to the website asks before losing a half-typed form', async ({ page }) => {
+  await mockSupabase(page, { as: 'sa', data: { events: [event] } });
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'Your account' }).tap();
+  await page.getByRole('link', { name: 'Website' }).tap();
+  await expect(page.locator('.tabbar')).toBeVisible();
+  await page.evaluate(() => history.back());
+  await page.getByRole('button', { name: 'New event' }).tap();
+  const form = page.getByRole('dialog', { name: 'New event' });
+  await form.getByLabel('Name').fill('Half typed');
+  await page.evaluate(() => history.forward());
+  await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toBeVisible();
+  await expect(page).toHaveURL(/tab=events/);
+  await expect(form.getByLabel('Name')).toHaveValue('Half typed');
 });
 
 test('Back with a half-typed form asks before losing it', async ({ page }) => {
@@ -248,7 +426,10 @@ test('Cancel and Remove wait behind More, and still ask before acting', async ({
   const menu = page.getByRole('dialog', { name: 'Winter Quiz', exact: true });
   await menu.getByRole('button', { name: 'Remove' }).tap();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const ask = page.getByRole('dialog', { name: /Remove/ });
+  await ask.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(ask).toHaveCount(0);
+  await expect(row).toHaveCount(1);
   expect(calls.some((c) => c.path === '/rest/v1/rpc/soft_delete_event')).toBe(false);
 });
 
@@ -326,8 +507,15 @@ test('the page stays locked while a dialog under another is still open', async (
   await expect(page.locator('html.adm-sheet-open')).toHaveCount(1);
 });
 
-for (const width of [320, 360])
-  test(`no public page is wider than a ${width}px phone`, async ({ page }) => {
+for (const [width, fonts] of [
+  [360, true],
+  [320, true],
+  [320, false], // offline, the wider fallback font stands in
+])
+  test(`no public page is wider than ${width}px${fonts ? '' : ' without the web fonts'}`, async ({
+    page,
+  }) => {
+    if (!fonts) await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
     await page.setViewportSize({ width, height: 640 });
     for (const [path, title] of [
       ['/verify-certificate', 'Verify a certificate'],
@@ -350,6 +538,7 @@ for (const width of [320, 360])
             .map((e) => [e.getBoundingClientRect(), e.lastElementChild.getBoundingClientRect()])
             .map(([a, b]) => [a.left, b.right])
         );
+      expect(pills).toHaveLength(path === '/teams' ? 2 : 0);
       for (const [left, right] of pills) {
         expect(left).toBeGreaterThanOrEqual(0);
         expect(right).toBeLessThanOrEqual(width);

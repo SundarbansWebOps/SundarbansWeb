@@ -49,7 +49,7 @@
             :key="tab"
             ref="panel"
             :lookups="lookups"
-            :initial-id="selectedId"
+            :initial-id="record.tab === tab ? record.id : null"
             @changed="refresh"
             @navigate="navigate"
             @edit-form="openEventForm"
@@ -150,16 +150,16 @@
               </span>
               <span>{{ theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme' }}</span>
             </button>
-            <a class="adm-profile-action phone-only" href="#/lounge">
+            <RouterLink class="adm-profile-action phone-only" to="/lounge">
               <span class="adm-profile-action-icon"><LineIcon name="door" /></span>
               <span>Lounge</span>
               <LineIcon name="next" />
-            </a>
-            <a class="adm-profile-action phone-only" href="#/">
+            </RouterLink>
+            <RouterLink class="adm-profile-action phone-only" to="/">
               <span class="adm-profile-action-icon"><LineIcon name="external" /></span>
               <span>Website</span>
               <LineIcon name="next" />
-            </a>
+            </RouterLink>
             <button v-if="canInstall" type="button" class="adm-profile-action" @click="installApp">
               <span class="adm-profile-action-icon"><LineIcon name="install" /></span>
               <span>Install app</span>
@@ -211,6 +211,7 @@
 import {
   computed,
   defineAsyncComponent,
+  h,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -250,24 +251,37 @@ import {
 import { loadAdminOverview, loadLookups } from '../lib/admin.js';
 import { closeTopDialog } from '../lib/admin-dialogs.js';
 import { usePhone } from '../lib/media.js';
+import { reloadOnce } from '../lib/reload-once.js';
 import { canInstall, installApp } from '../lib/pwa.js';
 import { theme, toggleTheme } from '../lib/theme.js';
 // It carries the certificate art, so it loads when opened.
-const AdminCertificates = defineAsyncComponent(
-  () => import('../components/admin/AdminCertificates.vue')
-);
+const AdminCertificates = defineAsyncComponent({
+  loader: () =>
+    reloadOnce('certificates', () => import('../components/admin/AdminCertificates.vue')),
+  errorComponent: () =>
+    h(
+      'p',
+      { class: 'adm-msg err', role: 'alert' },
+      'This section did not load. Check your connection, then reload the page.'
+    ),
+});
 const route = useRoute();
 const router = useRouter();
 const phone = usePhone();
 // Back with a dialog open closes the dialog, asking first if something was typed in it.
-let popped = false;
+let popped = null;
 const stopListening = router.options.history.listen((_to, _from, { delta }) => {
-  popped = delta !== 0; // 0 is a followed link, not Back or Forward
+  // Links in Admin go through the router, so this is Back or Forward.
+  popped = { delta };
 });
-const closeDialogFirst = () => {
+const closeDialogFirst = (_to, from) => {
   const back = popped;
-  popped = false;
-  return !(back && closeTopDialog());
+  popped = null;
+  if (!back || !closeTopDialog()) return true;
+  // The router steps forward again by itself, except between pages it counts as one (delta 0,
+  // after a plain # link): there only the address needs putting back.
+  if (!back.delta) router.options.history.replace(from.fullPath);
+  return false;
 };
 onBeforeRouteUpdate(closeDialogFirst);
 onBeforeRouteLeave(closeDialogFirst);
@@ -418,7 +432,7 @@ const lookups = ref(null);
 const overview = ref({});
 const loadError = ref('');
 const panel = ref(null);
-const selectedId = ref(null);
+const record = ref({}); // the record a section was asked to open: { tab, id }
 const paletteOpen = ref(false);
 const moreOpen = ref(false);
 const createOpen = ref(false);
@@ -447,10 +461,14 @@ const roleLabel = computed(() =>
 async function navigate(id, recordId = null) {
   if (!tabs.value.some((t) => t.id === id)) return;
   const same = tab.value === id;
-  selectedId.value = recordId;
+  record.value = { tab: id, id: recordId };
   paletteOpen.value = moreOpen.value = createOpen.value = false;
   // On a phone a new section is a step in the history, so Back returns to the last one.
-  if (!same) await router[phone.value ? 'push' : 'replace']({ query: { tab: id } });
+  if (!same) {
+    // An open request is its own screen on a phone, kept in the address (AdminRequests).
+    const open = phone.value && id === 'requests' && recordId ? recordId : undefined;
+    await router[phone.value ? 'push' : 'replace']({ query: { tab: id, open } });
+  }
   await nextTick();
   // The menu that was tapped is gone; carry on from the new section, not the top of the page.
   if (document.activeElement === document.body)

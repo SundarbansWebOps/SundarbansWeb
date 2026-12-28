@@ -35,7 +35,7 @@
         </button>
       </div>
     </header>
-    <div class="body" @input="dirty = true" @change="dirty = true" @submit="dirty = false">
+    <div ref="body" class="body" @input="edited" @change="edited" @submit="submitted">
       <slot />
     </div>
     <footer v-if="$slots.footer" class="foot">
@@ -61,12 +61,24 @@ defineProps({
 const emit = defineEmits(['close']);
 const dlg = ref(null);
 const uid = useId();
+const body = ref(null);
 const dirty = ref(false);
+let sent = false;
+function edited() {
+  dirty.value = true;
+}
+function submitted() {
+  sent = true;
+  dirty.value = false;
+}
+// A save that failed says so in the dialog, and what was typed is still only here.
+const unsaved = () =>
+  dirty.value || (sent && !!body.value?.querySelector('.adm-msg.err, [role="alert"]'));
 
 let release;
 onMounted(() => {
   dlg.value?.showModal();
-  release = holdPage(requestClose);
+  release = holdPage(requestClose, unsaved);
 });
 onBeforeUnmount(() => release?.());
 
@@ -75,7 +87,7 @@ function close() {
 }
 async function requestClose() {
   if (
-    dirty.value &&
+    unsaved() &&
     !(await askConfirm({
       title: 'Discard your changes?',
       message: 'You have typed in this form. Closing it now loses what you entered.',

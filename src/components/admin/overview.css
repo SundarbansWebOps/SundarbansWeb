@@ -388,6 +388,8 @@ h2 {
 }
 @media (max-width: 760px) {
   .card-head > .link {
+    justify-content: center;
+    min-width: 44px;
     min-height: 44px;
     margin-block: -10px;
     padding-inline: 10px;
