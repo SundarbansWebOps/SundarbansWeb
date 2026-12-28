@@ -389,8 +389,8 @@
             placeholder="https://meet.google.com/…"
           />
           <small v-if="form.panbs">
-            PAN BS: shown as a Join button on the public event page from 15 minutes before the
-            start.
+            PAN BS: shown as a Join button on the public event page from 10 minutes before the
+            start, when registration closes.
           </small>
           <small v-else-if="form.entry_mode === 'open'">
             Members see this in the Lounge when the session goes live. Public visitors do not.

@@ -249,6 +249,10 @@ export function matches(e, q) {
 
 // ---- Event sheet state; ?event= deep link, phone back closes it. -------------------------
 // `wing`: a filter to open the Events page with (set by a Teams community card).
+// A PAN BS session's registration closes and its Join link opens this long before the start; the
+// server decides both (private.panbs_join_opens).
+export const PANBS_JOIN_LEAD = 10 * 60 * 1000;
+
 // PANBS events this browser registered a guest for, so a refresh still says "Already registered"
 // and the Home tag stops inviting (no account to look it up by). The server's one-per-email rule
 // stays the authority; storage can be blocked or cleared, so every access is guarded.
