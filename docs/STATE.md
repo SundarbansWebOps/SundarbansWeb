@@ -4,7 +4,7 @@
 
 ## In progress / next
 
-- **Phone Admin + installable app (try)** — branch `feat/mobile-pwa`, worktree `../SundarbansWeb-wt/mobile-pwa`, local commits only. Raja to try it, then ship; test a real phone install and iPhone Google sign-in on a hosted preview first. See `sessions/2026-12-29.md`.
+- **Phone Admin + installable app** — `feat/mobile-pwa`. Installed and used offline on a real Android phone. Still to check on a real iPhone: install and Google sign-in inside the app. See `sessions/2026-12-29.md`.
 - **Christmas art try** on `feat/lounge-christmas-fir` from local PR #255 fixes. Raja to review the decorated original mangrove, daytime garland and painted moon. See `sessions/2026-12-15.md`.
 - **Lounge Christmas theme — PR #255 open.** Sleigh, river lights, day ornaments, dressed lantern/kite/boat/mangrove/ticket; 20–28 Dec IST, `?christmas=1|0`. See `sessions/2026-12-11.md`.
 - **Custom scrollbars (try)** — branch `feat/ui-custom-scrollbars`, worktree `../SundarbansWeb-wt/custom-scrollbars`. Public + Lounge scrollbars; Raja verifies locally, then ship. See `sessions/2026-11-20.md`.
