@@ -22,7 +22,7 @@
                 : 'adm-center'
     "
     :aria-labelledby="`${uid}-h`"
-    @close="emit('close')"
+    @close="gone"
     @cancel.prevent="requestClose"
     @click.self="requestClose"
   >
@@ -86,8 +86,17 @@ onMounted(() => {
 });
 onBeforeUnmount(() => release?.());
 
+// The browser reports a close a moment later. Saying so at once means a Back pressed in between
+// reaches the page or dialog underneath, not this one.
+let told = false;
+function gone() {
+  if (told) return;
+  told = true;
+  emit('close');
+}
 function close() {
   dlg.value?.close();
+  gone();
 }
 async function requestClose() {
   if (
