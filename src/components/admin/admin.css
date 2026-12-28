@@ -511,6 +511,21 @@ textarea.adm-input {
   pointer-events: none;
 }
 
+@media (max-width: 560px) {
+  .adm-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
+  /* An email or a long name needs the whole line. */
+  .adm-facts > .long {
+    grid-column: 1 / -1;
+  }
+}
+.adm-facts a {
+  color: var(--mari-ink);
+  text-underline-offset: 3px;
+}
+
 /* Tables that become a stack of cards on a phone: each cell carries its column name in data-label. */
 @media (max-width: 640px) {
   .adm-form {
@@ -562,23 +577,47 @@ textarea.adm-input {
   }
 }
 
+/* In a dialog's foot the More button keeps to the left, away from Save. */
+.adm-dlg .foot .adm-btn.more {
+  margin: 0 auto 0 0;
+}
+
+/* AdminFilters on a phone: the search shares its row with the Filters button; open filters fill a
+   two-column panel. Here because the fields belong to the page that uses the component. */
+@media (max-width: 760px) {
+  .adm-toolbar.filter-bar > .adm-field.grow {
+    flex: 1 1 0;
+  }
+  .filter-bar .set-row .adm-field .adm-select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 /* Fingers, not cursors: every control is at least 44px tall on a phone. */
 @media (max-width: 760px) {
   .adm-input {
     height: 44px;
     font-size: 16px; /* below 16px iOS zooms the page when a field is focused */
   }
+  .adm-input.mono {
+    font-size: 16px;
+  }
   textarea.adm-input {
     height: auto;
+  }
+  /* Clear of the home indicator when the form is the whole screen. */
+  .adm-actions {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
   .adm-btn {
     height: 44px;
   }
   .adm-btn.small {
-    height: 40px;
+    height: 44px;
   }
   .adm-chip {
-    min-height: 40px;
+    min-height: 44px;
   }
   .adm-check input {
     width: 22px;

@@ -386,3 +386,14 @@ h2 {
     gap: 12px;
   }
 }
+@media (max-width: 760px) {
+  .card-head > .link {
+    min-height: 44px;
+    margin-block: -10px;
+    padding-inline: 10px;
+    margin-right: -10px;
+  }
+  .card-head .adm-chip {
+    min-height: 40px;
+  }
+}

@@ -10,6 +10,7 @@
       @add-students="create('students')"
       @create="createOpen = true"
       @profile="profileOpen = true"
+      @search="paletteOpen = true"
       @toggle-theme="toggleTheme"
     />
     <div class="command-desk">
@@ -87,26 +88,31 @@
         @create="create"
       />
       <AdminConfirmHost />
-      <AdminDialog v-if="moreOpen" title="Admin sections" @close="moreOpen = false"
-        ><div class="menu-list">
-          <button v-for="item in tabs" :key="item.id" @click="navigate(item.id)">
-            <LineIcon :name="item.icon" />{{ item.label }}</button
-          ><button
-            @click="
-              profileOpen = true;
-              moreOpen = false;
-            "
+      <!-- What the bottom bar has no room for; everything else is one tap away already. -->
+      <AdminDialog v-if="moreOpen" sheet title="More" @close="moreOpen = false"
+        ><div class="menu-list pairs">
+          <button
+            v-for="item in moreTabs"
+            :key="item.id"
+            :aria-current="tab === item.id ? 'page' : undefined"
+            @click="navigate(item.id)"
           >
-            Your account
+            <LineIcon :name="item.icon" />{{ item.label }}
           </button>
         </div></AdminDialog
       >
-      <AdminDialog v-if="createOpen" title="Create" @close="createOpen = false"
+      <AdminDialog v-if="createOpen" sheet title="Create" @close="createOpen = false"
         ><div class="menu-list">
           <button @click="create('events')"><LineIcon name="cal" />New event</button
           ><button @click="create('forms')"><LineIcon name="book" />New form</button
           ><button v-if="noticesVisible" @click="create('notices')">
-            <LineIcon name="chat" />New notice
+            <LineIcon name="chat" />New notice</button
+          ><button
+            v-if="membersVisible && !isWebOps"
+            class="phone-only"
+            @click="create('students')"
+          >
+            <LineIcon name="people" />Add students
           </button>
         </div></AdminDialog
       >
@@ -136,7 +142,31 @@
           <nav class="adm-profile-actions" aria-label="Account actions">
             <button
               type="button"
-              class="adm-profile-action"
+              class="adm-profile-action phone-only"
+              @click="toggleTheme($event)"
+            >
+              <span class="adm-profile-action-icon">
+                <LineIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
+              </span>
+              <span>{{ theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme' }}</span>
+            </button>
+            <a class="adm-profile-action phone-only" href="#/lounge">
+              <span class="adm-profile-action-icon"><LineIcon name="door" /></span>
+              <span>Lounge</span>
+              <LineIcon name="next" />
+            </a>
+            <a class="adm-profile-action phone-only" href="#/">
+              <span class="adm-profile-action-icon"><LineIcon name="external" /></span>
+              <span>Website</span>
+              <LineIcon name="next" />
+            </a>
+            <button v-if="canInstall" type="button" class="adm-profile-action" @click="installApp">
+              <span class="adm-profile-action-icon"><LineIcon name="install" /></span>
+              <span>Install app</span>
+            </button>
+            <button
+              type="button"
+              class="adm-profile-action keys-only"
               @click="
                 helpOpen = true;
                 profileOpen = false;
@@ -178,7 +208,15 @@
   </div>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminNav from '../components/admin/AdminNav.vue';
 import LineIcon from '../components/site/LineIcon.vue';
@@ -210,6 +248,7 @@ import {
   signOut,
 } from '../lib/auth.js';
 import { loadAdminOverview, loadLookups } from '../lib/admin.js';
+import { canInstall, installApp } from '../lib/pwa.js';
 import { theme, toggleTheme } from '../lib/theme.js';
 // It carries the certificate art, so it loads when opened.
 const AdminCertificates = defineAsyncComponent(
@@ -346,14 +385,19 @@ const tab = computed(() =>
   tabs.value.some((t) => t.id === route.query.tab) ? route.query.tab : 'overview'
 );
 const current = computed(() => tabs.value.find((t) => t.id === tab.value));
+// The bottom bar: four sections and More. Who decides requests has them there; a Head or Co-Head
+// runs events and forms.
 const phoneTabs = computed(() =>
   tabs.value.filter((t) =>
     [
       'overview',
-      ...(membersVisible.value ? ['requests', 'students'] : ['students', 'events', 'forms']),
+      'students',
+      'events',
+      ...(membersVisible.value ? ['requests'] : ['forms']),
     ].includes(t.id)
   )
 );
+const moreTabs = computed(() => tabs.value.filter((t) => !phoneTabs.value.includes(t)));
 const lookups = ref(null);
 const overview = ref({});
 const loadError = ref('');
@@ -389,11 +433,14 @@ async function navigate(id, recordId = null) {
   const same = tab.value === id;
   selectedId.value = recordId;
   paletteOpen.value = moreOpen.value = createOpen.value = false;
-  await router.replace({ query: { tab: id } });
+  // A new section is a step in the history, so the phone's Back returns to the last one.
+  if (!same) await router.push({ query: { tab: id } });
   await nextTick();
   if (same && recordId) panel.value?.openRecord?.(recordId);
+  else if (same) panel.value?.showQueue?.();
   window.scrollTo({ top: 0 });
 }
+watch(tab, () => window.scrollTo({ top: 0 }));
 async function openStudent(id) {
   await navigate('students');
   panel.value?.openRecord?.(id);

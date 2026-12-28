@@ -1,6 +1,6 @@
 <!-- Admin dialogs use the shared card tokens. Centered for forms, `wide` for big forms,
      `fullscreen` for response tables, `side` for a student's profile, and `drop` for the account
-     menu. Native <dialog> gives focus trapping, Esc and the backdrop. The title and optional footer
+     menu, `sheet` for a short list of choices (rises from the bottom edge on a phone). Native <dialog> gives focus trapping, Esc and the backdrop. The title and optional footer
      stay put; only the body scrolls, and the page behind is locked while any sheet is open.
      Leaving a dialog the user has typed in (close button, Esc, backdrop) asks before discarding;
      submitting a form counts as saving it; `close()` is the unconditional way out. -->
@@ -17,7 +17,9 @@
             ? 'adm-wide'
             : drop
               ? 'adm-menu'
-              : 'adm-center'
+              : sheet
+                ? 'adm-sheet'
+                : 'adm-center'
     "
     :aria-labelledby="`${uid}-h`"
     @close="emit('close')"
@@ -42,6 +44,11 @@
   </dialog>
 </template>
 
+<script>
+// Sheets can stack (a menu opening a form), so the page stays locked until the last one closes.
+let openCount = 0;
+</script>
+
 <script setup>
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import LineIcon from '../site/LineIcon.vue';
@@ -53,14 +60,13 @@ defineProps({
   fullscreen: { type: Boolean, default: false },
   side: { type: Boolean, default: false },
   drop: { type: Boolean, default: false },
+  sheet: { type: Boolean, default: false },
 });
 const emit = defineEmits(['close']);
 const dlg = ref(null);
 const uid = useId();
 const dirty = ref(false);
 
-// Sheets can stack (a menu opening a form), so the page stays locked until the last one closes.
-let openCount = 0;
 function lockPage(on) {
   openCount = Math.max(0, openCount + (on ? 1 : -1));
   document.documentElement.classList.toggle('adm-sheet-open', openCount > 0);
@@ -293,6 +299,47 @@ defineExpose({ close });
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   }
 }
+/* A short list of choices rises from the bottom edge, within reach of a thumb. */
+@media (max-width: 760px) {
+  .adm-dlg.adm-sheet {
+    width: 100vw;
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .adm-dlg.adm-sheet[open] {
+    animation: adm-sheet-in 220ms var(--ease-out) both;
+  }
+  .adm-sheet .body {
+    --dlg-pb: calc(16px + env(safe-area-inset-bottom));
+    padding-top: 14px;
+  }
+  .adm-side .body,
+  .adm-fullscreen .body {
+    --dlg-pb: calc(20px + env(safe-area-inset-bottom));
+  }
+  .adm-dialog-close {
+    width: 44px;
+    height: 44px;
+  }
+  /* The title of a full-screen list is the form's own name, which can be long. */
+  .adm-fullscreen .head {
+    display: -webkit-box;
+    max-height: 2.4em;
+    margin: 12px 0;
+    padding-block: 0;
+    overflow: hidden;
+    font-size: 16px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+@keyframes adm-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
 /* A big form takes the whole screen on a phone rather than floating in a 12px frame. */
 @media (max-width: 560px) {
   .adm-dlg.adm-wide {
@@ -304,7 +351,8 @@ defineExpose({ close });
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .adm-dlg.adm-menu[open] {
+  .adm-dlg.adm-menu[open],
+  .adm-dlg.adm-sheet[open] {
     animation: none;
   }
 }

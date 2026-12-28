@@ -4,18 +4,20 @@
      Admin tags and untags; a Head or Co-Head asks a Super Admin to remove a tag. -->
 <template>
   <div>
-    <div class="adm-toolbar">
-      <label class="adm-field grow">
-        <span>Search</span>
-        <input
-          v-model.trim="query"
-          class="adm-input"
-          type="search"
-          maxlength="100"
-          placeholder="Name, email, phone or roll number"
-          @input="onSearch"
-        />
-      </label>
+    <AdminFilters :count="filterCount">
+      <template #search>
+        <label class="adm-field grow">
+          <span>Search</span>
+          <input
+            v-model.trim="query"
+            class="adm-input"
+            type="search"
+            maxlength="100"
+            placeholder="Name, email, phone or roll number"
+            @input="onSearch"
+          />
+        </label>
+      </template>
       <label class="adm-field">
         <span>Status</span>
         <AdminSelect v-model="status" :options="statuses" value-key="id" @change="reload" />
@@ -42,10 +44,15 @@
         />
       </label>
       <!-- Add students lives in the admin bar; tagging many at once is a Super Admin's. -->
-      <button v-if="isSuperAdmin" type="button" class="adm-btn ghost" @click="tagging = true">
+      <button
+        v-if="isSuperAdmin"
+        type="button"
+        class="adm-btn ghost tag-many"
+        @click="tagging = true"
+      >
         Add to a community
       </button>
-    </div>
+    </AdminFilters>
 
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="query && query.length < 3" class="adm-note">Type at least 3 characters to search.</p>
@@ -79,13 +86,17 @@
             <td>
               <button class="student-name" @click="open(m)">
                 <b>{{ m.preferred_name || m.full_name || 'Name not set' }}</b
-                ><small>{{ m.email }}</small
-                ><small v-if="m.member_code" class="mono">{{ m.member_code }}</small
-                ><small v-if="m.phone" class="mono">{{ m.phone }}</small>
+                ><small v-if="card"
+                  >{{ m.member_code || m.email }} · {{ regionOf(m.region_id) }}</small
+                ><template v-else
+                  ><small>{{ m.email }}</small
+                  ><small v-if="m.member_code" class="mono">{{ m.member_code }}</small
+                  ><small v-if="m.phone" class="mono">{{ m.phone }}</small></template
+                >
               </button>
             </td>
-            <td data-label="Region">{{ regionOf(m.region_id) }}</td>
-            <td data-label="Communities">
+            <td class="wide-cell">{{ regionOf(m.region_id) }}</td>
+            <td class="wide-cell">
               <span v-if="m.communities.length" class="tags">
                 <span v-for="c in m.communities" :key="c" class="adm-badge">{{
                   communityName(c)
@@ -93,7 +104,7 @@
               </span>
               <span v-else class="none">–</span>
             </td>
-            <td data-label="Status">
+            <td class="status" :class="{ usual: m.account_status === 'active' }">
               <span class="adm-badge" :class="statusTone(m.account_status)">{{
                 statusLabel(m.account_status)
               }}</span>
@@ -104,7 +115,7 @@
                 :aria-label="`Open ${m.preferred_name || m.full_name || m.email}`"
                 @click="open(m)"
               >
-                Open <LineIcon name="next" />
+                <span>Open</span> <LineIcon name="next" />
               </button>
             </td>
           </tr>
@@ -146,13 +157,20 @@
             <dt>Status</dt>
             <dd>{{ statusLabel(detail.member.account_status) }}</dd>
           </div>
-          <div>
+          <div class="long">
             <dt>Email</dt>
-            <dd>{{ detail.member.email }}</dd>
+            <dd>
+              <a :href="`mailto:${detail.member.email}`">{{ detail.member.email }}</a>
+            </dd>
           </div>
           <div>
             <dt>Phone</dt>
-            <dd class="mono">{{ detail.member.phone || '–' }}</dd>
+            <dd class="mono">
+              <a v-if="detail.member.phone" :href="`tel:${detail.member.phone}`">{{
+                detail.member.phone
+              }}</a>
+              <template v-else>–</template>
+            </dd>
           </div>
           <div>
             <dt>Region</dt>
@@ -162,7 +180,7 @@
             <dt>Gender</dt>
             <dd>{{ detail.member.gender || '–' }}</dd>
           </div>
-          <div>
+          <div class="long">
             <dt>Full name</dt>
             <dd>{{ detail.member.full_name || '–' }}</dd>
           </div>
@@ -434,10 +452,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import AdminDialog from './AdminDialog.vue';
+import AdminFilters from './AdminFilters.vue';
 import AdminSelect from './AdminSelect.vue';
 import AdminCommunityAdd from './AdminCommunityAdd.vue';
 import AdminRosterAdd from './AdminRosterAdd.vue';
 import LineIcon from '../site/LineIcon.vue';
+import { useMedia } from '../../lib/media.js';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { auth, errorText, isHead, isRc, isSuperAdmin, seesHouse } from '../../lib/auth.js';
 import {
@@ -477,6 +497,13 @@ const loading = ref(false);
 const error = ref('');
 const adding = ref(false);
 const tagging = ref(false);
+
+// On a phone a student is one short row (admin.css turns the table into cards at this width); the
+// rest of the record is in the profile it opens.
+const card = useMedia('(max-width: 640px)');
+const filterCount = computed(
+  () => (status.value !== 'current') + (regionId.value !== null) + (communityId.value !== null)
+);
 
 const statuses = computed(() => [
   { id: 'current', label: 'Everyone' },
@@ -969,24 +996,55 @@ td.serial {
   text-align: center;
 }
 @media (max-width: 640px) {
-  /* On a phone card the number sits in the top corner and the name keeps the full first line. */
-  .student-row {
-    position: relative;
+  .adm-table.stack .student-row {
+    grid-template-columns: minmax(0, 1fr) auto 32px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
   }
-  .student-row .serial {
-    position: absolute;
-    top: 12px;
-    right: 14px;
-    width: auto;
-    padding: 0;
+  .adm-table.stack .student-row td:first-child,
+  .adm-table.stack .student-row td:last-child {
+    grid-column: auto;
   }
-  .student-row td:nth-child(2) {
-    grid-column: 1 / -1;
-    padding-right: 40px;
+  .adm-table.stack .student-row .serial,
+  .adm-table.stack .student-row .wide-cell,
+  .adm-table.stack .student-row .usual {
+    display: none;
   }
-  .open {
+  .adm-table.stack .student-row td:nth-child(2) {
+    grid-column: 1;
+  }
+  .adm-table.stack .student-row .status {
+    grid-column: 2;
+  }
+  .adm-table.stack .student-row td:last-child {
+    grid-column: 3;
+  }
+  .student-row .student-name {
     width: 100%;
-    justify-content: center;
+    min-height: 48px;
+  }
+  .student-row .student-name b {
+    font-size: 15px;
+  }
+  .student-row .student-name small {
+    font-size: 13px;
+  }
+  .student-row .open {
+    width: 32px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .student-row .open span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .tag-many {
+    grid-column: 1 / -1;
   }
 }
 .student-name small {

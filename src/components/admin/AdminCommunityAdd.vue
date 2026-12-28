@@ -220,7 +220,11 @@ async function add(emails) {
 .tall {
   min-height: 150px;
   font-family: var(--mono);
-  font-size: 13px;
+}
+@media (min-width: 761px) {
+  .tall {
+    font-size: 13px;
+  }
 }
 .summary {
   display: grid;

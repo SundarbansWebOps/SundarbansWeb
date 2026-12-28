@@ -1,6 +1,6 @@
 <template>
   <div>
-    <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
+    <p v-if="error" ref="errorEl" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
     <div class="request-desk" :class="{ 'mobile-open': mobileOpen }">
       <aside class="adm-card queue" aria-label="Request queue">
@@ -25,7 +25,7 @@
           v-for="r in visible"
           :key="r.id"
           class="queue-row"
-          :aria-current="selected?.id === r.id ? 'true' : undefined"
+          :aria-current="!phone && selected?.id === r.id ? 'true' : undefined"
           @click="select(r)"
         >
           <b
@@ -63,9 +63,7 @@
         <p class="queue-footer keys">J / K move · A approve · R rejection note</p>
       </aside>
       <article v-if="selected" class="adm-card request-detail">
-        <button class="adm-btn ghost small back" @click="mobileOpen = false">
-          Back to requests
-        </button>
+        <button class="adm-btn ghost small back" @click="showQueue">Back to requests</button>
         <p class="adm-kicker">{{ requestLabel(selected) }}</p>
         <h2>{{ targetName(selected) }}</h2>
         <p class="adm-note">
@@ -205,7 +203,8 @@
   </div>
 </template>
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import { auth, errorText, isSuperAdmin } from '../../lib/auth.js';
 import {
@@ -221,6 +220,7 @@ import {
   syncSignInAccess,
 } from '../../lib/admin.js';
 
+import { usePhone } from '../../lib/media.js';
 import { nameOf, dateOf, ageOf, requestDiff, requestConsequence } from '../../lib/admin-display.js';
 import { ADMIN_ART } from './admin-art.js';
 const clearArt = ADMIN_ART.emptyClear;
@@ -235,7 +235,13 @@ const me = computed(() => auth.profile?.id);
 const status = ref('pending');
 const bucket = ref('mine');
 const selectedId = ref(props.initialId);
+// On a phone the queue and the open request take turns on the screen. Opening one adds ?open=1 to
+// the history, so the phone's Back returns to the queue instead of leaving Requests.
+const route = useRoute();
+const router = useRouter();
+const phone = usePhone();
 const mobileOpen = ref(!!props.initialId);
+const errorEl = ref(null);
 const total = ref(0);
 const page = ref(0);
 const legacy = ref(false);
@@ -258,7 +264,20 @@ function openRecord(id) {
 function select(r) {
   selectedId.value = r.id;
   mobileOpen.value = true;
+  if (phone.value && !route.query.open) router.push({ query: { ...route.query, open: '1' } });
+  if (phone.value) window.scrollTo({ top: 0 });
 }
+function showQueue() {
+  if (route.query.open) router.back();
+  mobileOpen.value = false;
+}
+watch(
+  () => route.query.open,
+  (open) => {
+    // Forward to a request that has since been decided would show a different one: stay here.
+    mobileOpen.value = !!open && visible.value.some((r) => r.id === selectedId.value);
+  }
+);
 function shortcut(key, event) {
   if (!selected.value) return;
   if (key === 'j' || key === 'k') {
@@ -277,7 +296,7 @@ function shortcut(key, event) {
     rejectionNote.value?.focus();
   }
 }
-defineExpose({ openRecord, shortcut });
+defineExpose({ openRecord, shortcut, showQueue });
 const requests = ref([]);
 const loading = ref(false);
 const busy = ref(false);
@@ -297,6 +316,7 @@ const requestLabel = (r) =>
 // Approvals that change whether the student may sign in.
 const AFFECTS_SIGN_IN = new Set(['member_deletion', 'member_blacklist', 'member_status_change']);
 
+let firstOpen = props.initialId;
 async function load(more = false) {
   loading.value = true;
   error.value = '';
@@ -307,14 +327,20 @@ async function load(more = false) {
     total.value = result.total;
     legacy.value = !!result.legacy;
     page.value = nextPage;
-    if (props.initialId) openRecord(props.initialId);
+    // Once: reopening it after a decision would show whichever request took its place.
+    if (firstOpen) openRecord(firstOpen);
+    firstOpen = null;
   } catch (e) {
     error.value = errorText(e);
   } finally {
     loading.value = false;
   }
 }
-onMounted(() => load());
+onMounted(() => {
+  // A reload keeps ?open=1 but not which request it was.
+  if (route.query.open) router.replace({ query: { ...route.query, open: undefined } });
+  load();
+});
 function show(s, group = 'mine') {
   status.value = s;
   bucket.value = group;
@@ -330,10 +356,18 @@ async function act(run, message) {
   try {
     const result = await run();
     notice.value = typeof message === 'function' ? message(result) : message;
+    // Back to the queue before it reloads: the next request must never slide in under the thumb
+    // that just decided this one.
+    if (phone.value) {
+      showQueue();
+      window.scrollTo({ top: 0 });
+    }
     await load();
     emit('changed');
   } catch (e) {
     error.value = errorText(e);
+    await nextTick();
+    if (phone.value) errorEl.value?.scrollIntoView({ block: 'center' });
   } finally {
     busy.value = false;
   }
@@ -592,6 +626,9 @@ blockquote {
     position: static;
     max-height: none;
   }
+  .filters .adm-chip {
+    padding: 0 10px;
+  }
   .request-detail {
     display: none;
     padding: 16px;
@@ -605,6 +642,24 @@ blockquote {
   .back {
     display: inline-flex;
     margin-bottom: 16px;
+  }
+  .person {
+    padding: 10px 12px;
+  }
+  /* Approve and Reject stay in reach above the bottom bar while the request scrolls. */
+  .decision {
+    display: contents;
+  }
+  .decision-actions {
+    position: sticky;
+    bottom: var(--desk-bar);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 14px -16px -16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--r) var(--r);
+    background: var(--card);
   }
 }
 </style>

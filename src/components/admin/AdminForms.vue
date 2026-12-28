@@ -15,19 +15,27 @@
       </p>
       <button type="button" class="adm-btn mari" @click="edit()">New form</button>
     </div>
-    <div v-if="mine.length" class="adm-toolbar filters" role="search" aria-label="Filter forms">
-      <label class="adm-field grow">
-        <span>Search</span>
-        <input
-          ref="formSearchInput"
-          v-model.trim="formQuery"
-          class="adm-input"
-          type="search"
-          maxlength="100"
-          placeholder="Search title, event, or scope"
-          @keydown.esc.prevent="formQuery = ''"
-        />
-      </label>
+    <AdminFilters
+      v-if="mine.length"
+      class="filters"
+      role="search"
+      aria-label="Filter forms"
+      :count="formFilterCount"
+    >
+      <template #search>
+        <label class="adm-field grow">
+          <span>Search</span>
+          <input
+            ref="formSearchInput"
+            v-model.trim="formQuery"
+            class="adm-input"
+            type="search"
+            maxlength="100"
+            placeholder="Search title, event, or scope"
+            @keydown.esc.prevent="formQuery = ''"
+          />
+        </label>
+      </template>
       <label class="adm-field">
         <span>Status</span>
         <AdminSelect v-model="formStatusFilter" :options="FORM_STATUS_FILTERS" />
@@ -69,7 +77,7 @@
       <button v-if="hasFormFilters" type="button" class="adm-btn ghost" @click="clearFormFilters">
         Clear
       </button>
-    </div>
+    </AdminFilters>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <p v-if="notice" class="adm-msg ok" role="status">{{ notice }}</p>
 
@@ -101,7 +109,7 @@
         </div>
         <div class="adm-chips">
           <button
-            v-if="canShareForms && f.published_at && !f.archived_at"
+            v-if="canShare(f) && !(phone && hasMenu(f))"
             type="button"
             class="adm-btn ghost small"
             @click="copyFormLink(f)"
@@ -128,31 +136,41 @@
                 >{{ f.response_count }}</span
               >
             </button>
-            <button
-              type="button"
-              :class="['adm-btn', 'small', f.archived_at ? 'ghost' : 'danger']"
-              @click="archive(f)"
-            >
-              {{ f.archived_at ? 'Restore' : 'Archive' }}
-            </button>
-            <button
-              v-if="isSuperAdmin"
-              type="button"
-              class="adm-btn danger small"
-              :disabled="busy"
-              @click="removeForm(f)"
-            >
-              Remove
-            </button>
-            <button
-              v-else
-              type="button"
-              class="adm-btn danger small"
-              :disabled="busy"
-              @click="askRemoveForm(f)"
-            >
-              Ask Super Admin to remove
-            </button>
+            <AdminMore :title="f.title">
+              <button
+                v-if="phone && canShare(f)"
+                type="button"
+                class="adm-btn ghost small"
+                @click="copyFormLink(f)"
+              >
+                Copy link
+              </button>
+              <button
+                type="button"
+                :class="['adm-btn', 'small', f.archived_at ? 'ghost' : 'danger']"
+                @click="archive(f)"
+              >
+                {{ f.archived_at ? 'Restore' : 'Archive' }}
+              </button>
+              <button
+                v-if="isSuperAdmin"
+                type="button"
+                class="adm-btn danger small"
+                :disabled="busy"
+                @click="removeForm(f)"
+              >
+                Remove
+              </button>
+              <button
+                v-else
+                type="button"
+                class="adm-btn danger small"
+                :disabled="busy"
+                @click="askRemoveForm(f)"
+              >
+                Ask Super Admin to remove
+              </button>
+            </AdminMore>
           </template>
         </div>
       </li>
@@ -572,33 +590,35 @@
 
       <template #footer>
         <p v-if="formError" class="adm-msg err foot-msg" role="alert">{{ formError }}</p>
-        <button
-          v-if="form.published_at && !form.pending_request_id"
-          type="button"
-          class="adm-btn danger push"
-          :disabled="busy"
-          @click="save('unpublish')"
-        >
-          Unpublish
-        </button>
-        <button
-          v-if="form.id && isSuperAdmin && !form.pending_request_id"
-          type="button"
-          class="adm-btn danger"
-          :disabled="busy"
-          @click="removeForm(form)"
-        >
-          Remove form
-        </button>
-        <button
-          v-else-if="form.id && !isSuperAdmin && !form.pending_request_id"
-          type="button"
-          class="adm-btn danger"
-          :disabled="busy"
-          @click="askRemoveForm(form)"
-        >
-          Ask Super Admin to remove
-        </button>
+        <AdminMore v-if="form.id && !form.pending_request_id" :title="form.title">
+          <button
+            v-if="form.published_at && !form.pending_request_id"
+            type="button"
+            class="adm-btn danger push"
+            :disabled="busy"
+            @click="save('unpublish')"
+          >
+            Unpublish
+          </button>
+          <button
+            v-if="form.id && isSuperAdmin && !form.pending_request_id"
+            type="button"
+            class="adm-btn danger"
+            :disabled="busy"
+            @click="removeForm(form)"
+          >
+            Remove form
+          </button>
+          <button
+            v-else-if="form.id && !isSuperAdmin && !form.pending_request_id"
+            type="button"
+            class="adm-btn danger"
+            :disabled="busy"
+            @click="askRemoveForm(form)"
+          >
+            Ask Super Admin to remove
+          </button>
+        </AdminMore>
         <template v-if="form.published_at">
           <button type="submit" class="adm-btn mari" :form="editorId" :disabled="busy">
             Save changes
@@ -813,7 +833,12 @@
                   </button>
                 </div>
               </td>
-              <td v-for="f in responseFields" :key="f.identity">
+              <td
+                v-for="f in responseFields"
+                :key="f.identity"
+                class="answer"
+                :data-label="f.label"
+              >
                 <ul v-if="isFileColumn(f) && fileIdsOf(r, f).length" class="files">
                   <li v-for="(id, n) in fileIdsOf(r, f)" :key="id">
                     <button
@@ -931,7 +956,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { usePhone } from '../../lib/media.js';
+import { toast } from '../../lib/store.js';
 import AdminDialog from './AdminDialog.vue';
+import AdminFilters from './AdminFilters.vue';
+import AdminMore from './AdminMore.vue';
 import AdminSelect from './AdminSelect.vue';
 import AdminCohortSelect from './AdminCohortSelect.vue';
 import AdminOptionList from './AdminOptionList.vue';
@@ -1042,6 +1071,10 @@ const STATUS_TONE = { pending: '', approved: 'mari', rejected: 'verm' };
 
 const copiedFormId = ref('');
 let copyTimer = 0;
+const phone = usePhone();
+const canShare = (f) => canShareForms.value && f.published_at && !f.archived_at;
+// On a phone the row's More menu holds Copy link, unless the row has no menu.
+const hasMenu = (f) => !f.pending_request_mine && f.can_manage !== false;
 async function copyFormLink(f) {
   clearTimeout(copyTimer);
   const url = new URL(router.resolve(formShareTo(f)).href, location.href).href;
@@ -1049,6 +1082,7 @@ async function copyFormLink(f) {
     await navigator.clipboard.writeText(url);
     copiedFormId.value = f.id;
     copyTimer = setTimeout(() => (copiedFormId.value = ''), 1800);
+    if (phone.value) toast('Link copied');
   } catch {
     notice.value = `Copy link: ${url}`;
   }
@@ -1313,6 +1347,13 @@ const scopeFilter = ref('all');
 const regionFilter = ref(null);
 const communityFilter = ref(null);
 const formSort = ref('newest');
+// What the phone's Filters button counts: only what narrows the list (a region is part of its scope).
+const formFilterCount = computed(
+  () =>
+    (formStatusFilter.value !== 'all') +
+    (kindFilter.value !== 'all') +
+    (scopeFilter.value !== 'all')
+);
 const hasFormFilters = computed(
   () =>
     !!formQuery.value ||
@@ -2748,9 +2789,96 @@ function downloadResponses() {
   height: auto;
   resize: vertical;
 }
+/* On a phone each response is a card: who, when, the decision, then every answer under its question.
+   The dialog scrolls, not a box inside it. */
 @media (max-width: 760px) {
   .resp-wrap {
-    max-height: calc(100dvh - 180px);
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .resp,
+  .resp tbody,
+  .resp td {
+    display: block;
+  }
+  .resp thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .resp tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--card);
+  }
+  .resp td,
+  .resp .who,
+  .resp .review {
+    position: static;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .resp td.answer {
+    padding-top: 10px;
+    border-top: 1px dotted var(--line);
+    font-size: 15px;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+  .resp td.answer::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink-3);
+  }
+  .resp .member-name {
+    font-size: 14px;
+  }
+  .resp .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .resp-bar .adm-note {
+    flex: 1 1 0;
+  }
+  .resp-tools,
+  .resp-filters {
+    gap: 10px;
+  }
+  .resp-tools > .sort,
+  .resp-filters > .sort {
+    display: grid;
+    flex: 1 1 140px;
+    gap: 5px;
+  }
+  .resp-filters {
+    flex: 1 1 140px;
+  }
+  .sort .adm-select {
+    width: 100%;
+    min-width: 0;
+  }
+  .file-chip,
+  .file-link,
+  .seg button {
+    min-height: 44px;
   }
 }
 .add-row {

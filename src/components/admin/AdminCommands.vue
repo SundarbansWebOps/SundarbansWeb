@@ -18,6 +18,9 @@
         @keydown.up.prevent="move(-1)"
         @keydown.enter.prevent="run(items[index])"
       />
+      <button type="button" class="palette-x" aria-label="Close" @click="dialog.close()">
+        <LineIcon name="close" />
+      </button>
     </div>
     <p v-if="error" class="adm-msg err" role="alert">{{ error }}</p>
     <div class="command-list" role="listbox" aria-label="Results">
@@ -172,6 +175,29 @@ onBeforeUnmount(() => {
     max-height: calc(100dvh - 48px);
     border-radius: var(--r) var(--r) 0 0;
   }
+  /* Its keys mean nothing here; the thumb gets a Close button instead. */
+  .palette .cmd-foot {
+    display: none;
+  }
+  .palette .palette-x {
+    display: grid;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--ink-2);
+  }
+  .palette .command-list {
+    max-height: none;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .palette .command-list > button {
+    min-height: 48px;
+  }
   .palette-in {
     padding-right: 16px;
     padding-left: 16px;
@@ -182,11 +208,16 @@ onBeforeUnmount(() => {
   }
 }
 .palette-in {
+  display: flex;
+  gap: 6px;
   padding: 14px 24px 12px;
   border-bottom: 1px solid var(--line);
 }
+.palette-x {
+  display: none;
+}
 .palette-in input {
-  width: 100%;
+  flex: 1;
   min-width: 0;
   height: 44px;
   padding: 0 12px;

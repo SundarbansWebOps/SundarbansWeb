@@ -29,18 +29,28 @@
         <div v-if="canEdit(n)" class="adm-chips">
           <button type="button" class="adm-btn ghost small" @click="edit(n)">Edit</button>
           <button
-            v-if="!isWebOps"
+            v-if="!isWebOps && !n.published_at"
             type="button"
-            class="adm-btn small"
-            :class="n.published_at ? 'danger' : 'mari'"
+            class="adm-btn small mari"
             :disabled="busy"
             @click="togglePublished(n)"
           >
-            {{ n.published_at ? 'Unpublish' : 'Publish' }}
+            Publish
           </button>
-          <button type="button" class="adm-btn danger small" :disabled="busy" @click="remove(n)">
-            Delete
-          </button>
+          <AdminMore :title="n.title">
+            <button
+              v-if="!isWebOps && n.published_at"
+              type="button"
+              class="adm-btn small danger"
+              :disabled="busy"
+              @click="togglePublished(n)"
+            >
+              Unpublish
+            </button>
+            <button type="button" class="adm-btn danger small" :disabled="busy" @click="remove(n)">
+              Delete
+            </button>
+          </AdminMore>
         </div>
       </li>
     </ul>
@@ -136,6 +146,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import AdminDialog from './AdminDialog.vue';
+import AdminMore from './AdminMore.vue';
 import AdminSelect from './AdminSelect.vue';
 import { askConfirm } from '../../lib/admin-confirm.js';
 import AdminCohortSelect from './AdminCohortSelect.vue';
