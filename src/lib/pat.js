@@ -8,18 +8,25 @@ const u = (f) => new URL(`../assets/pat/${f}`, import.meta.url).href;
 export const ASSET = {
   forest: u('forest-core.webp'),
   forest800: u('forest-core-800.webp'),
+  forestWinter: u('forest-winter.webp'),
+  forestWinter800: u('forest-winter-800.webp'),
+  winterBg: u('winter-bg.webp'),
   band: u('band.webp'),
+  bandWinter: u('band-winter.webp'),
   edge: u('edge.webp'),
+  edgeWinter: u('edge-winter.webp'),
   grain: u('grain.webp'),
   brush: u('brush.webp'),
   brushV: u('brush-v.webp'),
   bank: u('tiger-bank.webp'),
-  // The Members Lounge's boatman, day art: the same boat the story returns to.
+  bankWinter: u('tiger-bank-winter.webp'),
+  // The Members Lounge's boatman: day art in light mode, winter-clothed lantern bearer in dark mode.
   boat: new URL('../components/lounge/art/r6/boat-day.webp', import.meta.url).href,
+  boatWinter: u('boat-winter-night.webp'),
 };
 
-// Forest plate geometry (plate px) for the water canvas and the boat. The boat is the Lounge's
-// day sprite (800x328), placed by its left/top and width (height follows the sprite's ratio).
+// Forest plate geometry (plate px) for the water canvas and the boat. Day and night sprites share
+// identical dimensions (800x328), placed by left/top and width (height follows the sprite's ratio).
 export const FOREST = {
   w: 1536,
   h: 918,

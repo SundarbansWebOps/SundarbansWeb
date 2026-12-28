@@ -23,13 +23,29 @@
       <EventScroll :rolling="rolling" :still="instant || RM" />
 
       <div class="paper">
+        <!-- Subtle winter-night snowfall (dark mode only, disabled under reduced motion) -->
+        <div v-if="isNight" class="snow" aria-hidden="true">
+          <i
+            v-for="f in FLAKES"
+            :key="f.id"
+            :style="{
+              left: `${f.x}%`,
+              width: `${f.s}px`,
+              height: `${f.s}px`,
+              opacity: f.o,
+              animationDuration: `${f.d}s`,
+              animationDelay: `${f.dl}s`,
+              '--drift': `${f.dr}px`,
+            }"
+          />
+        </div>
         <!-- ============ Title panel ============ -->
         <section ref="heroEl" class="hero" aria-labelledby="pat-title">
           <div class="band" aria-hidden="true" />
           <div ref="sceneEl" class="scene" aria-hidden="true">
             <img
               class="forest ink"
-              :src="ASSET.forest"
+              :src="forestSrc"
               :srcset="forestSet"
               sizes="100vw"
               alt=""
@@ -38,19 +54,38 @@
             <div class="forest color">
               <img
                 ref="forestEl"
-                :src="ASSET.forest"
+                :src="forestSrc"
                 alt=""
                 fetchpriority="high"
                 @load="forestLoaded"
               />
               <canvas ref="waterEl" class="water" />
             </div>
+            <!-- Moving fireflies dancing gently around the snowy mangrove trees (night mode only) -->
+            <div v-if="isNight" class="fireflies" aria-hidden="true">
+              <i
+                v-for="f in FIREFLIES"
+                :key="f.id"
+                :style="{
+                  left: `${f.x}%`,
+                  top: `${f.y}%`,
+                  width: `${f.s}px`,
+                  height: `${f.s}px`,
+                  '--fx': `${f.dx}px`,
+                  '--fy': `${f.dy}px`,
+                  animationDuration: `${f.d}s, ${f.p}s`,
+                  animationDelay: `${f.dl}s, ${f.pdl}s`,
+                }"
+              />
+            </div>
             <div class="boat">
-              <img class="boat-refl" :src="ASSET.boat" alt="" draggable="false" decoding="async" />
-              <img class="boat-art" :src="ASSET.boat" alt="" draggable="false" decoding="async" />
+              <span v-if="isNight" class="boat-lantern-water" aria-hidden="true" />
+              <img class="boat-refl" :src="boatSrc" alt="" draggable="false" decoding="async" />
+              <img class="boat-art" :src="boatSrc" alt="" draggable="false" decoding="async" />
+              <span v-if="isNight" class="boat-lantern-glow" aria-hidden="true" />
             </div>
             <div class="stage">
-              <img class="bank" :src="ASSET.bank" alt="" draggable="false" decoding="async" />
+              <img class="bank" :src="bankSrc" alt="" draggable="false" decoding="async" />
               <div class="walk">
                 <div class="bob">
                   <PatFigure
@@ -305,7 +340,7 @@
 
 <script setup>
 import CREST from '../assets/crest.webp';
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { takeLaunchCut } from '../lib/launch.js';
 import EventScroll from '../components/site/EventScroll.vue';
 import EventSheet from '../components/site/EventSheet.vue';
@@ -316,6 +351,7 @@ import PatPosters from '../components/site/PatPosters.vue';
 import PatSearch from '../components/site/PatSearch.vue';
 import { ASSET, FIGS, FOREST } from '../lib/pat.js';
 import { nav } from '../lib/store.js';
+import { theme } from '../lib/theme.js';
 import { courses, WHATSAPP } from '../lib/courses.js';
 import {
   byId,
@@ -330,7 +366,47 @@ import {
 import { meetupCount, photoCount, portrait, regions, upper, lower } from '../lib/house.js';
 import { COMMUNITIES, TEAMS } from '../data/teams.js';
 
-const forestSet = `${ASSET.forest800} 800w, ${ASSET.forest} 1400w`;
+const isNight = computed(() => theme.value === 'dark');
+const forestSrc = computed(() => (isNight.value ? ASSET.forestWinter : ASSET.forest));
+const forestSet = computed(() =>
+  isNight.value
+    ? `${ASSET.forestWinter800} 800w, ${ASSET.forestWinter} 1400w`
+    : `${ASSET.forest800} 800w, ${ASSET.forest} 1400w`
+);
+const boatSrc = computed(() => (isNight.value ? ASSET.boatWinter : ASSET.boat));
+const bankSrc = computed(() => (isNight.value ? ASSET.bankWinter : ASSET.bank));
+
+// Gentle drifting fireflies tucked among the left and right mangrove branches in night mode.
+const FIREFLIES = [
+  { id: 0, x: 10.5, y: 38, s: 5.5, dx: 18, dy: -14, d: 7.4, p: 2.9, dl: -1.2, pdl: -0.4 },
+  { id: 1, x: 16.5, y: 46, s: 4.5, dx: -14, dy: 12, d: 6.2, p: 2.4, dl: -3.1, pdl: -1.1 },
+  { id: 2, x: 7.2, y: 52, s: 4.0, dx: 12, dy: -16, d: 8.6, p: 3.3, dl: -4.5, pdl: -2.0 },
+  { id: 3, x: 21.0, y: 32, s: 4.5, dx: -16, dy: 10, d: 7.8, p: 2.7, dl: -2.3, pdl: -0.8 },
+  { id: 4, x: 13.5, y: 63, s: 3.8, dx: 20, dy: -10, d: 9.1, p: 3.5, dl: -5.4, pdl: -1.6 },
+  { id: 5, x: 24.5, y: 58, s: 4.2, dx: -12, dy: -12, d: 6.8, p: 2.6, dl: -0.9, pdl: -2.4 },
+  { id: 6, x: 87.5, y: 42, s: 5.5, dx: -18, dy: -12, d: 7.6, p: 3.0, dl: -2.8, pdl: -0.5 },
+  { id: 7, x: 81.2, y: 36, s: 4.6, dx: 14, dy: 14, d: 6.5, p: 2.5, dl: -4.1, pdl: -1.7 },
+  { id: 8, x: 91.5, y: 55, s: 4.0, dx: -12, dy: -16, d: 8.3, p: 3.2, dl: -1.5, pdl: -2.3 },
+  { id: 9, x: 77.0, y: 49, s: 4.4, dx: 16, dy: -10, d: 7.2, p: 2.8, dl: -5.2, pdl: -0.9 },
+  { id: 10, x: 84.5, y: 64, s: 3.8, dx: -18, dy: 10, d: 9.4, p: 3.6, dl: -3.7, pdl: -1.4 },
+  { id: 11, x: 74.0, y: 60, s: 4.2, dx: 14, dy: -12, d: 6.9, p: 2.3, dl: -0.6, pdl: -1.9 },
+  { id: 12, x: 18.8, y: 24, s: 3.6, dx: 10, dy: 12, d: 8.0, p: 3.1, dl: -3.4, pdl: -0.3 },
+  { id: 13, x: 82.8, y: 25, s: 3.6, dx: -12, dy: 10, d: 8.4, p: 3.4, dl: -2.1, pdl: -1.5 },
+];
+
+// Subtle deterministic snowfall for Winter Night mode — light, calm and uncrowded.
+const FLAKES = Array.from({ length: 34 }, (_, i) => {
+  const h = (n) => Math.abs(Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453) % 1;
+  return {
+    id: i,
+    x: (h(1) * 98 + 1).toFixed(2),
+    s: (1.8 + h(2) * 2.8).toFixed(1),
+    o: (0.28 + h(3) * 0.44).toFixed(2),
+    d: (11 + h(4) * 13).toFixed(1),
+    dl: (-h(5) * 22).toFixed(1),
+    dr: Math.round((h(6) - 0.5) * 56),
+  };
+});
 
 // The event sheet opened from the next-event notice pages through what is on air and coming up.
 // A deep link to any other event still opens, alone.
@@ -573,6 +649,12 @@ function forestLoaded() {
       kickWater();
     });
 }
+watch(forestSrc, () => {
+  forestReady = false;
+  cancelAnimationFrame(waterRaf);
+  waterRaf = 0;
+  if (forestEl.value?.complete && forestEl.value.naturalWidth) forestLoaded();
+});
 function measureWater() {
   const scene = sceneEl.value;
   const cv = waterEl.value;
@@ -717,15 +799,21 @@ onBeforeUnmount(() => {
   initial-value: 0px;
 }
 
-/* ---- Scroll palette: pigments on paper. The painting ignores the site theme; only the nav follows it. ---- */
+/* ---- Scroll palette: warm paper, ink & marigold in light mode; Sundarbans Midnight Forest in dark mode. ---- */
 .pat {
   --pp: #efdfc4;
+  --pp2: #efdfc4;
   --pcard: #f7ecd8;
+  --pnavy: #efdfc4;
+  --pforest: #efdfc4;
   --pi: #1d1915;
   --pi2: #54483c;
   --pv: #a52d16;
   --pmari: #eaa53c;
   --pmari-soft: #f6dcae;
+  --pdark: #1d1915;
+  --pline: var(--pi);
+  --pshadow: none;
   --art-filter: none;
   --beat: 0.7s;
   --stroke: 2.4s;
@@ -741,6 +829,24 @@ onBeforeUnmount(() => {
   padding: 0 0 36px;
   overflow-x: clip;
   background: var(--paper);
+  color: var(--pi);
+}
+:root[data-theme='dark'] .pat {
+  --pp: #030711;
+  --pp2: #060f1e;
+  --pcard: #0c1a2f;
+  --pnavy: #050c19;
+  --pforest: #14303e;
+  --pi: #f0f5fc;
+  --pi2: #b3c5d8;
+  --pv: #9fc2e0;
+  --pmari: #ebb055;
+  --pmari-soft: #1a2e47;
+  --pdark: #02050d;
+  --pline: color-mix(in srgb, var(--pv) 30%, transparent);
+  --pshadow: 0 18px 36px -20px color-mix(in srgb, var(--pdark) 92%, transparent);
+  --art-filter: brightness(1) contrast(1.06) saturate(1.02);
+  background: var(--pp);
 }
 .scroll {
   position: relative;
@@ -749,7 +855,42 @@ onBeforeUnmount(() => {
   padding-top: 0;
 }
 
-/* ---- Paper: colour, grain and the lotus borders, all under the lamp filter in dark ---- */
+/* ---- Subtle winter-night snowfall (sparse, soft, calm, disabled on reduced motion) ---- */
+.snow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snow i {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--pi) 0%,
+    color-mix(in srgb, var(--pv) 45%, transparent) 65%,
+    transparent 100%
+  );
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: translate3d(var(--drift, 18px), 52vh, 0);
+  }
+  100% {
+    transform: translate3d(calc(var(--drift, 18px) * -0.4), 106vh, 0);
+  }
+}
+
+/* ---- Paper: warm grain & lotus borders in light; continuous icy water & snowy forest in dark. ---- */
 .paper {
   position: relative;
   isolation: isolate;
@@ -767,6 +908,15 @@ onBeforeUnmount(() => {
     var(--pp);
   background-blend-mode: normal, normal, multiply, normal;
   filter: var(--art-filter);
+}
+:root[data-theme='dark'] .paper::before {
+  background:
+    url('../assets/pat/edge-winter.webp') left top / var(--edge-w) auto repeat-y,
+    url('../assets/pat/edge-winter.webp') right top / var(--edge-w) auto repeat-y,
+    url('../assets/pat/winter-bg.webp') center top / 100% auto scroll repeat-y,
+    var(--pp);
+  background-blend-mode: normal;
+  filter: none;
 }
 .rolling .paper {
   clip-path: inset(0 -40px calc(100% - var(--u)) -40px);
@@ -792,6 +942,11 @@ onBeforeUnmount(() => {
   background: url('../assets/pat/band.webp') center / auto 100% repeat-x;
   filter: var(--art-filter);
 }
+:root[data-theme='dark'] .band {
+  background: url('../assets/pat/band-winter.webp') center / auto 100% repeat-x;
+  filter: none;
+  opacity: 1;
+}
 
 /* ---- The rod at the top and the roll that carries the rest of the scroll ---- */
 .rod,
@@ -800,7 +955,6 @@ onBeforeUnmount(() => {
   z-index: 4;
   margin: 0;
   border-radius: 99px;
-  filter: var(--art-filter);
 }
 .rod {
   height: var(--rod-h);
@@ -814,6 +968,17 @@ onBeforeUnmount(() => {
   );
   box-shadow: 0 6px 10px -6px rgb(40 20 5 / 0.6);
 }
+:root[data-theme='dark'] .rod {
+  background: linear-gradient(
+    #0b1420 0,
+    #1c2e44 22%,
+    #486682 44%,
+    #7f9cb6 52%,
+    #2e4660 74%,
+    #0b131e 100%
+  );
+  box-shadow: 0 8px 16px -6px color-mix(in srgb, var(--pdark) 92%, transparent);
+}
 .rod::before,
 .rod::after,
 .roll::before,
@@ -824,17 +989,32 @@ onBeforeUnmount(() => {
   bottom: -4px;
   width: 18px;
   border-radius: 7px;
-  border: 2px solid #1d1915;
+  border: 2px solid var(--pdark);
   background:
     linear-gradient(
       90deg,
       transparent 5px,
-      #1d1915 5px 7px,
+      var(--pdark) 5px 7px,
       transparent 7px 11px,
-      #1d1915 11px 13px,
+      var(--pdark) 11px 13px,
       transparent 13px
     ),
     linear-gradient(#7d1e0c, #c9391d 35%, #f06a3f 50%, #b8341b 70%, #6a1a0a);
+}
+:root[data-theme='dark'] .rod::before,
+:root[data-theme='dark'] .rod::after,
+:root[data-theme='dark'] .roll::before,
+:root[data-theme='dark'] .roll::after {
+  background:
+    linear-gradient(
+      90deg,
+      transparent 5px,
+      var(--pdark) 5px 7px,
+      transparent 7px 11px,
+      var(--pdark) 11px 13px,
+      transparent 13px
+    ),
+    linear-gradient(#241317, #5b3036 35%, #8b555c 50%, #4a252a 72%, #1a0d10);
 }
 .rod::before,
 .roll::before {
@@ -844,7 +1024,7 @@ onBeforeUnmount(() => {
 .roll::after {
   right: -2px;
 }
-/* The roll: layers of wound paper (the turning lines) with its lotus edges showing at the ends. */
+/* The roll: layers of wound paper in light; midnight-slate roll with frost bands in dark. */
 .roll {
   height: var(--roll-h);
   pointer-events: none;
@@ -853,33 +1033,63 @@ onBeforeUnmount(() => {
       rgb(40 22 8 / 0.55),
       rgb(40 22 8 / 0.05) 26%,
       rgb(255 250 235 / 0.4) 40%,
-      rgb(40 22 8 / 0) 58%,
+      transparent 58%,
       rgb(40 22 8 / 0.5) 100%
     ),
     linear-gradient(
       90deg,
       transparent 14px,
       #c9391d 14px 18px,
-      #eaa53c 18px 24px,
-      #f5ead0 24px 34px,
-      #eaa53c 34px 40px,
+      var(--pmari) 18px 24px,
+      var(--pcard) 24px 34px,
+      var(--pmari) 34px 40px,
       transparent 40px calc(100% - 40px),
-      #eaa53c calc(100% - 40px) calc(100% - 34px),
-      #f5ead0 calc(100% - 34px) calc(100% - 24px),
-      #eaa53c calc(100% - 24px) calc(100% - 18px),
+      var(--pmari) calc(100% - 40px) calc(100% - 34px),
+      var(--pcard) calc(100% - 34px) calc(100% - 24px),
+      var(--pmari) calc(100% - 24px) calc(100% - 18px),
       #c9391d calc(100% - 18px) calc(100% - 14px),
       transparent calc(100% - 14px)
     ),
-    repeating-linear-gradient(
-        rgb(90 60 30 / 0) 0 5px,
-        rgb(90 60 30 / 0.22) 5px 6px,
-        rgb(90 60 30 / 0) 6px 11px
-      )
+    repeating-linear-gradient(transparent 0 5px, rgb(90 60 30 / 0.22) 5px 6px, transparent 6px 11px)
       0 var(--spin, 0px) / 100% 11px,
-    #ecdcbc;
+    var(--pp);
   box-shadow:
     0 -14px 18px -12px rgb(40 22 8 / 0.35),
     0 12px 16px -8px rgb(20 10 0 / 0.45);
+}
+:root[data-theme='dark'] .roll {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--pdark) 82%, transparent),
+      color-mix(in srgb, var(--pp2) 20%, transparent) 28%,
+      color-mix(in srgb, var(--pv) 16%, transparent) 44%,
+      color-mix(in srgb, var(--pp) 12%, transparent) 60%,
+      color-mix(in srgb, var(--pdark) 88%, transparent) 100%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 14px,
+      color-mix(in srgb, var(--pv) 45%, transparent) 14px 18px,
+      var(--pv) 18px 24px,
+      var(--pp2) 24px 34px,
+      var(--pv) 34px 40px,
+      transparent 40px calc(100% - 40px),
+      var(--pv) calc(100% - 40px) calc(100% - 34px),
+      var(--pp2) calc(100% - 34px) calc(100% - 24px),
+      var(--pv) calc(100% - 24px) calc(100% - 18px),
+      color-mix(in srgb, var(--pv) 45%, transparent) calc(100% - 18px) calc(100% - 14px),
+      transparent calc(100% - 14px)
+    ),
+    repeating-linear-gradient(
+        transparent 0 5px,
+        color-mix(in srgb, var(--pv) 14%, transparent) 5px 6px,
+        transparent 6px 11px
+      )
+      0 var(--spin, 0px) / 100% 11px,
+    var(--pnavy);
+  box-shadow:
+    0 -14px 24px -10px color-mix(in srgb, var(--pdark) 90%, transparent),
+    0 12px 20px -8px color-mix(in srgb, var(--pdark) 95%, transparent);
 }
 .roll.intro {
   position: absolute;
@@ -914,6 +1124,11 @@ onBeforeUnmount(() => {
   transform: scaleY(calc(1 / var(--thin, 1)));
   transition: opacity 0.5s;
 }
+:root[data-theme='dark'] .cue {
+  letter-spacing: 0.16em;
+  color: var(--pi);
+  text-shadow: 0 1px 6px color-mix(in srgb, var(--pdark) 90%, transparent);
+}
 .away .cue {
   opacity: 0;
 }
@@ -944,12 +1159,19 @@ onBeforeUnmount(() => {
   overflow: hidden;
   filter: var(--art-filter);
 }
+:root[data-theme='dark'] .scene {
+  background: var(--pp);
+  filter: none;
+}
 .scene::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(ellipse 48% 46% at 50% 5%, var(--pp) 38%, transparent 100%);
+}
+:root[data-theme='dark'] .scene::after {
+  background: none;
 }
 .forest {
   position: absolute;
@@ -970,21 +1192,71 @@ img.forest.ink {
   inset: 0;
   filter: url(#pat-ink);
 }
+:root[data-theme='dark'] img.forest.ink {
+  filter: url(#pat-ink) invert(0.84) sepia(0.38) saturate(1.1) brightness(1.06);
+  opacity: 0.55;
+}
 .water {
   position: absolute;
   left: 0;
   width: 100%;
   pointer-events: none;
 }
-/* The Lounge's boatman, placed by measureWater() in plate coordinates. The wrapper glides in from
-   the left; the art rocks on the swell. The hull sinks below the waterline (82% of the sprite) and
-   is mirrored there, broken into strokes like the plate's ripples, so the boat sits in the water. */
+/* Animated glowing fireflies drifting among the mangrove branches (night mode only). */
+.fireflies {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fireflies i {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 248 205 / 0.98) 0%,
+    color-mix(in srgb, var(--pmari) 88%, transparent) 38%,
+    color-mix(in srgb, var(--pmari) 24%, transparent) 72%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 8px 2px color-mix(in srgb, var(--pmari) 68%, transparent),
+    0 0 18px 4px color-mix(in srgb, var(--pmari) 34%, transparent);
+  animation-name: ff-drift, ff-pulse;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  will-change: transform, opacity;
+}
+@keyframes ff-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(var(--fx, 14px), var(--fy, -10px), 0);
+  }
+  66% {
+    transform: translate3d(calc(var(--fx, 14px) * -0.55), calc(var(--fy, -10px) * -0.65), 0);
+  }
+}
+@keyframes ff-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* The Lounge's boatman: day sprite in light mode, lantern-bearing night sprite in dark mode. */
 .boat {
   position: absolute;
   left: var(--boat-x, 30%);
   top: var(--boat-y, 60%);
   width: var(--boat-w, 30%);
   pointer-events: none;
+  isolation: isolate;
 }
 .pat:not(.ff) .boat {
   animation: boat-in 1.6s var(--ease-out) 0.6s both;
@@ -996,14 +1268,62 @@ img.forest.ink {
 }
 .boat-art {
   position: relative;
+  z-index: 2;
   transform-origin: 50% 82%;
   -webkit-mask: linear-gradient(var(--ink) 80%, transparent 93%);
   mask: linear-gradient(var(--ink) 80%, transparent 93%);
   animation: boat-rock 4s ease-in-out infinite;
 }
+:root[data-theme='dark'] .boat-art {
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--pdark) 70%, transparent));
+}
+/* Handheld lantern light (night mode only): controlled medium warm amber glow on lantern, hand & coat. */
+.boat-lantern-glow {
+  position: absolute;
+  left: 58.5%;
+  top: 22.85%;
+  z-index: 3;
+  width: 30%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pmari) 58%, transparent) 0%,
+    color-mix(in srgb, var(--pmari) 28%, transparent) 22%,
+    color-mix(in srgb, var(--pmari) 10%, transparent) 46%,
+    transparent 70%
+  );
+  animation: lantern-breathe 3.4s ease-in-out infinite;
+}
+/* Subtle controlled warm amber reflection column beneath the lantern on dark icy water. */
+.boat-lantern-water {
+  position: absolute;
+  left: 58.5%;
+  top: 79%;
+  z-index: 0;
+  width: 28%;
+  height: 68%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    ellipse 52% 62% at 50% 24%,
+    color-mix(in srgb, var(--pmari) 42%, transparent) 0%,
+    color-mix(in srgb, var(--pmari) 18%, transparent) 42%,
+    transparent 76%
+  );
+  -webkit-mask: repeating-linear-gradient(to bottom, var(--ink) 0 3px, transparent 3px 6px);
+  mask: repeating-linear-gradient(to bottom, var(--ink) 0 3px, transparent 3px 6px);
+  animation: lantern-shimmer 3.2s ease-in-out infinite;
+}
 .boat-refl {
   position: absolute;
   inset: 0;
+  z-index: 1;
   transform: scaleY(-0.7);
   transform-origin: 50% 82%;
   opacity: 0.5;
@@ -1016,6 +1336,37 @@ img.forest.ink {
     linear-gradient(transparent 30%, var(--ink) 74%, var(--ink) 80%, transparent 83%),
     repeating-linear-gradient(var(--ink) 0 3px, transparent 3px 6px);
   mask-composite: intersect;
+}
+:root[data-theme='dark'] .boat-refl {
+  opacity: 0.34;
+  mix-blend-mode: screen;
+  filter: brightness(0.75) saturate(1.1);
+}
+@keyframes lantern-breathe {
+  0%,
+  100% {
+    opacity: 0.86;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+  72% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.99);
+  }
+}
+@keyframes lantern-shimmer {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: translateX(-50%) scaleX(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translateX(-50%) scaleX(1.05);
+  }
 }
 @keyframes boat-in {
   from {
@@ -1082,6 +1433,14 @@ img.forest.ink {
   /* Toned down from the sprite's brighter ochre to sit with the plate's earth. */
   filter: saturate(0.8) brightness(0.9);
   pointer-events: none;
+}
+:root[data-theme='dark'] .bank {
+  filter: brightness(1.02) contrast(1.08)
+    drop-shadow(0 6px 12px color-mix(in srgb, var(--pdark) 72%, transparent));
+}
+:root[data-theme='dark'] .stage :deep(.tiger) {
+  filter: brightness(0.95) contrast(1.08) saturate(1.04)
+    drop-shadow(0 6px 14px color-mix(in srgb, var(--pdark) 62%, transparent));
 }
 .pat:not(.ff) .bank {
   animation: bank-in 0.9s var(--ease-out) 0.4s both;
@@ -1151,30 +1510,47 @@ img.forest.ink {
   height: 84px;
   filter: var(--art-filter);
 }
+:root[data-theme='dark'] .seal {
+  filter: drop-shadow(0 0 20px color-mix(in srgb, var(--pmari) 46%, transparent))
+    drop-shadow(0 6px 18px color-mix(in srgb, var(--pdark) 90%, transparent));
+}
 .seal svg {
   position: absolute;
   inset: 0;
   overflow: visible;
 }
 .seal .ring {
-  fill: #eaa53c;
-  stroke: #1d1915;
+  fill: var(--pmari);
+  stroke: var(--pdark);
   stroke-width: 3;
+}
+:root[data-theme='dark'] .seal .ring {
+  fill: color-mix(in srgb, var(--pmari) 22%, var(--pnavy));
+  stroke: var(--pmari);
+  stroke-width: 3.5;
 }
 .seal .dots {
   fill: none;
-  stroke: #b8341b;
+  stroke: var(--pv);
   stroke-width: 4.5;
   stroke-linecap: round;
   stroke-dasharray: 0 8.48;
+}
+:root[data-theme='dark'] .seal .dots {
+  stroke: var(--pi);
+  stroke-width: 3.8;
 }
 .seal img {
   position: relative;
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 2.5px solid #1d1915;
-  background: #111;
+  border: 2.5px solid var(--pdark);
+  background: var(--pdark);
+}
+:root[data-theme='dark'] .seal img {
+  border: 2.5px solid var(--pmari);
+  filter: brightness(1.42) contrast(1.22) saturate(1.16);
 }
 .pat:not(.ff) .seal {
   animation: stamp 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 1.35s both;
@@ -1200,8 +1576,14 @@ h1 {
   letter-spacing: -0.035em;
   color: var(--pi);
 }
+:root[data-theme='dark'] h1 {
+  text-shadow: 0 4px 24px color-mix(in srgb, var(--pdark) 82%, transparent);
+}
 .w2 {
   color: var(--pv);
+}
+:root[data-theme='dark'] .w2 {
+  color: var(--pmari);
 }
 .w,
 .brushed {
@@ -1242,12 +1624,19 @@ h1 {
 .cartouche .fill {
   fill: var(--pmari-soft);
 }
+:root[data-theme='dark'] .cartouche .fill {
+  fill: color-mix(in srgb, var(--pnavy) 82%, transparent);
+}
 .cartouche .rule {
   fill: none;
   stroke: var(--pi);
   stroke-width: 2.2;
   vector-effect: non-scaling-stroke;
   stroke-dasharray: none;
+}
+:root[data-theme='dark'] .cartouche .rule {
+  stroke: var(--pv);
+  stroke-width: 1.8;
 }
 .cartouche span {
   position: relative;
@@ -1260,6 +1649,9 @@ h1 {
   height: 6px;
   border-radius: 50%;
   background: var(--pv);
+}
+:root[data-theme='dark'] .cartouche i {
+  background: var(--pmari);
 }
 .pat:not(.ff) .cartouche .rule {
   /* Dashes must scale with the path during the reveal; restore the fixed-width
@@ -1295,6 +1687,9 @@ h1 {
   line-height: 1.4;
   color: var(--pi2);
 }
+:root[data-theme='dark'] .line {
+  text-shadow: 0 2px 12px color-mix(in srgb, var(--pdark) 90%, transparent);
+}
 .pat:not(.ff) .line {
   animation: rise-in 0.6s var(--ease-out) 2.25s both;
 }
@@ -1314,6 +1709,34 @@ h1 {
   gap: 32px clamp(40px, 7vw, 132px);
   padding: clamp(64px, 7vw, 112px) var(--panel-gut);
 }
+:root[data-theme='dark'] .res {
+  background: radial-gradient(
+    ellipse 48% 58% at 28% 52%,
+    color-mix(in srgb, var(--pforest) 40%, transparent),
+    transparent 74%
+  );
+}
+:root[data-theme='dark'] .ev {
+  background: radial-gradient(
+    ellipse 46% 54% at 72% 42%,
+    color-mix(in srgb, var(--pv) 9%, transparent),
+    transparent 74%
+  );
+}
+:root[data-theme='dark'] .house {
+  background: radial-gradient(
+    ellipse 48% 60% at 26% 52%,
+    color-mix(in srgb, var(--pforest) 38%, transparent),
+    transparent 74%
+  );
+}
+:root[data-theme='dark'] .teams {
+  background: radial-gradient(
+    ellipse 64% 48% at 50% 48%,
+    color-mix(in srgb, var(--pv) 8%, transparent),
+    transparent 76%
+  );
+}
 .panel.flip .art {
   order: 2;
 }
@@ -1322,6 +1745,32 @@ h1 {
   width: 96%;
   max-width: 650px;
   justify-self: center;
+}
+/* Warm lantern-lit rim around painted figures sitting on the midnight forest ground (dark mode only) */
+:root[data-theme='dark'] .panel .art::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 52% 46% at 50% 54%,
+    color-mix(in srgb, var(--pv) 18%, transparent) 0%,
+    color-mix(in srgb, var(--pforest) 22%, transparent) 46%,
+    transparent 74%
+  );
+}
+:root[data-theme='dark'] .panel .art > :not(.marker):not(.beat) {
+  position: relative;
+  z-index: 1;
+}
+:root[data-theme='dark'] .panel .art > .marker,
+:root[data-theme='dark'] .panel .art > .beat {
+  z-index: 2;
+}
+:root[data-theme='dark'] .panel .art :deep(.fig .ink) {
+  filter: url(#pat-ink) invert(0.86) sepia(0.35) saturate(1.1);
 }
 .copy {
   max-width: 600px;
@@ -1419,7 +1868,7 @@ h2::after {
   max-width: 520px;
 }
 
-/* Painted button: ink outline, marigold paint, a lifted shadow drawn in ink. */
+/* Painted button in light mode; lantern-amber button with soft glow in dark mode. */
 .cta {
   display: inline-flex;
   align-items: center;
@@ -1429,14 +1878,21 @@ h2::after {
   border: 2px solid var(--pi);
   border-radius: 99px;
   background: var(--pmari);
-  color: #1d1915;
+  color: var(--pdark);
   font-size: 16px;
   font-weight: 700;
   text-decoration: none;
   box-shadow: 3px 4px 0 var(--pi);
   transition:
     transform 0.2s var(--ease-spring),
-    box-shadow 0.2s var(--ease-spring);
+    box-shadow 0.2s var(--ease-spring),
+    background 0.2s;
+}
+:root[data-theme='dark'] .cta {
+  border: 1.5px solid var(--pmari);
+  box-shadow:
+    0 10px 24px -10px color-mix(in srgb, var(--pmari) 48%, transparent),
+    0 4px 12px color-mix(in srgb, var(--pdark) 75%, transparent);
 }
 .cta .ic {
   transition: transform 0.25s var(--ease-spring);
@@ -1445,6 +1901,13 @@ h2::after {
   transform: translate(-1px, -2px);
   box-shadow: 5px 7px 0 var(--pi);
 }
+:root[data-theme='dark'] .cta:hover {
+  background: var(--pv);
+  border-color: var(--pv);
+  box-shadow:
+    0 14px 28px -10px color-mix(in srgb, var(--pmari) 58%, transparent),
+    0 6px 18px color-mix(in srgb, var(--pdark) 82%, transparent);
+}
 .cta:hover .ic {
   transform: translateX(4px);
 }
@@ -1452,9 +1915,16 @@ h2::after {
   transform: translate(2px, 3px);
   box-shadow: 1px 1px 0 var(--pi);
 }
+:root[data-theme='dark'] .cta:active {
+  transform: translate(0, 1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--pdark) 80%, transparent);
+}
 .cta:focus-visible {
   outline: 3px solid var(--pv);
   outline-offset: 3px;
+}
+:root[data-theme='dark'] .cta:focus-visible {
+  outline-color: var(--pmari);
 }
 
 /* Events: the dhak's rings keep the beat; the poster line hangs across the panel. */
@@ -1469,12 +1939,17 @@ h2::after {
 }
 .beat circle {
   fill: none;
-  stroke: #b8341b;
+  stroke: var(--pv);
   stroke-width: 2.5;
   stroke-dasharray: 5 7;
   opacity: 0;
   transform-origin: 50% 50%;
   filter: var(--art-filter);
+}
+:root[data-theme='dark'] .beat circle {
+  stroke: var(--pmari);
+  stroke-width: 2.2;
+  filter: none;
 }
 .ev.live .beat circle {
   animation: ring calc(var(--beat) * 2) cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
@@ -1521,7 +1996,7 @@ h3 {
   padding: 0;
   list-style: none;
 }
-.places li {
+.house .places li {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -1529,10 +2004,15 @@ h3 {
   border: 1.5px solid var(--pi);
   border-radius: 6px 14px 6px 14px;
   background: var(--pcard);
+  color: var(--pi);
   font-size: 14.5px;
   font-weight: 600;
 }
-.places small {
+:root[data-theme='dark'] .house .places li {
+  border: 1px solid var(--pline);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--pdark) 82%, transparent);
+}
+.house .places small {
   font-size: 12px;
   color: var(--pv);
 }
@@ -1560,8 +2040,20 @@ h3 {
   border-radius: 50%;
   border: 2.5px solid var(--pi);
   background:
-    radial-gradient(circle, #b8341b 1.6px, transparent 2px) 0 0 / 8px 8px,
-    #eaa53c;
+    radial-gradient(circle, var(--pv) 1.6px, transparent 2px) 0 0 / 8px 8px,
+    var(--pmari);
+}
+:root[data-theme='dark'] .roundel {
+  border: 2px solid var(--pv);
+  background:
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--pmari) 45%, transparent) 1.4px,
+        transparent 1.8px
+      )
+      0 0 / 8px 8px,
+    var(--pcard);
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--pdark) 90%, transparent);
 }
 .roundel img {
   display: block;
@@ -1572,6 +2064,10 @@ h3 {
   object-fit: cover;
   object-position: 50% 28%;
   background: var(--pcard);
+}
+:root[data-theme='dark'] .roundel img {
+  border: 1.5px solid color-mix(in srgb, var(--pv) 65%, transparent);
+  background: var(--pp2);
 }
 .roundel svg {
   position: absolute;
@@ -1586,6 +2082,10 @@ h3 {
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-dasharray: 0 7.4;
+}
+:root[data-theme='dark'] .roundel circle {
+  stroke: color-mix(in srgb, var(--pv) 65%, transparent);
+  stroke-width: 2;
 }
 .council b {
   font-size: 14px;
@@ -1625,8 +2125,8 @@ h3 {
   margin: -15px 0 0 -15px;
   border: 2px solid var(--pi);
   border-radius: 50%;
-  background: #eaa53c;
-  color: #1d1915;
+  background: var(--pmari);
+  color: var(--pdark);
   font-size: 14px;
   font-weight: 800;
   box-shadow: 2px 3px 0 var(--pi);
@@ -1636,12 +2136,18 @@ h3 {
     opacity 0.4s,
     transform 0.5s var(--ease-spring);
 }
+:root[data-theme='dark'] .marker {
+  border-color: var(--pdark);
+  box-shadow:
+    0 6px 14px color-mix(in srgb, var(--pdark) 82%, transparent),
+    0 0 12px color-mix(in srgb, var(--pmari) 45%, transparent);
+}
 .teams.seen .marker {
   opacity: 1;
   transform: none;
   transition-delay: 1.4s;
 }
-.places {
+.teams .places {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px 26px;
@@ -1651,21 +2157,32 @@ h3 {
   list-style: none;
   text-align: left;
 }
-.places li {
+.teams .places li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
   column-gap: 12px;
   transition:
     opacity 0.6s var(--ease-out),
-    transform 0.6s var(--ease-out);
+    transform 0.6s var(--ease-out),
+    border-color 0.25s;
   transition-delay: calc(0.6s + var(--i) * 90ms);
+}
+:root[data-theme='dark'] .teams .places li {
+  padding: 16px;
+  border: 1px solid var(--pline);
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--pcard) 82%, transparent);
+  box-shadow: var(--pshadow);
+}
+:root[data-theme='dark'] .teams .places li:hover {
+  border-color: color-mix(in srgb, var(--pv) 52%, transparent);
 }
 .teams:not(.seen) .places li {
   opacity: 0;
   transform: translateY(12px);
 }
-.places .num {
+.teams .places .num {
   grid-row: span 3;
   display: grid;
   place-items: center;
@@ -1674,27 +2191,31 @@ h3 {
   border: 2px solid var(--pi);
   border-radius: 50%;
   background: var(--pmari);
-  color: #1d1915;
+  color: var(--pdark);
   font-size: 14px;
   font-weight: 800;
 }
-.places small {
+:root[data-theme='dark'] .teams .places .num {
+  border: 1.5px solid var(--pmari);
+}
+.teams .places small {
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--pv);
 }
-.places b {
+.teams .places b {
   font-size: 17px;
   font-weight: 750;
   line-height: 1.25;
+  color: var(--pi);
 }
-.places b .mono {
+.teams .places b .mono {
   font-size: 14px;
   color: var(--pv);
 }
-.places p {
+.teams .places p {
   margin: 4px 0 0;
   font-size: 14.5px;
   line-height: 1.45;
@@ -1709,6 +2230,14 @@ h3 {
   padding-block: 56px 96px;
   text-align: center;
 }
+:root[data-theme='dark'] .close {
+  padding-block: 64px 104px;
+  background: radial-gradient(
+    ellipse 48% 72% at 50% 48%,
+    color-mix(in srgb, var(--pforest) 36%, transparent),
+    transparent 74%
+  );
+}
 .close p {
   max-width: 26ch;
   margin: 0;
@@ -1716,6 +2245,7 @@ h3 {
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
+  color: var(--pi);
 }
 .cta.wa .ic {
   width: 20px;
@@ -1728,7 +2258,7 @@ h3 {
     padding-inline: calc(var(--edge-w) + 28px);
     column-gap: 36px;
   }
-  .places {
+  .teams .places {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .posters {
@@ -1755,8 +2285,16 @@ h3 {
     width: 12px;
     border-width: 1.5px;
     background:
-      linear-gradient(90deg, transparent 3px, #1d1915 3px 5px, transparent 5px),
+      linear-gradient(90deg, transparent 3px, var(--pdark) 3px 5px, transparent 5px),
       linear-gradient(#7d1e0c, #c9391d 35%, #f06a3f 50%, #b8341b 70%, #6a1a0a);
+  }
+  :root[data-theme='dark'] .rod::before,
+  :root[data-theme='dark'] .rod::after,
+  :root[data-theme='dark'] .roll::before,
+  :root[data-theme='dark'] .roll::after {
+    background:
+      linear-gradient(90deg, transparent 3px, var(--pdark) 3px 5px, transparent 5px),
+      linear-gradient(#241317, #5b3036 35%, #8b555c 50%, #4a252a 72%, #1a0d10);
   }
   .roll {
     background-size:
@@ -1795,6 +2333,9 @@ h3 {
   .scene::after {
     background: none;
   }
+  :root[data-theme='dark'] .scene::after {
+    background: none;
+  }
   .scene {
     grid-row: 3;
     margin-top: 12px;
@@ -1820,7 +2361,7 @@ h3 {
   .posters {
     margin-inline: -16px;
   }
-  .places {
+  .teams .places {
     grid-template-columns: minmax(0, 1fr);
   }
   .marker {
@@ -1836,8 +2377,16 @@ h3 {
 
 @media (prefers-reduced-motion: reduce) {
   .boat,
-  .boat-art {
+  .boat-art,
+  .boat-lantern-glow,
+  .boat-lantern-water,
+  .snow i,
+  .fireflies i {
     animation: none;
+  }
+  .snow,
+  .fireflies {
+    display: none;
   }
   .stage,
   .drift {

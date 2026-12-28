@@ -167,6 +167,10 @@ onBeforeUnmount(() => {
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
+:root[data-theme='dark'] .rope path {
+  stroke: color-mix(in srgb, var(--pv) 60%, transparent);
+  stroke-width: 1.75;
+}
 .swing {
   display: grid;
   gap: 8px;
@@ -208,7 +212,10 @@ onBeforeUnmount(() => {
   background: var(--pmari);
   z-index: 1;
 }
-/* A painted frame: ink rule, marigold mat with vermilion dots, ink rule. */
+:root[data-theme='dark'] .peg {
+  border: 1.5px solid var(--pdark, var(--pi));
+}
+/* A painted frame: marigold mat in light mode; dark midnight mat with icy dots in dark mode. */
 .frame {
   display: block;
   height: 188px;
@@ -217,7 +224,25 @@ onBeforeUnmount(() => {
   background:
     radial-gradient(circle, var(--pv) 1.4px, transparent 1.8px) 0 0 / 9px 9px,
     var(--pmari);
-  box-shadow: 0 10px 18px -12px rgb(29 25 21 / 0.55);
+  box-shadow: 0 10px 18px -12px color-mix(in srgb, var(--pi) 55%, transparent);
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+:root[data-theme='dark'] .frame {
+  border: 1.5px solid color-mix(in srgb, var(--pv) 65%, transparent);
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--pv) 38%, transparent) 1.2px, transparent 1.6px)
+      0 0 / 9px 9px,
+    var(--pcard);
+  box-shadow: 0 14px 26px -12px color-mix(in srgb, var(--pdark, var(--pi)) 82%, transparent);
+}
+:root[data-theme='dark'] .hang:hover .frame {
+  border-color: var(--pmari);
+  box-shadow:
+    0 16px 30px -12px color-mix(in srgb, var(--pdark, var(--pi)) 90%, transparent),
+    0 0 18px -6px color-mix(in srgb, var(--pmari) 35%, transparent);
 }
 .frame img {
   display: block;
@@ -227,6 +252,11 @@ onBeforeUnmount(() => {
   border: 2px solid var(--pi);
   background: var(--pcard);
   transition: transform 0.4s var(--ease-out);
+}
+:root[data-theme='dark'] .frame img {
+  border: 1px solid var(--pline, var(--pi));
+  border-radius: 3px;
+  background: var(--pdark, var(--pcard));
 }
 .hang:hover .frame img {
   transform: scale(1.03);
