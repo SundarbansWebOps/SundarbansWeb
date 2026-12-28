@@ -91,8 +91,9 @@
           <div
             ref="boxEl"
             class="tide-box"
+            @pointerdown="onBoxMove"
             @pointermove="onBoxMove"
-            @pointerleave="hoverWeek = null"
+            @pointerleave="$event.pointerType === 'mouse' && (hoverWeek = null)"
           >
             <svg
               v-if="chart"

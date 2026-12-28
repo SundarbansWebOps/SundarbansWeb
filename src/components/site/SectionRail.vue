@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 560px) {
   .chip {
-    padding: 8px 12px;
+    padding: 11px 12px;
     font-size: 13.5px;
   }
 }

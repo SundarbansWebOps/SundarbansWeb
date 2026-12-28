@@ -782,4 +782,13 @@ h1 {
     gap: 18px 12px;
   }
 }
+@media (max-width: 760px) {
+  .chip {
+    min-height: 40px;
+  }
+  /* Below 16px an iPhone zooms the page when the field is focused. */
+  .find input {
+    font-size: 16px;
+  }
+}
 </style>
