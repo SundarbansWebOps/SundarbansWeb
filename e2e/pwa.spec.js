@@ -81,6 +81,7 @@ test('an installed app opens every student page with no connection', async ({ pa
     await page.goto(`/#${path}`);
     await page.reload();
     await expect(page.locator('main'), path).toBeVisible();
+    if (path === '/events') await expect(page.getByRole('alert')).toContainText('No connection.');
     if (title) await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   }
 });

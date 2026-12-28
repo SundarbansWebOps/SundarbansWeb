@@ -4,6 +4,7 @@
 import { reactive, watch } from 'vue';
 import { router } from '../router/index.js';
 import { EVENTS } from '../data/events.data.js';
+import { noConnection } from './no-connection.js';
 import { wingOf } from './wing.js';
 
 export { WINGS, wingOf } from './wing.js';
@@ -186,7 +187,9 @@ export async function loadPublicEvents() {
     if (all.length) replaceEvents(list, next);
     if (!regions.error) publicCatalog.regions = regions.data ?? [];
   } catch (err) {
-    publicCatalog.error = err?.message || 'The event archive did not load.';
+    publicCatalog.error = noConnection(err)
+      ? 'No connection. The newest events may be missing.'
+      : err?.message || 'The event archive did not load.';
   } finally {
     publicCatalog.ready = true;
   }
