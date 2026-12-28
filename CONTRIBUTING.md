@@ -18,7 +18,7 @@ PYQs:
 
 Changing the site's look instead? Ask your AI tool to follow the sundarbans-design skill
 (`.agents/skills/sundarbans-design/SKILL.md`), and attach the screenshots from `npm run shots` to
-your pull request. CI runs `npm run check:design` and uploads the same screenshots.
+your pull request. CI runs `npm run check:design` but takes no screenshots of its own.
 
 A pull request from a team member may change only files in `src/data/study/courses/`; CI fails
 anything else. For design or code work, a maintainer first adds your GitHub username to the

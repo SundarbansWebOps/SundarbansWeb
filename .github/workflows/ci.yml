@@ -1,9 +1,12 @@
 name: CI
 
+# The ignored paths are the docs .prettierignore skips: nothing here reads them.
 on:
   pull_request:
+    paths-ignore: ['docs/**', 'README.md', 'CLAUDE.md', 'AGENTS.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', 'README.md', 'CLAUDE.md', 'AGENTS.md']
   workflow_dispatch:
 
 permissions:
@@ -15,13 +18,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-and-smoke:
+  checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # the Prettier check diffs against the base commit
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -59,22 +63,35 @@ jobs:
       - name: Design check
         run: npm run check:design
 
+  # The browser suite is nearly all of CI's time, so it is split across runners. Each one builds
+  # for itself: a build takes about 6 seconds, less than waiting for another job to share one.
+  browser-tests:
+    name: browser-tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # show every failure in one run
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Build
         run: npm run build
 
+      # No --with-deps: the runner image ships Chrome, so the system libraries are already there.
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium
 
-      - name: Route smoke tests
-        run: npm run test:smoke
-
-      - name: Screenshots and phone overflow check
-        run: npm run shots
-
-      - name: Upload screenshots for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: test-results/shots/
-          if-no-files-found: ignore
+      - name: Browser tests
+        run: npm run test:smoke -- --shard=${{ matrix.shard }}/4

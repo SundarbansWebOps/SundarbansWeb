@@ -86,3 +86,28 @@ test.describe('route smoke', () => {
     });
   }
 });
+
+// The most common layout break: something wider than the phone makes the whole page slide sideways.
+test.describe('phone width', () => {
+  for (const path of new Set([...Object.values(ROUTES), '/404'])) {
+    test(`${path} does not scroll sideways on a phone`, async ({ page }) => {
+      const pageErrors = [];
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(hashUrl(path), { waitUntil: 'networkidle' });
+      // Scroll through once so reveals and lazy images are laid out.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) {
+          scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 60));
+        }
+      });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `${path} is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1);
+      expect(pageErrors).toEqual([]);
+    });
+  }
+});
