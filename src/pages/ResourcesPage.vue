@@ -300,6 +300,7 @@ function pick(d) {
 }
 .content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-width: 0;
 }
