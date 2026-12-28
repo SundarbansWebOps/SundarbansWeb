@@ -22,6 +22,9 @@
       <a :href="WHATSAPP" target="_blank" rel="noopener">
         <LineIcon name="wa" /> WhatsApp channel
       </a>
+      <button v-if="canInstall" type="button" @click="installApp">
+        <LineIcon name="install" /> Install app
+      </button>
     </div>
     <div class="social">
       <a
@@ -42,6 +45,7 @@
 
 <script setup>
 import LineIcon from './LineIcon.vue';
+import { canInstall, installApp } from '../../lib/pwa.js';
 import { TOOLS, WHATSAPP } from '../../lib/courses.js';
 
 const PORTAL = TOOLS[0];
@@ -107,7 +111,8 @@ const SOCIAL = [
   justify-content: center;
   gap: 6px 28px;
 }
-.row a {
+.row a,
+.row button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -117,7 +122,14 @@ const SOCIAL = [
   font-weight: 600;
   text-decoration: none;
 }
-.row a:hover {
+.row button {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.row a:hover,
+.row button:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -158,6 +170,14 @@ small {
 }
 @media (max-width: 760px) {
   /* Clear the thumb tab bar. */
+  .row a,
+  .row button {
+    min-height: 44px;
+  }
+  .social a {
+    width: 44px;
+    height: 44px;
+  }
   .site-foot {
     padding: 0 16px calc(96px + env(safe-area-inset-bottom));
   }

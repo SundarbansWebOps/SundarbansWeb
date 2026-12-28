@@ -13,6 +13,9 @@ export default defineConfig({
   reporter: process.env.CI ? 'list' : 'list',
   use: {
     baseURL: 'http://127.0.0.1:4173',
+    // Requests a service worker handles never reach page.route, so the Supabase mock would miss
+    // them. Only pwa.spec.js turns it on.
+    serviceWorkers: 'block',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

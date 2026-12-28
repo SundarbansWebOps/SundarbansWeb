@@ -143,6 +143,15 @@
             <span>{{ theme === 'dark' ? 'Switch to day' : 'Switch to night' }}</span>
           </button>
         </li>
+        <li v-if="canInstall">
+          <button type="button" @click="go('install')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h10v18H7z" />
+              <path d="M12 7.5v6M9.5 11l2.5 2.5 2.5-2.5M11 18h2" />
+            </svg>
+            <span>Install app</span>
+          </button>
+        </li>
         <li v-if="canAdmin">
           <button type="button" @click="leaveTo('/admin')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -166,6 +175,7 @@ import * as ev from './events.js';
 import { member } from './fixtures.js';
 import { callName, initialsOf, theme } from './state.js';
 import { avatarFailed, avatarUrl, canAdmin, errorText, isSuperAdmin } from '../../lib/auth.js';
+import { canInstall, installApp } from '../../lib/pwa.js';
 import { hasJoinedGroups, lounge, saveGroupFormsHidden, saveJoinedGroupsShown } from './session.js';
 
 const emit = defineEmits(['close', 'edit', 'certs', 'gift', 'tour', 'theme']);
@@ -223,7 +233,11 @@ async function leaveTo(path) {
 /* Edit, My certificates and the letter replace this menu (same Back entry); tour and theme
    close it. */
 async function go(what) {
-  if (what === 'edit' || what === 'certs' || what === 'gift') {
+  if (what === 'install') {
+    // Asked for now: a browser only shows its install prompt in answer to this tap.
+    installApp();
+    dlg.value?.close();
+  } else if (what === 'edit' || what === 'certs' || what === 'gift') {
     emit(what);
     dlg.value?.swap();
   } else {

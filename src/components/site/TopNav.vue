@@ -60,6 +60,18 @@
               <LineIcon name="people" />
               Admin lounge
             </RouterLink>
+            <button
+              v-if="canInstall"
+              type="button"
+              role="menuitem"
+              @click="
+                menuOpen = false;
+                installApp();
+              "
+            >
+              <LineIcon name="install" />
+              Install app
+            </button>
             <button type="button" role="menuitem" class="out" @click="leave">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
@@ -127,6 +139,7 @@ import {
   signInWithGoogle,
   signOut,
 } from '../../lib/auth.js';
+import { canInstall, installApp } from '../../lib/pwa.js';
 import { toast } from '../../lib/store.js';
 
 const LINKS = [
@@ -640,6 +653,17 @@ onBeforeUnmount(() => {
     background: #15120e;
     color: #fff4dc;
     box-shadow: inset 0 0 0 1.5px #f2a93b;
+  }
+}
+@media (max-width: 760px) {
+  .me,
+  .theme {
+    width: 44px;
+    height: 44px;
+  }
+  .menu a,
+  .menu button {
+    min-height: 44px;
   }
 }
 </style>
