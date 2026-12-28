@@ -255,7 +255,8 @@ function isChunkLoadError(error) {
   // whose fetch blips.
   return (
     /dynamically imported module/i.test(message) ||
-    /Importing a module script failed/i.test(message)
+    /Importing a module script failed/i.test(message) ||
+    /Unable to preload CSS/i.test(message) // Vite's own error for a page's stylesheet
   );
 }
 

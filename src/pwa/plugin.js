@@ -14,11 +14,20 @@ export function serviceWorker() {
         const files = Object.values(bundle).filter((f) => f.fileName.startsWith('assets/'));
         const entry = files.find((f) => f.type === 'chunk' && f.isEntry);
         const url = (name) => `/${name}`;
+        // The home page too: it is where the app opens, and it loads apart from the entry.
+        const home = files.find((f) => f.facadeModuleId?.endsWith('/pages/HomePage.vue'));
+        const shell = new Set();
+        const need = (chunk) => {
+          if (!chunk || shell.has(chunk.fileName)) return;
+          shell.add(chunk.fileName);
+          for (const css of chunk.viteMetadata?.importedCss ?? []) shell.add(css);
+          for (const name of chunk.imports) need(bundle[name]);
+        };
+        need(entry);
+        need(home);
         const names = files.map((f) => f.fileName).sort();
         const build = {
-          shell: [entry.fileName, ...entry.imports, ...(entry.viteMetadata?.importedCss ?? [])].map(
-            url
-          ),
+          shell: [...shell].map(url),
           pages: names
             .filter((n) => /\.(js|css)$/.test(n) && !ON_DEMAND.test(n.slice('assets/'.length)))
             .map(url),

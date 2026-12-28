@@ -46,6 +46,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator)
     try {
       await navigator.serviceWorker.register('/sw.js');
       if (installed.value) await keepPages();
+      // A new version took over while the app was open: ask it too.
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (installed.value) keepPages();
+      });
     } catch {
       /* The site works the same without it, only not offline. */
     }
