@@ -53,6 +53,9 @@ const askInstall = (page) =>
 test('the manifest names the app and its icons are the sizes it says', async ({ request }) => {
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   expect(manifest).toMatchObject({ short_name: 'Sundarbans', display: 'standalone', scope: '/' });
+  // Android paints the strip under an installed app in theme_color, whatever theme the site is in.
+  // Without one it follows the phone; the page's own theme-color still colours the top bar.
+  expect(manifest).not.toHaveProperty('theme_color');
   expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
   for (const icon of manifest.icons) {
     const png = await (await request.get(icon.src)).body();
