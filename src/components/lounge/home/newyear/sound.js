@@ -8,7 +8,7 @@ import { BEATS as B } from './skywriter.js';
 import { midnight } from './midnight.js';
 import { river, timbres } from './timbres.js';
 
-const TUNE = { newYear: 'new', advance: 'auld' };
+const TUNE = { newYear: 'auld', advance: 'new' };
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 /* "Auld Lang Syne" (traditional), [beat, note], in D. The first half is written with the words
