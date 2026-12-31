@@ -4,6 +4,7 @@
 // not on the roster, which Supabase reports as "Database error saving new user").
 import { Buffer } from 'node:buffer';
 import { expect } from '@playwright/test';
+import { HOUSE_LETTER } from '../src/data/house-letter.js';
 
 const REF = 'bqoejoznqudcyeaebmsm';
 const ORIGIN = `https://${REF}.supabase.co`;
@@ -135,13 +136,29 @@ const LOUNGE_DEFAULTS = {
 // full_name/gender null for one who has not filled them in). The profile is mutable so
 // update_my_profile / complete_my_profile / set_my_tour_seen persist across reloads like the
 // real rows do.
+// The letter to everyone counts as already opened, so it never covers a test that runs on one of
+// its days; `houseLetter: true` leaves it sealed.
 export async function mockSupabase(
   page,
-  { as = 'member', signedIn = true, google = 'ok', data = {}, profile = {}, photo } = {}
+  {
+    as = 'member',
+    signedIn = true,
+    google = 'ok',
+    data = {},
+    profile = {},
+    photo,
+    houseLetter = false,
+  } = {}
 ) {
   const person = PEOPLE[as];
   const row = { ...profileOf(person), ...profile };
   const calls = [];
+  if (!houseLetter) {
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [`lounge-house-letter:${person.id}`, HOUSE_LETTER.id]
+    );
+  }
   if (signedIn) {
     await page.addInitScript(
       ([key, value]) => localStorage.setItem(key, value),

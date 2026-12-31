@@ -66,6 +66,15 @@
             <span>Your letter</span>
           </button>
         </li>
+        <li v-if="letter">
+          <button type="button" @click="go('letter')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4.5 11h15v9h-15zM3 7h18v4H3zM12 7v13" />
+              <path d="M12 7C9 7 7 6 7 4.5S11 3 12 7c1-4 5-4 5-2.5S15 7 12 7Z" />
+            </svg>
+            <span>{{ letter.title }}</span>
+          </button>
+        </li>
         <li v-if="callName">
           <button type="button" @click="go('edit')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -178,7 +187,9 @@ import { avatarFailed, avatarUrl, canAdmin, errorText, isSuperAdmin } from '../.
 import { canInstall, installApp } from '../../lib/pwa.js';
 import { hasJoinedGroups, lounge, saveGroupFormsHidden, saveJoinedGroupsShown } from './session.js';
 
-const emit = defineEmits(['close', 'edit', 'certs', 'gift', 'tour', 'theme']);
+/* The letter to everyone; App hands it over once the New Year show is done. */
+defineProps({ letter: { type: Object, default: null } });
+const emit = defineEmits(['close', 'edit', 'certs', 'gift', 'letter', 'tour', 'theme']);
 const router = useRouter();
 const dlg = ref(null);
 
@@ -237,7 +248,7 @@ async function go(what) {
     // Asked for now: a browser only shows its install prompt in answer to this tap.
     installApp();
     dlg.value?.close();
-  } else if (what === 'edit' || what === 'certs' || what === 'gift') {
+  } else if (what === 'edit' || what === 'certs' || what === 'gift' || what === 'letter') {
     emit(what);
     dlg.value?.swap();
   } else {

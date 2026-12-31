@@ -55,6 +55,7 @@
         :phone="phone"
         :delay="festiveDelay"
         @lantern="lit = $event"
+        @rest="emit('rest')"
       />
 
       <h1 class="visually-hidden">{{ name ? `Lounge of ${name}` : 'Your Lounge' }}</h1>
@@ -120,6 +121,8 @@ import { groupsSection, recruitmentSection } from './session.js';
 import { nameFlight, openNameCard, shownName } from './state.js';
 
 const props = defineProps({ entry: { type: [String, Object], default: 'none' } });
+/* rest: the New Year greeting has been seen and the river is itself again. */
+const emit = defineEmits(['rest']);
 /* App resets entry on mount; retain this mount's handoff across font/decode waits. */
 const loadEntry = props.entry;
 const firstArrival = loadEntry && typeof loadEntry === 'object';
