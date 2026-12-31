@@ -1,10 +1,11 @@
-// The New Year's sound, made on the spot (no files): the greeting's tune and the fireworks over
+// The New Year's sound, synthesized locally (no recordings): the greeting's tune and the fireworks over
 // the river. It only ever starts from the member's own tap; the first showing, which opens by
 // itself, is silent. Every sound is scheduled from the picture's own beats and pauses with it
 // when the tab is left.
 import { motionTimeout, onMotionChange } from '../motion.js';
 import { sequence } from './sky.js';
 import { BEATS as B } from './skywriter.js';
+import { river, timbres } from './timbres.js';
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
@@ -48,182 +49,190 @@ const FALL_FROM = B.fall - 2.4;
 /* The instruments, on any audio context (a live one, or an offline one to render to a file). */
 export function orchestra(c) {
   const rand = sequence(7);
+  const sounds = timbres();
   const out = c.createGain();
   const floor = c.createBiquadFilter();
-  const limit = c.createDynamicsCompressor();
   floor.type = 'highpass';
-  floor.frequency.value = 38;
-  limit.threshold.value = -12;
-  limit.knee.value = 8;
-  limit.ratio.value = 8;
-  limit.attack.value = 0.003;
-  limit.release.value = 0.25;
+  floor.frequency.value = 36;
+  floor.Q.value = -3;
+  // A little makeup gain, then a soft knee to leave headroom even when
+  // a member taps several shells in quick succession.
+  const limit = c.createWaveShaper();
+  limit.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = (i / 1024 - 1) * 1.07;
+    return Math.abs(x) < 0.58
+      ? x
+      : Math.sign(x) * (0.58 + 0.18 * Math.tanh((Math.abs(x) - 0.58) / 0.18));
+  });
   out.connect(floor).connect(limit).connect(c.destination);
 
-  /* The open river at night: a long dark tail, and the far bank answering. */
-  const river = c.createConvolver();
-  const tail = c.createBuffer(2, c.sampleRate * 2.8, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = tail.getChannelData(ch);
-    const bank = [0.19 + ch * 0.03, 0.43 - ch * 0.04, 0.71];
-    for (let i = 0, low = 0; i < d.length; i++) {
-      const s = i / c.sampleRate;
-      low += (rand() * 2 - 1 - low) * (0.05 + 0.5 * Math.exp(-s * 2.2));
-      const echo = bank.reduce((sum, b) => sum + (s > b ? Math.exp(-(s - b) * 26) : 0), 0);
-      d[i] = low * (Math.exp(-s * 2.6) + echo * 0.55 * Math.exp(-s)) * Math.min(1, s * 60);
-    }
-  }
-  river.buffer = tail;
-  const wet = c.createGain();
-  wet.gain.value = 0.4;
-  river.connect(wet).connect(out);
+  const space = c.createConvolver();
+  space.normalize = false;
+  space.buffer = river(c);
+  const bank = c.createBiquadFilter();
+  bank.frequency.value = 2300;
+  bank.Q.value = -4;
+  space.connect(bank).connect(out);
 
-  const hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
-  const fizz = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
-  const h = hiss.getChannelData(0);
-  const f = fizz.getChannelData(0);
-  /* A sparkler: separate grains snapping, over a thin breath of burning. */
-  for (let i = 0, pop = 0; i < h.length; i++) {
-    h[i] = rand() * 2 - 1;
-    if (rand() < 0.0022) pop = 0.25 + rand() ** 2 * 0.75;
-    f[i] = h[i] * (pop + 0.035);
-    pop *= 0.982;
-  }
-
-  function env(at, peak, attack, decay, { send = 0, pan = 0 } = {}) {
+  const sends = new Map();
+  function voice(at, level, pan, send, attack = 0, hold = 0, release = 0) {
     const g = c.createGain();
-    const p = c.createStereoPanner();
-    p.pan.value = pan;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(peak, at + attack);
-    g.gain.setTargetAtTime(0, at + attack, decay / 5);
-    g.connect(p).connect(out);
-    if (send) {
-      const w = c.createGain();
-      w.gain.value = send;
-      p.connect(w).connect(river);
+    const side = c.createStereoPanner();
+    side.pan.value = pan;
+    g.gain.setValueAtTime(attack ? 0 : level, at);
+    if (attack) g.gain.linearRampToValueAtTime(level, at + attack);
+    if (release) g.gain.setTargetAtTime(0, at + attack + hold, release / 5);
+    g.connect(side).connect(out);
+    if (!sends.has(send)) {
+      const wet = c.createGain();
+      wet.gain.value = send;
+      wet.connect(space);
+      sends.set(send, wet);
     }
+    side.connect(sends.get(send));
     return g;
   }
-  function tone(at, from, to, peak, attack, decay, { type = 'sine', ...o } = {}) {
-    const osc = c.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, at);
-    if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, at + attack + decay * 0.6);
-    osc.connect(env(at, peak, attack, decay, o));
-    osc.start(at);
-    osc.stop(at + attack + decay * 1.6);
-  }
-  function air(at, type, from, to, q, peak, attack, decay, { buffer = hiss, ...o } = {}) {
+
+  function strike(at, buffer, rate, dest, cutoff = 0) {
     const src = c.createBufferSource();
-    const fl = c.createBiquadFilter();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    if (cutoff) {
+      const filter = c.createBiquadFilter();
+      filter.frequency.value = cutoff;
+      filter.Q.value = -3;
+      src.connect(filter).connect(dest);
+    } else src.connect(dest);
+    src.start(at);
+  }
+
+  function loop(buffer, at, dur, rate, dest, offset = 0) {
+    const src = c.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
-    fl.type = type;
-    fl.Q.value = q;
-    fl.frequency.setValueAtTime(from, at);
-    fl.frequency.exponentialRampToValueAtTime(to, at + attack + decay);
-    src.connect(fl).connect(env(at, peak, attack, decay, o));
-    src.start(at, rand());
-    src.stop(at + attack + decay * 1.6);
+    src.playbackRate.setValueAtTime(rate, at);
+    src.connect(dest);
+    src.start(at, offset);
+    src.stop(at + dur);
+    return src;
   }
 
-  /* A music-box tine: a clear note, a glassy partial that dies fast, and the pluck. `damped`:
-     the same tine is about to be struck again. */
-  function tine(at, midi, v, pan = 0, damped = false) {
-    const p = hz(midi);
-    tone(at, p, p, v, 0.003, damped ? 0.32 : 1.8, { send: 0.45, pan });
-    tone(at, p * 1.002, p * 1.002, v * 0.35, 0.003, damped ? 0.28 : 1.3, { pan });
-    tone(at, p * 3.01, p * 3.01, v * 0.15, 0.002, 0.45, { send: 0.3, pan });
-    tone(at, p * 6.2, p * 6.2, v * 0.045, 0.001, 0.12, { pan });
+  function air(at, dur, hz, level, pan, attack, release) {
+    const fl = c.createBiquadFilter();
+    fl.type = 'bandpass';
+    fl.frequency.value = hz;
+    fl.Q.value = 0.8;
+    fl.connect(voice(at, level, pan, 0.2, attack, dur - attack, release));
+    loop(sounds.air, at, dur + release * 1.5, 1, fl, rand());
   }
-  /* A soft held chord under the tune. */
+
+  /* Dampen the wires under a repeated note. Gentle doubling below gives the high
+     melody some weight. Let the key position place it across the soundboard. */
+  function tine(at, midi, v, pan = 0, damped = false) {
+    const rate = (hz(midi) / hz(74)) * (0.999 + 0.002 * rand());
+    const g = voice(at, v * 2.3, pan, 0.39, 0, 0.12, damped ? 0.1 : 0);
+    strike(at, sounds.piano, rate, g, 2300 + v * 9000);
+  }
+
+  /* Two small groups bow the same notes from opposite sides. Each player comes
+     in a little differently and has their own shallow vibrato and slow drift. */
+  const wave = c.createPeriodicWave(
+    new Float32Array(10),
+    Float32Array.of(0, 1, 0.51, 0.32, 0.18, 0.09, 0.085, 0.045, 0.021, 0.015)
+  );
   function chord(at, notes, v, attack, hold, decay) {
-    for (const [i, midi] of notes.entries()) {
-      for (const cents of [-5, 5]) {
+    const dur = attack + hold + decay * 1.3;
+    for (const side of [-1, 1]) {
+      const g = voice(at, v * 2, side * 0.56, 0.48, attack);
+      g.gain.linearRampToValueAtTime(v * 2.48, at + attack + hold * (0.48 + 0.14 * side));
+      g.gain.linearRampToValueAtTime(v * 2.1, at + attack + hold);
+      g.gain.setTargetAtTime(0, at + attack + hold, decay / 5);
+      for (const midi of notes) {
         const osc = c.createOscillator();
-        const fl = c.createBiquadFilter();
-        const g = c.createGain();
-        const side = c.createStereoPanner();
-        side.pan.value = Math.sign(cents) * 0.55;
-        osc.type = 'triangle';
+        osc.setPeriodicWave(wave);
         osc.frequency.value = hz(midi);
-        osc.detune.value = cents + i;
-        fl.type = 'lowpass';
-        fl.frequency.value = 1300;
-        g.gain.setValueAtTime(0, at);
-        g.gain.linearRampToValueAtTime(v, at + attack);
-        g.gain.setTargetAtTime(0, at + attack + hold, decay / 4);
-        osc.connect(fl).connect(g).connect(side).connect(out);
-        side.connect(river);
-        osc.start(at);
-        osc.stop(at + attack + hold + decay * 1.5);
+        const speed = 4.4 + rand();
+        const phase = rand() * Math.PI * 2;
+        const drift = Float32Array.from(
+          { length: Math.ceil(dur * 40) },
+          (_, i) =>
+            side * 4 +
+            3 * Math.sin(phase + i * 0.09) +
+            5 * Math.sin(phase + (i * Math.PI * speed) / 20)
+        );
+        osc.detune.setValueCurveAtTime(drift, at, dur);
+        osc.connect(g);
+        osc.start(at + rand() * 0.025);
+        osc.stop(at + dur);
       }
     }
+    const bass = c.createOscillator();
+    bass.setPeriodicWave(wave);
+    bass.frequency.value = hz(notes[0] > 40 ? notes[0] - 12 : notes[0]);
+    bass.connect(voice(at, v * 4.5, 0, 0.18, attack * 0.5, hold, decay));
+    bass.start(at);
+    bass.stop(at + dur);
   }
 
-  /* A shell bursting: the crack, the chest thump, and the rumble rolling off down the river.
-     `v` is its loudness; small ones are far off, so duller. */
   function boom(at, v, pan = 0, far = false) {
-    if (!far) {
-      air(at, 'bandpass', 1750, 750, 0.65, v * 0.95, 0.004, 0.12, { pan, send: 0.6 });
-    }
-    /* The middle of it, the part a laptop or a phone can play. */
-    air(at, 'bandpass', far ? 620 : 900, 300, 0.6, v * (far ? 1.1 : 2.05), 0.007, 0.62, {
-      pan,
-      send: 0.7,
-    });
-    tone(at, 330, 120, v * 0.4, 0.002, 0.24, { pan, type: 'triangle', send: 0.2 });
-    tone(at, far ? 105 : 128, 41, v * (far ? 0.45 : 0.56), 0.004, far ? 0.4 : 0.55, { pan });
-    air(at, 'lowpass', far ? 420 : 950, 130, 0.5, v * 0.7, 0.006, far ? 0.6 : 1.3, {
-      pan,
-      send: 0.9,
-    });
+    // At a distance the air takes out the crack, and the reflections nearly
+    // catch up with the direct sound in level. The flash leads the report.
+    const t = at + (far ? 0.115 : 0);
+    const g = voice(t, v * (far ? 0.89 : 1.45), pan, far ? 0.82 : 0.48);
+    const shell = sounds.shells[Math.floor(rand() * sounds.shells.length)];
+    strike(t, shell, 0.88 + rand() * 0.28, g, far ? 610 : 0);
   }
-  /* A rocket on its way up. */
+
   function lift(at, dur, v, pan = 0) {
-    air(at, 'bandpass', 700, 3000, 1.6, v * 0.72, dur * 0.48, dur * 1.28, { pan, send: 0.25 });
-    tone(at, 640, 1750, v * 0.13, dur * 0.5, dur * 1.05, { pan, send: 0.4 });
+    strike(at, sounds.mortar, 0.91 + rand() * 0.18, voice(at, v * 0.87, pan, 0.36));
+    air(at + 0.035, dur * 0.29, 640, v * 1.12, pan, 0.085, dur * 0.84);
+    air(at + 0.07, dur * 0.48, 1860, v * 0.34, pan, dur * 0.32, dur * 0.62);
   }
-  /* Glitter: loose snaps, thinning out. */
+
   function crackle(at, dur, v, pan = 0) {
-    for (let d = 0; d < dur; d += (0.012 + rand() * 0.05) * (1 + (2.2 * d) / dur)) {
-      const p = 2600 + rand() * 3800;
-      air(at + d, 'bandpass', p, p * 0.8, 1.4, v * (0.8 + rand() * 1.9), 0.0008, 0.024, {
-        pan: Math.max(-1, Math.min(1, pan + (rand() - 0.5) * 0.7)),
-        send: 0.12,
-      });
+    for (const side of [-1, 1]) {
+      const g = voice(
+        at,
+        v * 1.65,
+        Math.max(-1, Math.min(1, pan + side * 0.24)),
+        0.26,
+        0.009,
+        dur * 0.23,
+        dur
+      );
+      loop(sounds.stars, at, dur * 1.5, 0.74 + rand() * 0.35, g, rand() * 2);
     }
   }
-  /* A sparkler or a fountain, burning from `at` for `dur`. */
+
   function burn(at, dur, v, pan = 0, to = v) {
-    const src = c.createBufferSource();
+    const g = voice(at, v * 0.38, pan, 0.16, 0.18);
+    g.gain.linearRampToValueAtTime(to * 0.38, at + dur);
+    g.gain.setTargetAtTime(0, at + dur, 0.12);
     const fl = c.createBiquadFilter();
-    const g = c.createGain();
-    const p = c.createStereoPanner();
-    src.buffer = fizz;
-    src.loop = true;
-    /* It burns down: lower and slower, so the grain never repeats itself. */
-    src.playbackRate.setValueAtTime(0.98, at);
-    src.playbackRate.linearRampToValueAtTime(0.8, at + dur);
-    fl.type = 'bandpass';
-    fl.frequency.value = 3000;
-    fl.Q.value = 0.45;
-    p.pan.value = pan;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(v, at + 0.25);
-    g.gain.linearRampToValueAtTime(to, at + dur);
-    g.gain.setTargetAtTime(0, at + dur, 0.2);
-    src.connect(fl).connect(g).connect(p).connect(out);
-    src.start(at);
-    src.stop(at + dur + 1.5);
+    fl.type = 'highpass';
+    fl.frequency.value = 2200;
+    fl.connect(g);
+    const src = loop(sounds.stars, at, dur + 0.85, 1.6, fl);
+    src.playbackRate.linearRampToValueAtTime(1.15, at + dur);
+    air(at, dur, 3200, v * 0.13, pan, 0.16, 0.6);
+  }
+
+  function night(at) {
+    for (const side of [-1, 1]) {
+      air(at, B.relight + 1, 410, 0.035, side * 0.77, 0.35, 3.1);
+      const g = voice(at, 0.036, side * 0.85, 0.22, 0.5, B.relight, 3.8);
+      loop(sounds.water, at, LENGTH, 0.88 + side * 0.15, g, rand() * 3);
+    }
   }
 
   const play = (tune, at, beat, v) =>
     tune.forEach(([b, m], i) => {
       const [nb, nm] = tune[i + 1] ?? [];
       const again = nm === m && beat(nb) - beat(b) < 0.25;
-      tine(at + beat(b), m, v * (m > 80 ? 0.85 : 1), (i % 2 ? 1 : -1) * 0.16, again);
+      const anchor = i === 0 || nb === undefined || b % 4 === 1;
+      const touch = anchor ? 1.08 : b % 1 ? 0.74 : 0.93;
+      const time = at + beat(b) + (anchor ? 0 : (rand() - 0.4) * 0.026);
+      tine(time, m, v * touch * (0.94 + 0.12 * rand()), (m - 76) * 0.022, again);
     });
 
   return {
@@ -236,16 +245,18 @@ export function orchestra(c) {
     chord,
     /* The whole greeting, from the moment the gift starts to open. */
     greeting(t, eve = false) {
+      night(t);
       /* Something inside knocks to be let out, faster and faster. */
       [0.1, 0.38, 0.6, 0.77, 0.9, 1, 1.09, 1.17].forEach((d, i) => {
         const pan = i % 2 ? 0.22 : -0.22;
         const v = 0.15 + i * 0.016;
-        tone(t + d, 235 + (i % 2) * 45, 130, v, 0.002, 0.11, { pan, send: 0.1 });
-        tone(t + d, 760 + (i % 2) * 110, 560, v * 0.55, 0.001, 0.06, { pan, send: 0.1 });
+        strike(t + d, sounds.knock, 0.9 + rand() * 0.21, voice(t + d, v, pan, 0.17));
       });
-      /* The lid goes; one spark climbs, and bursts. */
-      tone(t + B.pop, 465, 960, 0.24, 0.002, 0.085, { send: 0.3 });
-      tone(t + B.pop, 150, 62, 0.34, 0.004, 0.32);
+      /* Paper tears, the lid tumbles free and the shell leaves the mortar. */
+      air(t + B.pop - 0.065, 0.08, 2500, 0.18, -0.08, 0.045, 0.18);
+      const lid = t + B.pop + 0.16;
+      strike(lid, sounds.knock, 0.74, voice(lid, 0.17, 0.32, 0.26));
+      strike(lid + 0.082, sounds.knock, 0.87, voice(lid + 0.082, 0.08, 0.38, 0.26));
       lift(t + B.pop, B.burst - B.pop, 0.26, -0.3);
       boom(t + B.burst, 0.32);
       crackle(t + B.burst + 0.12, 0.7, 0.11);
@@ -260,7 +271,7 @@ export function orchestra(c) {
         [9, [50, 57, 62, 66]],
       ].forEach(([b, notes]) => chord(t + B.write + b * w, notes, 0.02, 0.18, 2.6 * w, 0.8));
       /* The name is there. */
-      chord(t + B.done, [43, 50, 59, 62, 67], 0.028, 0.1, 0.9, 1.6);
+      chord(t + B.done, [43, 50, 59, 62, 67], eve ? 0.021 : 0.031, 0.1, 0.9, 1.6);
       [79, 86].forEach((m, i) => tine(t + B.done + 0.03 * (i + 1), m, 0.06, i ? 0.3 : -0.3));
       boom(t + B.done + 0.09, 0.13, 0, true);
       /* The fireworks round the words, off to the sides and far over the village. */
@@ -281,8 +292,8 @@ export function orchestra(c) {
         if (eve && v > 0.12) return;
         /* The tune is coming back: the later ones leave it room. */
         const late = d > 1.5;
-        boom(t + B.done + d + 0.09, late ? v * 0.6 : v, pan, v < 0.12);
-        if (v > 0.12 && !late) crackle(t + B.done + d + 0.5, 0.6, v * 0.22, pan);
+        boom(t + B.done + d + 0.09, late ? v * 0.69 : v * 1.15, pan, v < 0.12);
+        if (v > 0.12 && !late) crackle(t + B.done + d + 0.5, 0.74, v * 0.39, pan);
       });
 
       /* The letters fall as snow; the tune slows as it comes down. */
@@ -297,7 +308,7 @@ export function orchestra(c) {
         [11, [45, 57, 61, 64]],
       ].forEach(([b, notes]) => chord(t + from + slow(b), notes, 0.017, 0.2, 0.8, 0.9));
       /* Home: the lanterns light, one after another. */
-      chord(t + B.relight, [38, 50, 57, 62, 66, 69], 0.024, 0.25, 1.1, 2);
+      chord(t + B.relight, [38, 50, 57, 62, 66, 69], eve ? 0.023 : 0.028, 0.25, 1.1, 2);
       [86, 81, 90, 86, 93].forEach((m, i) =>
         tine(t + B.relight + 0.28 + i * 0.23, m, 0.045 - i * 0.005, -0.6 + i * 0.3)
       );
