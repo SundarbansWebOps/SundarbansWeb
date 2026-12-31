@@ -118,6 +118,17 @@ test('event editor saves a draft, publishes, and shows the Future badge on the n
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'New event' })).toBeVisible();
   await dialog.getByLabel('Name').fill('House meetup');
+  // 7 to 8 pm is filled in; the day is not, and picking it sets the end's day too.
+  await expect(dialog.getByLabel('Start date')).toHaveValue('');
+  await expect(dialog.getByLabel('Start time')).toHaveValue('19:00');
+  await expect(dialog.getByLabel('End time')).toHaveValue('20:00');
+  await dialog.getByLabel('Start date').fill('2099-01-05');
+  await expect(dialog.getByLabel('End date')).toHaveValue('2099-01-05');
+  // A later start keeps the end after it, past midnight if need be.
+  await dialog.getByLabel('Start time').fill('23:30');
+  await dialog.getByLabel('Start time').blur();
+  await expect(dialog.getByLabel('End date')).toHaveValue('2099-01-06');
+  await expect(dialog.getByLabel('End time')).toHaveValue('00:30');
   await pick(dialog, 'Year', '2027');
   await expect(dialog.getByText('Future', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: /F1/ }).click();
@@ -126,6 +137,8 @@ test('event editor saves a draft, publishes, and shows the Future badge on the n
   expect(saved).toBeTruthy();
   const body = JSON.parse(saved.body);
   expect(body.published_at).toBeUndefined();
+  expect(body.starts_at).toBe(new Date('2099-01-05T23:30').toISOString());
+  expect(body.ends_at).toBe(new Date('2099-01-06T00:30').toISOString());
   expect(body.audience_cohorts).toEqual(['27F1']);
   expect(body.attendance_mode).toBe('meet');
   expect(body.entry_mode).toBe('register');
@@ -141,6 +154,7 @@ test('event editor saves an open session with no registration form', async ({ pa
   await page.getByRole('button', { name: 'New event' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name').fill('House hour');
+  await dialog.getByLabel('Start date').fill('2099-01-05');
   await pick(dialog, 'Registration', 'No form');
   await expect(
     dialog.getByText(
@@ -198,6 +212,7 @@ test('create form from an event opens the form editor with the event name', asyn
   await page.getByRole('button', { name: 'New event' }).click();
   const eventDialog = page.getByRole('dialog');
   await eventDialog.getByLabel('Name').fill('House meetup');
+  await eventDialog.getByLabel('Start date').fill('2099-01-05');
   await eventDialog.getByLabel('Description').fill('Tuesday gathering');
   await eventDialog.getByRole('button', { name: 'Create form' }).click();
   await callTo(calls, '/rest/v1/events', 'POST');

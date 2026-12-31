@@ -1,6 +1,7 @@
-<!-- Events in the organizer's scope. RCs own their region and Heads/Co-Heads their community; they and
-     Web Ops also draft house-wide events, which a Super Admin publishes (event_publish request). Super
-     Admins manage house, any region, and any community. Save keeps a draft; Publish sets published_at.
+<!-- Events in the organizer's scope. RCs own their region and Heads/Co-Heads their community, whose
+     events reach the whole house unless it is members-only (Girls). RCs, Web Ops and the Heads of a
+     members-only community also draft house-wide events, which a Super Admin publishes (event_publish
+     request). Super Admins manage house, any region, and any community. Save keeps a draft; Publish sets published_at.
      Published events are listed on the public Events page, except a members-only community's. Posters upload to Cloudinary. -->
 <template>
   <div>
@@ -218,9 +219,7 @@
             value-key="id"
             label-key="name"
           />
-          <small v-if="membersOnlyAudience(lookups, form.community_id)"
-            >{{ membersOnlyAudience(lookups, form.community_id) }} see it.</small
-          >
+          <small>{{ whoSees(form.community_id) }}</small>
         </label>
         <label v-else-if="isRc && !form.published_at" class="adm-field">
           <span>Scope</span>
@@ -237,24 +236,27 @@
           <small v-else>{{ lockedScope }}</small>
         </label>
         <p v-else-if="!isSuperAdmin && !form.panbs" class="adm-note wide">{{ lockedScope }}</p>
-        <label class="adm-field">
-          <span>Starts</span>
-          <input
-            v-model="form.starts"
-            class="adm-input"
-            type="datetime-local"
-            :required="!form.archive"
-          />
-        </label>
-        <label class="adm-field">
-          <span>Ends</span>
-          <input
-            v-model="form.ends"
-            class="adm-input"
-            type="datetime-local"
-            :required="!form.archive"
-          />
-        </label>
+        <div v-for="part in WHEN" :key="part.date" class="adm-field">
+          <span>{{ part.label }}</span>
+          <div class="when">
+            <input
+              v-model="form[part.date]"
+              class="adm-input"
+              type="date"
+              :aria-label="`${part.name} date`"
+              :required="!form.archive"
+              @change="part.date === 'startDate' && fixEnd()"
+            />
+            <input
+              v-model="form[part.time]"
+              class="adm-input"
+              type="time"
+              :aria-label="`${part.name} time`"
+              :required="!form.archive"
+              @change="part.time === 'startTime' && fixEnd()"
+            />
+          </div>
+        </div>
         <label
           v-if="isSuperAdmin && !form.panbs"
           class="adm-check wide"
@@ -865,6 +867,8 @@ const attend = reactive({
   mapping: { email: -1, duration: -1, first: -1, last: -1 },
 });
 
+const whoSees = (communityId) =>
+  `${membersOnlyAudience(props.lookups, communityId) ?? 'All Sundarbans members'} see it.`;
 const lockedScope = computed(() => {
   if (isWebOps.value) return 'Web Ops drafts house-wide events. A Super Admin publishes them.';
   if (isRc.value) {
@@ -873,10 +877,11 @@ const lockedScope = computed(() => {
   }
   const name = props.lookups.communities.find((c) => c.id === auth.dashboard?.community_id)?.name;
   const only = membersOnlyAudience(props.lookups, auth.dashboard?.community_id);
-  const reopen = form.value?.published_at
-    ? ' To open it to the whole house, unpublish it, then change its scope.'
-    : '';
-  return `This event belongs to the ${name || 'your'} community.${only ? ` ${only} see it.` : ''}${reopen}`;
+  const reopen =
+    only && form.value?.published_at
+      ? ' To open it to the whole house, unpublish it, then change its scope.'
+      : '';
+  return `This event belongs to the ${name || 'your'} community. ${whoSees(auth.dashboard?.community_id)}${reopen}`;
 });
 
 const myRegionName = computed(
@@ -898,10 +903,12 @@ const rcScopes = computed(() => [
   { value: 'house', label: 'House (all Sundarbans members)' },
   ...(canPanbs.value ? [PANBS_SCOPE] : []),
 ]);
-// Only the person who drafted an event may move it to the house (the database checks the creator).
+// Other communities' events already reach the whole house, so only a members-only community's Head
+// has a choice. Only the person who drafted an event may move it (the database checks both).
 const headPicksScope = computed(
   () =>
     isHead.value &&
+    !!membersOnlyAudience(props.lookups, auth.dashboard?.community_id) &&
     !form.value?.published_at &&
     (!form.value?.created_by || form.value.created_by === auth.profile?.id)
 );
@@ -942,7 +949,7 @@ const posterPreview = (url) => img.thumb(url) ?? url;
 const scopeOf = (e) => {
   if (e.panbs) return 'Every IITM BS student';
   if (e.community_id)
-    return `${props.lookups.communities.find((c) => c.id === e.community_id)?.name ?? ''} community${membersOnlyAudience(props.lookups, e.community_id) ? ' · members only' : ''}`;
+    return `${props.lookups.communities.find((c) => c.id === e.community_id)?.name ?? ''} community · ${membersOnlyAudience(props.lookups, e.community_id) ? 'members only' : 'all Sundarbans members'}`;
   if (e.region_id) return props.lookups.regions.find((r) => r.id === e.region_id)?.name ?? 'Region';
   return 'All Sundarbans members';
 };
@@ -970,7 +977,31 @@ const toLocal = (iso) => {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
-const fromLocal = (v) => (v ? new Date(v).toISOString() : null);
+const toIso = (date, time) => (date && time ? new Date(`${date}T${time}`).toISOString() : null);
+const WHEN = [
+  { label: 'Starts', name: 'Start', date: 'startDate', time: 'startTime' },
+  { label: 'Ends', name: 'End', date: 'endDate', time: 'endTime' },
+];
+// Picking the start sets the end's day too, and an end that is no longer after the start moves to
+// one hour later.
+let lastStartDate = '';
+function fixEnd() {
+  const f = form.value;
+  if (!f.endDate || f.endDate === lastStartDate) f.endDate = f.startDate;
+  lastStartDate = f.startDate;
+  if (!f.startTime) return;
+  const day = f.startDate || '2000-01-01';
+  const start = new Date(`${day}T${f.startTime}`);
+  if (f.endTime && new Date(`${f.endDate || day}T${f.endTime}`) > start) return;
+  const end = toLocal(start.getTime() + 36e5);
+  f.endTime = end.slice(11);
+  if (f.startDate) f.endDate = end.slice(0, 10);
+}
+// The database saves an event, even as a draft, only with its times.
+const hasTimes = () => {
+  const { starts_at, ends_at } = payload();
+  return form.value.archive || (!!starts_at && !!ends_at);
+};
 
 const previewRows = computed(() => {
   if (!preview.value) return [];
@@ -1039,17 +1070,18 @@ defineExpose({
 });
 
 async function edit(e) {
+  lastStartDate = toLocal(e?.starts_at).slice(0, 10);
   // Web Ops lists every event (deep links too) but edits only their own drafts.
   if (e && !canManageEvent(e)) return;
   formError.value = '';
   boundForm.value = null;
-  const start = new Date(Date.now() + 864e5);
-  start.setMinutes(0, 0, 0);
   if (e) {
     form.value = {
       ...e,
-      starts: toLocal(e.starts_at),
-      ends: toLocal(e.ends_at),
+      startDate: toLocal(e.starts_at).slice(0, 10),
+      startTime: toLocal(e.starts_at).slice(11),
+      endDate: toLocal(e.ends_at).slice(0, 10),
+      endTime: toLocal(e.ends_at).slice(11),
       description: e.description ?? '',
       audience_cohorts: e.audience_cohorts ?? [],
       attendance_mode: e.attendance_mode || 'meet',
@@ -1065,8 +1097,11 @@ async function edit(e) {
     form.value = {
       name: '',
       description: '',
-      starts: toLocal(start),
-      ends: toLocal(new Date(start.getTime() + 36e5)),
+      // Most events run 7 to 8 pm. The day is left for the person to pick, so it is never a guess.
+      startDate: '',
+      startTime: '19:00',
+      endDate: '',
+      endTime: '20:00',
       audience_cohorts: [],
       attendance_mode: 'meet',
       entry_mode: 'register',
@@ -1118,8 +1153,8 @@ function payload() {
   if (form.value.panbs) {
     return {
       ...form.value,
-      starts_at: fromLocal(form.value.starts),
-      ends_at: fromLocal(form.value.ends),
+      starts_at: toIso(form.value.startDate, form.value.startTime),
+      ends_at: toIso(form.value.endDate, form.value.endTime),
       scope: 'house',
       region_id: null,
       community_id: null,
@@ -1135,8 +1170,8 @@ function payload() {
   const communityId = scope.scope === 'community' ? scope.community_id : null;
   return {
     ...scope,
-    starts_at: fromLocal(form.value.starts),
-    ends_at: fromLocal(form.value.ends),
+    starts_at: toIso(form.value.startDate, form.value.startTime),
+    ends_at: toIso(form.value.endDate, form.value.endTime),
     region_id: scope.scope === 'region' ? scope.region_id : null,
     community_id: communityId,
     // Every event is public except a members-only community's (the database rejects those). An
@@ -1216,10 +1251,6 @@ async function confirmPublish() {
 }
 
 async function save(mode) {
-  if (mode === 'publish' && !form.value.archive && !(form.value.starts && form.value.ends)) {
-    formError.value = 'Set when the event starts and ends before publishing.';
-    return;
-  }
   const meet = (form.value.gmail_link || '').trim();
   if (
     form.value.entry_mode === 'open' &&
@@ -1249,6 +1280,10 @@ async function save(mode) {
     }))
   )
     return;
+  if (!hasTimes()) {
+    formError.value = 'Pick the event date and time first.';
+    return;
+  }
   if (mode === 'publish' && !(await confirmPublish())) return;
   busy.value = true;
   formError.value = '';
@@ -1295,6 +1330,10 @@ async function openFormEditor() {
     nameInput.value?.focus();
     return;
   }
+  if (!hasTimes()) {
+    formError.value = 'Pick the event date and time first.';
+    return;
+  }
   busy.value = true;
   formError.value = '';
   try {
@@ -1319,15 +1358,17 @@ const nameInput = ref(null);
 const posterStatus = computed(() => {
   if (posterBusy.value) return `Uploading ${posterName.value}…`;
   if (!form.value?.name) return 'Add the event name first, then choose a file.';
+  if (!hasTimes()) return 'Pick the event date first, then choose a file.';
   if (form.value?.image_url) return posterName.value || 'Poster saved';
   return 'No file chosen';
 });
-// Without a name the poster cannot be saved yet: send the cursor to the name instead of
-// opening a file dialog that would then do nothing.
+// Without a name and date the poster cannot be saved yet: ask for them instead of opening a file
+// dialog that would then do nothing.
 function needName(ev) {
-  if (form.value?.name) return;
+  if (form.value?.name && hasTimes()) return;
   ev.preventDefault();
-  nameInput.value?.focus();
+  if (!form.value?.name) nameInput.value?.focus();
+  else formError.value = 'Pick the event date and time first.';
 }
 async function onPoster(ev) {
   const file = ev.target.files?.[0];
@@ -1344,6 +1385,10 @@ function onPosterDrop(ev) {
 }
 async function sendPoster(file) {
   if (!file || !form.value) return;
+  if (!hasTimes()) {
+    formError.value = 'Pick the event date and time first.';
+    return;
+  }
   if (!POSTER_TYPES.includes(file.type)) {
     formError.value = 'Use a JPG, PNG or WebP image.';
     return;
@@ -1621,6 +1666,11 @@ async function release() {
 </script>
 
 <style scoped>
+.when {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 8px;
+}
 .certs-h {
   margin: 10px 0 -4px;
   padding-top: 14px;

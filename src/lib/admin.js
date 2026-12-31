@@ -618,7 +618,7 @@ export async function listEvents({ view = 'upcoming' } = {}) {
   });
 }
 
-// An RC's, Head's, Co-Head's or Web Ops member's own unpublished house-wide draft; once a Super Admin publishes it,
+// An RC's, Web Ops member's or (members-only community) Head's own unpublished house-wide draft; once a Super Admin publishes it,
 // only they manage it.
 export const isMyHouseDraft = (event) =>
   (isRc.value || isHead.value || isWebOps.value) &&

@@ -1,6 +1,7 @@
--- Heads and Co-Heads can draft house-wide events (owner, 2026-12-31).
--- A community could only make events for itself, so opening one to the whole house meant a second
--- copy that a Super Admin edited by hand. A Head or Co-Head now gets the RC path: draft a house-wide
+-- The Head and Co-Heads of a members-only community can draft house-wide events (owner, 2026-12-31).
+-- Other communities' events already reach the whole house. A members-only community (Girls) could
+-- only make events for its own members, so opening one to everyone meant a second copy that a Super
+-- Admin edited by hand. Its Head or Co-Head now gets the RC path: draft a house-wide
 -- event (or move their own unpublished community event to the house) and ask a Super Admin to publish
 -- it with the existing event_publish request. Nothing house-wide goes live without that approval.
 --
@@ -19,5 +20,6 @@ as $$
      and p_created_by = (select auth.uid())
      and ((select private.my_rc_region()) is not null
           or (select private.is_web_ops())
-          or cardinality((select private.my_community_ids())) > 0);
+          or exists (select 1 from public.communities c
+                      where c.members_only and c.id = any (private.my_community_ids())));
 $$;

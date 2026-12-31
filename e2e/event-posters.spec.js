@@ -16,6 +16,7 @@ test('an RC asks a Super Admin to publish a house-wide event', async ({ page }) 
   await page.goto('/#/admin?tab=events');
   await page.getByRole('button', { name: 'New event' }).click();
   await page.getByLabel('Name', { exact: true }).fill('House fest');
+  await page.getByLabel('Start date').fill('2099-01-05');
   await pick(page, 'Scope', 'House (all Sundarbans members)');
   await expect(page.getByText('A Super Admin approves house-wide events.')).toBeVisible();
   await pick(page, 'Registration', 'No form');
@@ -39,7 +40,7 @@ test('an RC asks a Super Admin to publish a house-wide event', async ({ page }) 
   expect(asked.p_event_id).toBe(EVENT_ID);
 });
 
-test('a Head sends a community draft to the whole house and is told about a second copy', async ({
+test('a members-only Head sends a community draft to the whole house and is told about a second copy', async ({
   page,
 }) => {
   const draft = {
@@ -69,6 +70,12 @@ test('a Head sends a community draft to the whole house and is told about a seco
     as: 'head',
     data: { events: [draft, twin], request_event_publish: 'r1' },
   });
+  await page.route('**/rest/v1/communities**', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      json: [{ id: 2, code: 'girls', name: 'Girls', members_only: true }],
+    })
+  );
   await page.goto('/#/admin?tab=events');
   await page.getByRole('button', { name: 'Drafts' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
@@ -79,7 +86,7 @@ test('a Head sends a community draft to the whole house and is told about a seco
   const confirm = page.getByRole('dialog', { name: 'There is another event on this day' });
   await expect(confirm).toContainText('For: All Sundarbans members');
   await expect(confirm).toContainText('Year-end soirée');
-  await expect(confirm).toContainText('Technical community, published');
+  await expect(confirm).toContainText('Girls community · members only, published');
   // Cancelling sends nothing.
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toHaveCount(0);
@@ -94,6 +101,32 @@ test('a Head sends a community draft to the whole house and is told about a seco
   // The day looked up is the event's day in India.
   const lookup = calls.find((c) => c.url.includes('starts_at=gte'));
   expect(decodeURIComponent(lookup.url)).toContain('starts_at=gte.2099-12-30T18:30:00.000Z');
+});
+
+test('an open community Head publishes directly, for the whole house', async ({ page }) => {
+  const calls = await mockSupabase(page, { as: 'head', data: { events: [] } });
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'New event' }).click();
+  const editor = page.getByRole('dialog', { name: 'New event' });
+  await expect(
+    editor.getByText(
+      'This event belongs to the Technical community. All Sundarbans members see it.'
+    )
+  ).toBeVisible();
+  await expect(editor.getByRole('combobox', { name: 'Scope' })).toHaveCount(0);
+  await editor.getByLabel('Name', { exact: true }).fill('Tech night');
+  await pick(editor, 'Registration', 'No form');
+  await editor.getByLabel("Members' meeting link").fill('https://meet.google.com/abc-defg-hij');
+  await editor.getByRole('button', { name: 'Publish' }).click();
+  await expect(editor.getByText('Pick the event date and time first.')).toBeVisible();
+  await editor.getByLabel('Start date').fill('2099-01-05');
+  await editor.getByRole('button', { name: 'Publish' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Publish this event?' });
+  await expect(confirm).toContainText('5 Jan, 7:00 pm to 8:00 pm');
+  await confirm.getByRole('button', { name: 'Publish', exact: true }).click();
+  const saved = JSON.parse((await callTo(calls, '/rest/v1/events', 'POST')).body);
+  expect(saved).toMatchObject({ community_id: 2, is_public: true });
+  expect(saved.published_at).toBeTruthy();
 });
 
 test('a poster uploads to Cloudinary through a signed request', async ({ page }) => {
@@ -192,6 +225,8 @@ test('a poster on a new event saves the draft first, then uploads', async ({ pag
   await expect(page.getByText('Adding one saves this event as a draft.')).toBeVisible();
   await expect(page.getByText('Certificates (optional)')).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Fresh event');
+  await expect(page.getByText('Pick the event date first, then choose a file.')).toBeVisible();
+  await page.getByLabel('Start date').fill('2099-01-05');
   await page.getByLabel('Upload poster').setInputFiles({
     name: 'p.png',
     mimeType: 'image/png',
