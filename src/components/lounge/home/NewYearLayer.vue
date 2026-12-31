@@ -3,8 +3,8 @@
   opens. From 8 PM on 31 December a tap opens it in advance and it closes again. At midnight, or
   on a member's first visit in the new year, it opens by itself, once; after that a tap on the
   empty box plays it again. Loaded only in the New Year window (festival.js newYearOn).
-  With `from` it is a gift someone shared (GiftRiver.vue): it waits for a tap, and the sky signs
-  it with the sender's name instead of greeting the member by theirs.
+  With `from` it is a gift someone shared (GiftRiver.vue): it waits for a tap or for midnight, and
+  the sky signs it with the sender's name instead of greeting the member by theirs.
 
   One clock runs everything (motion.js time, so a hidden tab pauses it): newyear/skywriter.js
   holds the beats and draws the light; this file moves the view, the dark and the lanterns:
@@ -189,7 +189,7 @@ const target = computed(() => {
 const shareAt = computed(() => {
   const { x, w, bottom } = spot.value;
   return props.phone
-    ? { left: `${x + w / 2 + 22}px`, top: `${bottom - 6}px` }
+    ? { left: `${x + w / 2 + 22}px`, top: `${bottom - 11}px` }
     : { left: `${x - w * 0.95}px`, top: `${bottom + 52}px` };
 });
 const hole = computed(() => ({
@@ -222,17 +222,28 @@ let early = false;
 let tick = 0;
 /* The new year has not come yet on this page: when it does, the gift opens by itself. */
 let due = untilOpen() > 0;
+/* 8 PM or midnight may have passed while the member was on another page of the Lounge. */
+if (!props.from && ['wait', 'peek'].includes(phase.value)) phase.value = resting();
+/* Too close to midnight to open it in advance: the greeting would run into the new year. */
+const LAST_MS = 20e3;
+const almost = () => left.value > 0 && left.value < LAST_MS;
 function retag() {
   clearTimeout(tick);
   if (dead) return;
   left.value = untilOpen();
-  if (due && !left.value && !show.value && !starting) strike();
+  if (due && !left.value && !starting) {
+    if (!show.value) strike();
+    else if (eve) leave(); /* the new year does not wait for the greeting in advance */
+  }
+  /* 8 PM comes while the page is open. */
+  if (phase.value === 'wait') phase.value = resting();
   tag.value = show.value ? null : words();
   /* On each second of the last day, for the countdown. */
   if (left.value) tick = setTimeout(retag, lastDay() ? (left.value % 1000) + 5 : 15e3);
 }
 function words() {
   const days = daysLeft();
+  if (early && almost()) return { big: 'Almost!', small: 'Seconds to go' };
   if (phase.value === 'wait') {
     if (early) return { big: 'Not yet!', small: lastDay() ? 'From 8 PM' : `${days} days to go` };
     return { big: first.value, small: lastDay() ? 'opens at 8 PM' : `open in ${year}` };
@@ -262,7 +273,8 @@ const label = computed(() => {
 });
 
 function tap() {
-  if (phase.value === 'wait') {
+  left.value = untilOpen();
+  if (phase.value === 'wait' || almost()) {
     shakes.value++;
     early = true;
     retag();
@@ -333,6 +345,8 @@ async function nightfall() {
     if (theme.value !== 'dark') await wait(300);
   }
   giveBack();
+  /* Left while night was falling: the day comes straight back. */
+  if (dead) return void (theme.value = 'light');
   if (theme.value === 'dark') borrowed = giveBack;
   await wait(500);
 }
@@ -352,7 +366,13 @@ async function start(byTap) {
   replay = phase.value === 'open';
   cancelAuto();
   /* A sound may only begin in the tap itself. */
-  sound = byTap && !reduced() ? openSound(0.85) : null;
+  try {
+    sound = byTap && !reduced() ? openSound(0.85) : null;
+    /* An iPhone lets it play only if it wakes now, before the wait for nightfall. */
+    sound?.now(12);
+  } catch (err) {
+    console.error(err); /* the show goes on without it */
+  }
   measure();
   if (!reduced()) await nightfall();
   if (dead) return sound?.stop();
@@ -533,15 +553,19 @@ onBeforeUnmount(() => {
   engine?.destroy();
   look(0);
   set('');
-  /* Left in the middle: greeted already or not, it is as it would be on a new visit. */
-  if (!props.from && !replay) phase.value = resting();
+  /* Left in the middle. In advance: closed until midnight. The first time, before the greeting is
+     written: not greeted yet, so it is a closed gift again. */
+  if (show.value && !props.from) {
+    if (eve) phase.value = resting();
+    else if (t < BEATS.done && !still.value && !leaving) phase.value = replay ? 'open' : 'ready';
+  }
   if (borrowed && theme.value === 'dark') {
     setTheme('light');
     borrowed();
   }
 });
 
-defineExpose({ open: () => start(true) });
+defineExpose({ open: tap });
 </script>
 
 <style scoped>

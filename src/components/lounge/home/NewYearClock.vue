@@ -44,12 +44,12 @@ const flags = computed(() => {
     { n: two(Math.floor(s / 3600)), unit: 'hours' },
     { n: two(Math.floor(s / 60) % 60), unit: 'min' },
     { n: two(s % 60), unit: 'sec' },
-    { n: String(year), unit: 'is next' },
+    { n: String(year), unit: 'in India' },
   ];
 });
 const spoken = computed(() => {
   const min = Math.ceil(left.value / 6e4);
-  return `${Math.floor(min / 60)} hours ${min % 60} minutes to ${year}`;
+  return `${Math.floor(min / 60)} hours ${min % 60} minutes to ${year} in India`;
 });
 
 /* The year, for as long as the gift takes to go off. */
@@ -188,6 +188,10 @@ const big = computed(() => {
   -webkit-text-stroke: 3px #fff3d6;
   paint-order: stroke fill;
   animation: nc-beat 1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+/* In front of the lantern or kite. */
+.nc-host:has(.nc-big) {
+  z-index: 3;
 }
 .nc-big.year {
   font-size: min(calc(var(--hz) * 0.72), 36vw);

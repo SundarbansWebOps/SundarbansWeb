@@ -1,4 +1,4 @@
-import { cleanSender, giftWish } from './src/lib/gift-link.js';
+import { GIFT_ABOUT, giftWish } from './src/lib/gift-link.js';
 
 // Launch gate. Runs on Vercel only. Until LAUNCH_AT the production deployment answers every page
 // with the maintenance page, which runs the countdown and the launch film; from LAUNCH_AT on, the
@@ -21,7 +21,7 @@ export default async function middleware(request) {
     );
   }
 
-  if (pathname === '/gift') return giftPage(request);
+  if (/^\/gift\/?$/.test(pathname)) return giftPage(request);
 
   if (process.env.VERCEL_ENV !== 'production' || Date.now() >= LAUNCH_AT) return;
   if (
@@ -51,8 +51,8 @@ async function giftPage(request) {
   if (!page.ok) return Response.redirect(new URL(`/#/gift${url.search}`, url), 302);
 
   const meta = {
-    'og:title': giftWish(cleanSender(url.searchParams.get('from'))),
-    'og:description': 'There is a gift for you on the river. Tap to open it.',
+    'og:title': giftWish(url.searchParams.get('from')),
+    'og:description': GIFT_ABOUT,
     'og:image': `${url.origin}/gift-preview.jpg`,
     'twitter:image': `${url.origin}/gift-preview.jpg`,
   };
@@ -62,8 +62,11 @@ async function giftPage(request) {
       new RegExp(`(<meta\\s+(?:property|name)="${name}"\\s+content=")[^"]*`),
       (_, start) => start + escapeHtml(content)
     );
-  // Night from the first paint, until the app draws the river.
-  html = html.replace('</head>', '<style>body:has(#app:empty){background:#110c0a}</style></head>');
+  // Night from the first paint until the app draws the river (data-gift: src/router/index.js).
+  html = html.replace(
+    '</head>',
+    '<style>body:has(#app:empty),[data-gift] body{background:#110c0a}</style></head>'
+  );
 
   const headers = new Headers(page.headers);
   for (const name of ['content-encoding', 'content-length', 'etag', 'last-modified'])

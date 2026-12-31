@@ -1,8 +1,8 @@
 <!--
   The page a shared New Year gift opens on, for anyone, signed in or not (/gift?from=Riya+Sen):
   the Lounge's river at night, with the sender's name on the lantern and their gift on the boat.
-  A tap opens it; the sky writes the greeting, signed "from Riya". Then: play it again, or send
-  one of your own from the Lounge. The scene and the show are Home's (LoungeHome.vue).
+  A tap opens it; the sky writes the greeting, signed "from Riya". Then: play it again, or
+  send one on with your own name. The scene and the show are Home's (LoungeHome.vue).
 -->
 <template>
   <main id="main-content" class="home gr" :class="{ phone }" :style="geoVars" tabindex="-1">
@@ -28,25 +28,34 @@
       </div>
 
       <div class="gr-foot" :class="{ after }">
+        <p class="gr-house">
+          <img :src="CREST" alt="" width="30" height="30" />
+          Sundarbans House, IIT Madras BS
+        </p>
         <template v-if="!after">
           <h1>{{ from }} sent you a New Year gift</h1>
           <button type="button" class="gp-btn is-big" @click="layer.open()">Open your gift</button>
         </template>
         <template v-else>
           <h1>{{ wish }}</h1>
-          <p>Sundarbans student? A gift with your own name is waiting in the Lounge.</p>
-          <div class="gr-acts">
-            <RouterLink class="gp-btn is-big" to="/lounge">Open mine</RouterLink>
-            <RouterLink class="gp-btn is-ghost is-big" to="/">Visit Sundarbans House</RouterLink>
-          </div>
+          <button type="button" class="gp-btn is-big" @click="sharing = true">
+            Send one to a friend
+          </button>
+          <p>
+            In Sundarbans House at IIT Madras BS?
+            <RouterLink class="gp-link" to="/lounge">Sign in to open your own gift</RouterLink>
+            or <RouterLink class="gp-link" to="/">visit our site</RouterLink>.
+          </p>
         </template>
       </div>
+      <NewYearShare v-if="sharing" @close="sharing = false" />
     </section>
   </main>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import CREST from '../../../assets/crest.webp';
 import { giftWish } from '../../../lib/gift-link.js';
 import HomeWorld from './HomeWorld.vue';
 import Mangrove from './Mangrove.vue';
@@ -55,6 +64,7 @@ import NewYearClock from './NewYearClock.vue';
 import NewYearGift from './NewYearGift.vue';
 import NewYearLayer from './NewYearLayer.vue';
 import NewYearNight from './NewYearNight.vue';
+import NewYearShare from './NewYearShare.vue';
 import RiverBoat from './RiverBoat.vue';
 import { useHeroGeo } from './geo.js';
 import { onScreen, vLoop } from './motion.js';
@@ -72,6 +82,7 @@ const heroOn = () => onScreen(heroEl.value);
 phase.value = 'ready';
 onBeforeUnmount(() => (phase.value = resting()));
 
+const sharing = ref(false);
 const after = ref(false);
 watch(playing, (on) => !on && (after.value = true));
 const wish = computed(() => giftWish(props.from, giftNow()));
@@ -100,6 +111,16 @@ const wish = computed(() => giftWish(props.from, giftNow()));
   width: min(520px, 34%);
   color: var(--h-on-water);
 }
+.gr-foot .gr-house {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.gr-house img {
+  border-radius: 50%;
+}
 .gr-foot h1 {
   margin: 0;
   overflow-wrap: anywhere;
@@ -117,11 +138,6 @@ const wish = computed(() => giftWish(props.from, giftNow()));
   text-wrap: balance;
   color: var(--h-on-water-2);
 }
-.gr-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 @media (max-width: 760px) {
   .gr-foot {
     left: 16px;
@@ -136,9 +152,6 @@ const wish = computed(() => giftWish(props.from, giftNow()));
   .gr-foot h1 {
     font-size: 27px;
     line-height: 1.12;
-  }
-  .gr-acts {
-    justify-content: center;
   }
 }
 </style>

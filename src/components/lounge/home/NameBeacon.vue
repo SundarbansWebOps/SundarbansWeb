@@ -108,7 +108,7 @@
     </button>
     <p v-if="tagOpen" class="nb-tag" role="status">
       <span>{{ fullName }}</span>
-      <button type="button" @click="emit('name')">Edit</button>
+      <button v-if="cta" type="button" @click="emit('name')">Edit</button>
     </p>
   </div>
 </template>

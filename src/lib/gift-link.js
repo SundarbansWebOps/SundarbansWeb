@@ -28,6 +28,10 @@ export function cleanSender(raw) {
   return /\p{L}/u.test(short) ? short : 'A friend';
 }
 
+/* What the link is, for someone who has never heard of us: a bare "open your gift" reads as spam. */
+export const GIFT_ABOUT =
+  'An animated New Year greeting from Sundarbans House, IIT Madras BS. No sign-in needed.';
+
 export function giftLink(origin, name) {
   return `${origin}/gift?${new URLSearchParams({ from: cleanSender(name) })}`;
 }

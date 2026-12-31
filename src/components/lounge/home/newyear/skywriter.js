@@ -72,12 +72,13 @@ export function compose(scene) {
     const x0 = hw / 2 - ((l.ink.left + l.ink.right) / 2) * size;
     const base = y0 + l.base * k;
     const place = (s) => s.map(([x, v]) => [x0 + x * size, base + v * size]);
-    const traced = !canWrite(l.text);
-    /* A line of several words is written by as many sparks at once. */
+    /* The greeting's words are written by as many sparks at once; the name ("from Riya", "K. R.
+       Arjun") by one, start to end. */
+    const whole = l.own || !canWrite(l.text);
     const words = [];
     let at = 0;
-    for (const word of traced ? [l.text] : l.text.split(' ')) {
-      const n = traced ? l.ink.strokes.length : writeText(word).strokes.length;
+    for (const word of whole ? [l.text] : l.text.split(' ')) {
+      const n = whole ? l.ink.strokes.length : writeText(word).strokes.length;
       words.push({
         strokes: l.ink.strokes.slice(at, at + n).map(place),
         own: l.own,

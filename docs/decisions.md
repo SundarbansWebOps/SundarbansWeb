@@ -289,3 +289,7 @@ records remain separate from the fixed login accounts. See `docs/specs/003-backe
 
 ## 2026-11-19 — Lounge winter season is automatic, Lounge-only and CSS-only
 **Why:** Usable first: transform-only CSS snow that obeys the existing motion pauses and reduced-motion/lite costs little on modest laptops; rejected canvas/particle libraries (extra JS and GPU cost) and a member toggle (more UI for a seasonal touch). Public site deferred.
+
+## 2026-12-31 — A shared New Year gift opens on a public page, and the link carries the name
+**Chosen:** `/gift?from=Riya+Sen` opens for anyone, with no sign-in, on the Lounge's river without its session. Whoever opens it can send one on with their own name. `middleware.js` writes the name into the link preview.
+**Why:** A sign-in wall would stop the greeting at the roster. Three independent reviews agreed, and all asked for the pass-it-on step. Nothing is stored, so there is no table, no moderation and nothing to clean up. The accepted cost: anyone can edit a link to another name, so `src/lib/gift-link.js` lets through only what a name is made of.

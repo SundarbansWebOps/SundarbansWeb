@@ -1,19 +1,41 @@
-<!-- Sends the New Year gift on: what the friend will see, signed with the member's name, and the
-     ways to send it. The link opens for anyone, no sign-in (GiftRiver.vue). -->
+<!-- Sends the New Year gift on: what the friend will see, signed with the sender's name, and the
+     ways to send it. The link opens for anyone, no sign-in (GiftRiver.vue). Without a `name` (someone
+     passing on a gift they were sent, or a member who has not set one) it asks for one. -->
 <template>
   <LoungeDialog labelledby="nys-h" @close="emit('close')">
     <h2 id="nys-h" class="nys-h">Send a New Year gift</h2>
     <p class="nys-sub">Anyone can open it. They don’t need an account.</p>
 
+    <label v-if="!name" class="nys-name">
+      Your name
+      <input
+        ref="nameEl"
+        v-model="typed"
+        type="text"
+        autocomplete="given-name"
+        maxlength="40"
+        :aria-invalid="missing || undefined"
+        :aria-describedby="missing ? 'nys-missing' : undefined"
+        @input="missing = false"
+      />
+      <span v-if="missing" id="nys-missing" role="alert">Add your name so they know it’s you.</span>
+    </label>
+
     <figure class="nys-card">
       <img src="/gift-preview.jpg" alt="" width="1200" height="630" />
       <figcaption>
         <b>{{ wish }}</b>
-        <span>There is a gift for you on the river. Tap to open it.</span>
+        <span>{{ GIFT_ABOUT }}</span>
       </figcaption>
     </figure>
 
-    <a class="gp-btn is-big is-block" :href="whatsapp" target="_blank" rel="noopener">
+    <a
+      class="gp-btn is-big is-block"
+      :href="whatsapp"
+      target="_blank"
+      rel="noopener"
+      @click="signed() || $event.preventDefault()"
+    >
       Send on WhatsApp
     </a>
     <div class="nys-more">
@@ -39,28 +61,39 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { giftLink, giftWish } from '../../../lib/gift-link.js';
+import { GIFT_ABOUT, giftLink, giftWish } from '../../../lib/gift-link.js';
 import LoungeDialog from '../LoungeDialog.vue';
 import { giftNow } from './newyear/moment.js';
 
 const props = defineProps({ name: { type: String, default: '' } });
 const emit = defineEmits(['close']);
 
+const typed = ref('');
+const nameEl = ref(null);
+const missing = ref(false);
+const from = computed(() => props.name || typed.value);
+function signed() {
+  missing.value = !/\p{L}/u.test(from.value);
+  if (missing.value) nameEl.value?.focus();
+  return !missing.value;
+}
+
 /* Follows the countdown: a sheet left open over midnight stops saying "in advance". */
-const wish = computed(() => giftWish(props.name, giftNow()));
-const link = giftLink(location.origin, props.name);
-const text = computed(() => `${wish.value}! 🎁 Open your gift:`);
+const wish = computed(() => giftWish(from.value, giftNow()));
+const link = computed(() => giftLink(location.origin, from.value));
+const text = computed(() => `${wish.value}! Tap to see it:`);
 const whatsapp = computed(
-  () => `https://wa.me/?text=${encodeURIComponent(`${text.value}\n${link}`)}`
+  () => `https://wa.me/?text=${encodeURIComponent(`${text.value}\n${link.value}`)}`
 );
 
 const copied = ref(false);
 const failed = ref(false);
 let timer = 0;
 async function copy() {
+  if (!signed()) return;
   clearTimeout(timer);
   try {
-    await navigator.clipboard.writeText(link);
+    await navigator.clipboard.writeText(link.value);
     copied.value = true;
     timer = setTimeout(() => (copied.value = false), 1800);
   } catch {
@@ -70,7 +103,8 @@ async function copy() {
 onBeforeUnmount(() => clearTimeout(timer));
 
 const canShare = !!navigator.share;
-const share = () => navigator.share({ text: text.value, url: link }).catch(() => {});
+const share = () =>
+  signed() && navigator.share({ text: text.value, url: link.value }).catch(() => {});
 </script>
 
 <style scoped>
@@ -87,6 +121,29 @@ const share = () => navigator.share({ text: text.value, url: link }).catch(() =>
   margin: 6px 0 16px;
   font-size: 14.5px;
   color: var(--t-2);
+}
+.nys-name {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--t-1);
+}
+.nys-name span {
+  font-weight: 600;
+  color: var(--live);
+}
+.nys-name input {
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 12px;
+  border: var(--kw) solid var(--keyline);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--t-1);
+  font: inherit;
+  font-size: 16px;
 }
 .nys-card {
   margin: 0 0 18px;

@@ -16,6 +16,7 @@ import '../components/lounge/motion.css';
 import '../components/lounge/lounge.css';
 import '../components/lounge/tokens.css';
 import '../components/lounge/cards.css';
+import '../components/lounge/panels.css';
 
 const route = useRoute();
 const from = computed(() => cleanSender([route.query.from].flat()[0]));
@@ -24,6 +25,7 @@ const from = computed(() => cleanSender([route.query.from].flat()[0]));
 const own = theme.value;
 theme.value = 'dark';
 document.documentElement.classList.add('lounge-active');
+delete document.documentElement.dataset.gift;
 activate();
 activateMotion();
 
