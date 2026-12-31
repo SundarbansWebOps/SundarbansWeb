@@ -5,8 +5,10 @@
 import { motionTimeout, onMotionChange } from '../motion.js';
 import { sequence } from './sky.js';
 import { BEATS as B } from './skywriter.js';
+import { midnight } from './midnight.js';
 import { river, timbres } from './timbres.js';
 
+const TUNE = { newYear: 'new', advance: 'auld' };
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 /* "Auld Lang Syne" (traditional), [beat, note], in D. The first half is written with the words
@@ -48,7 +50,7 @@ const FALL_FROM = B.fall - 2.4;
 
 /* The instruments, on any audio context (a live one, or an offline one to render to a file). */
 export function orchestra(c) {
-  const rand = sequence(7);
+  let rand = sequence(7);
   const sounds = timbres();
   const out = c.createGain();
   const floor = c.createBiquadFilter();
@@ -235,6 +237,95 @@ export function orchestra(c) {
       tine(time, m, v * touch * (0.94 + 0.12 * rand()), (m - 76) * 0.022, again);
     });
 
+  function mallet(at, midi, v, pan) {
+    strike(at, sounds.santoor, hz(midi) / 440, voice(at, v, pan, 0.44));
+  }
+
+  /* A bamboo flute. The tongue and the rush of air lead the pitch. Let the
+     vibrato develop only on held notes, then ease the breath off the end. */
+  function flute(at, midi, dur, v) {
+    const pitch = hz(midi);
+    const attack = Math.min(0.055, dur * 0.26);
+    const g = voice(at, v, -0.07, 0.36, attack);
+    g.gain.linearRampToValueAtTime(v * 0.83, at + dur * 0.42);
+    g.gain.linearRampToValueAtTime(v * 0.94, at + dur * 0.72);
+    const release = Math.min(0.2, dur * 0.22);
+    g.gain.setTargetAtTime(0, at + dur - release, release / 3);
+    const osc = c.createOscillator();
+    osc.setPeriodicWave(fluteWave);
+    osc.frequency.value = pitch;
+    const speed = 4.7 + rand() * 0.6;
+    const bend = Float32Array.from({ length: Math.ceil((dur + 0.2) * 80) }, (_, i) => {
+      const s = i / 80;
+      return -16 * Math.exp(-s * 48) + Math.min(10, s * 22) * Math.sin(s * 2 * Math.PI * speed);
+    });
+    osc.detune.setValueCurveAtTime(bend, at, dur + 0.2);
+    osc.connect(g);
+    osc.start(at);
+    osc.stop(at + dur + 0.2);
+    air(at, dur * 0.9, pitch * 3.2, v * 0.21, -0.07, 0.018, 0.14);
+  }
+  const fluteWave = c.createPeriodicWave(
+    new Float32Array(7),
+    Float32Array.of(0, 1, 0.23, 0.115, 0.05, 0.024, 0.012)
+  );
+
+  function auld(t, eve) {
+    const w = (B.done - B.write) / 13;
+    play(WRITTEN, t + B.write, (b) => b * w, 0.12);
+    [
+      [1, [50, 57, 62, 66]],
+      [5, [45, 57, 61, 67]],
+      [9, [50, 57, 62, 66]],
+    ].forEach(([b, notes]) => chord(t + B.write + b * w, notes, 0.02, 0.18, 2.6 * w, 0.8));
+    /* The name is there. */
+    chord(t + B.done, [43, 50, 59, 62, 67], eve ? 0.021 : 0.031, 0.1, 0.9, 1.6);
+    [79, 86].forEach((m, i) => tine(t + B.done + 0.03 * (i + 1), m, 0.06, i ? 0.3 : -0.3));
+    fireworks(t, eve);
+
+    /* The letters fall as snow; the tune slows as it comes down. */
+    const from = FALL_FROM;
+    const span = B.relight - from;
+    const slow = (b) => span * (0.86 * (b / 13) + 0.14 * (b / 13) ** 3);
+    play(FALLING, t + from, slow, 0.105);
+    [
+      [1, [50, 57, 62, 66]],
+      [5, [45, 57, 61, 67]],
+      [9, [47, 54, 62, 66]],
+      [11, [45, 57, 61, 64]],
+    ].forEach(([b, notes]) => chord(t + from + slow(b), notes, 0.017, 0.2, 0.8, 0.9));
+    /* Home: the lanterns light, one after another. */
+    chord(t + B.relight, [38, 50, 57, 62, 66, 69], eve ? 0.023 : 0.028, 0.25, 1.1, 2);
+    [86, 81, 90, 86, 93].forEach((m, i) =>
+      tine(t + B.relight + 0.28 + i * 0.23, m, 0.045 - i * 0.005, -0.6 + i * 0.3)
+    );
+  }
+
+  function fireworks(t, eve) {
+    boom(t + B.done + 0.09, 0.13, 0, true);
+    /* The fireworks round the words, off to the sides and far over the village. */
+    [
+      [0.25, 0.17, -0.7],
+      [0.45, 0.1, -0.5],
+      [0.7, 0.18, 0.7],
+      [0.95, 0.09, 0.5],
+      [1.35, 0.08, -0.8],
+      [1.55, 0.15, -0.7],
+      [1.8, 0.08, 0.2],
+      [2.1, 0.16, 0.7],
+      [2.35, 0.08, 0.8],
+      [2.75, 0.08, -0.3],
+      [2.8, 0.14, -0.7],
+    ].forEach(([d, v, pan]) => {
+      /* In advance only the far, quiet ones go up (skywriter.js). */
+      if (eve && v > 0.12) return;
+      /* The tune is coming back: the later ones leave it room. */
+      const late = d > 1.5;
+      boom(t + B.done + d + 0.09, late ? v * 0.69 : v * 1.15, pan, v < 0.12);
+      if (v > 0.12 && !late) crackle(t + B.done + d + 0.5, 0.74, v * 0.39, pan);
+    });
+  }
+
   return {
     out,
     boom,
@@ -244,7 +335,7 @@ export function orchestra(c) {
     tine,
     chord,
     /* The whole greeting, from the moment the gift starts to open. */
-    greeting(t, eve = false) {
+    greeting(t, eve = false, tune = eve ? TUNE.advance : TUNE.newYear) {
       night(t);
       /* Something inside knocks to be let out, faster and faster. */
       [0.1, 0.38, 0.6, 0.77, 0.9, 1, 1.09, 1.17].forEach((d, i) => {
@@ -261,57 +352,17 @@ export function orchestra(c) {
       boom(t + B.burst, 0.32);
       crackle(t + B.burst + 0.12, 0.7, 0.11);
 
-      /* The sparks write; the tune is written with them, and a chord changes with each bar. */
+      /* The sparks write, and the tune is written with them. */
       burn(t + B.write - 0.2, B.done - B.write, 0.24, 0, 0.36);
-      const w = (B.done - B.write) / 13;
-      play(WRITTEN, t + B.write, (b) => b * w, 0.12);
-      [
-        [1, [50, 57, 62, 66]],
-        [5, [45, 57, 61, 67]],
-        [9, [50, 57, 62, 66]],
-      ].forEach(([b, notes]) => chord(t + B.write + b * w, notes, 0.02, 0.18, 2.6 * w, 0.8));
-      /* The name is there. */
-      chord(t + B.done, [43, 50, 59, 62, 67], eve ? 0.021 : 0.031, 0.1, 0.9, 1.6);
-      [79, 86].forEach((m, i) => tine(t + B.done + 0.03 * (i + 1), m, 0.06, i ? 0.3 : -0.3));
-      boom(t + B.done + 0.09, 0.13, 0, true);
-      /* The fireworks round the words, off to the sides and far over the village. */
-      [
-        [0.25, 0.17, -0.7],
-        [0.45, 0.1, -0.5],
-        [0.7, 0.18, 0.7],
-        [0.95, 0.09, 0.5],
-        [1.35, 0.08, -0.8],
-        [1.55, 0.15, -0.7],
-        [1.8, 0.08, 0.2],
-        [2.1, 0.16, 0.7],
-        [2.35, 0.08, 0.8],
-        [2.75, 0.08, -0.3],
-        [2.8, 0.14, -0.7],
-      ].forEach(([d, v, pan]) => {
-        /* In advance only the far, quiet ones go up (skywriter.js). */
-        if (eve && v > 0.12) return;
-        /* The tune is coming back: the later ones leave it room. */
-        const late = d > 1.5;
-        boom(t + B.done + d + 0.09, late ? v * 0.69 : v * 1.15, pan, v < 0.12);
-        if (v > 0.12 && !late) crackle(t + B.done + d + 0.5, 0.74, v * 0.39, pan);
-      });
-
-      /* The letters fall as snow; the tune slows as it comes down. */
-      const from = FALL_FROM;
-      const span = B.relight - from;
-      const slow = (b) => span * (0.86 * (b / 13) + 0.14 * (b / 13) ** 3);
-      play(FALLING, t + from, slow, 0.105);
-      [
-        [1, [50, 57, 62, 66]],
-        [5, [45, 57, 61, 67]],
-        [9, [47, 54, 62, 66]],
-        [11, [45, 57, 61, 64]],
-      ].forEach(([b, notes]) => chord(t + from + slow(b), notes, 0.017, 0.2, 0.8, 0.9));
-      /* Home: the lanterns light, one after another. */
-      chord(t + B.relight, [38, 50, 57, 62, 66, 69], eve ? 0.023 : 0.028, 0.25, 1.1, 2);
-      [86, 81, 90, 86, 93].forEach((m, i) =>
-        tine(t + B.relight + 0.28 + i * 0.23, m, 0.045 - i * 0.005, -0.6 + i * 0.3)
-      );
+      if (tune === 'new') {
+        midnight(t, eve, { flute, mallet, chord, rand });
+        // The original score has drawn 164 numbers from sequence(7) here.
+        // Resume at its first salute to keep shell choices and pitches identical.
+        rand = sequence(907853743);
+        fireworks(t, eve);
+      } else {
+        auld(t, eve);
+      }
     },
   };
 }

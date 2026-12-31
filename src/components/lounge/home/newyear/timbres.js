@@ -61,6 +61,20 @@ function piano(data) {
   }
 }
 
+/* Two santoor wires under one light mallet. Let the high partials scatter and
+   die quickly, leaving a soft beating unison. Fixed modes keep the river's
+   noise sequence independent of this instrument. */
+function santoor(data) {
+  ring(data, 284, 0.19, 0.024);
+  ring(data, 1170, 0.12, 0.012, 0.001);
+  for (const [i, level] of [1, 0.56, 0.32, 0.21, 0.13, 0.085, 0.042].entries()) {
+    const n = i + 1;
+    const f = 440 * n * Math.sqrt(1 + 0.00065 * (n * n - 1));
+    ring(data, f * 0.9982, level * 0.52, 0.34 / n, 0.002);
+    ring(data, f * 1.0025, level * 0.48, 0.45 / n, 0.004);
+  }
+}
+
 /* A shock front and its negative pressure phase. Scattered arrivals hit the water and
    the banks at different times. Only the low end carries all the way down the river. */
 function shell(data) {
@@ -156,6 +170,8 @@ function* prepare() {
   bank.piano = make(2.6, piano);
   yield;
   bank.water = make(4.7, water);
+  yield;
+  bank.santoor = make(2.1, santoor);
 }
 const jobs = prepare();
 function warm() {
