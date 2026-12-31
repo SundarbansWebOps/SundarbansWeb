@@ -30,10 +30,16 @@ export const lookUp = (t) => ease(1.5, 3.3, t) - ease(12.9, 16.2, t);
 const measure = (text) => (canWrite(text) ? writeText(text) : traceText(text));
 
 /* The words in world pixels: [{ strokes, own, size }]. `scene` is
-   { hw, hh, hz, ph, tilt, phone, year, name }. */
+   { hw, hh, hz, ph, tilt, phone, year, eve, name }; `eve` is the gift opened in advance. */
 export function compose(scene) {
-  const { hw, ph, tilt, phone, year, name } = scene;
-  const lines = phone ? ['Happy New', `Year ${year}`] : [`Happy New Year ${year}`];
+  const { hw, ph, tilt, phone, year, eve, name } = scene;
+  const lines = eve
+    ? phone
+      ? ['Happy New Year', 'in advance']
+      : ['Happy New Year in advance']
+    : phone
+      ? ['Happy New', `Year ${year}`]
+      : [`Happy New Year ${year}`];
   if (name) lines.push(name);
   /* The clear sky: from under the nav to the tops of the palms. */
   const top = -tilt + (phone ? 22 : 44);
@@ -203,13 +209,13 @@ function score(scene) {
   const greetingEnd = own ? B.name - 0.5 : B.done - 0.9;
   greeting.forEach((w, i) => {
     const t0 = B.write + i * 0.16;
-    fly(heart, first(w), B.burst + 0.03, t0, [0.35, -0.3, 0.3, -0.28][i], { slow: 1.4 });
+    fly(heart, first(w), B.burst + 0.03, t0, [0.35, -0.3, 0.3, -0.28][i % 4], { slow: 1.4 });
     write(w, t0, greetingEnd - (greeting.length - 1 - i) * 0.1);
   });
   if (own) {
     greeting.forEach((w, i) => {
       const t0 = greetingEnd - (greeting.length - 1 - i) * 0.1;
-      fly(last(w), first(own), t0, B.name, [-0.25, 0.25, 0.4, 0.32][i], { slow: 1.2 });
+      fly(last(w), first(own), t0, B.name, [-0.25, 0.25, 0.4, 0.32][i % 4], { slow: 1.2 });
     });
     write(own, B.name, B.done);
   }
@@ -226,8 +232,9 @@ function score(scene) {
   const side = Math.min(left, hw - right);
   const near = (k, y, dt, c, r) => [k < 0 ? left * -k : hw - (hw - right) * k, y, dt, c, r * side];
   const far = (k, dt, c) => [hw * k, 0.93, dt, c, (phone ? 40 : 58) * u ** 0.4];
+  /* In advance, only the far ones: the big ones are kept for midnight. */
   const shells = [
-    ...(side > 130
+    ...(side > 130 && !scene.eve
       ? [
           near(-0.5, 0.34, 0.25, 0, 0.62),
           near(0.5, 0.26, 0.7, 1, 0.66),

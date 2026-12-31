@@ -3,6 +3,7 @@
   rocks with the boat. Art only: its tap target and its words for screen readers are in
   NewYearLayer.vue, outside the scene (which is aria-hidden). Its state: newyear/moment.js.
     wait     closed; a tap shakes it and the tag says how long is left
+    peek     the evening before: it can be opened in advance, and looks it (as ready)
     ready    trembling now and then, light at the lid
     opening  shaking hard, the light growing, until the lid goes
     open     the lid off beside it, the last of the light inside
@@ -132,10 +133,10 @@ watch(shakes, () => {
   mask-image: linear-gradient(90deg, transparent 6%, #000 42% 58%, transparent 94%);
   opacity: 0;
 }
-.ready .ng-aura {
+:is(.peek, .ready) .ng-aura {
   opacity: 0.55;
 }
-.ready .ng-seam {
+:is(.peek, .ready) .ng-seam {
   opacity: 0.55;
 }
 .opening .ng-aura {
@@ -149,7 +150,7 @@ watch(shakes, () => {
   opacity: 0.4;
 }
 
-.ready .ng-body {
+:is(.peek, .ready) .ng-body {
   animation: ng-tremble 2.6s linear infinite;
 }
 .opening .ng-body {

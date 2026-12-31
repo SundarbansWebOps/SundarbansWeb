@@ -235,7 +235,7 @@ export function orchestra(c) {
     tine,
     chord,
     /* The whole greeting, from the moment the gift starts to open. */
-    greeting(t) {
+    greeting(t, eve = false) {
       /* Something inside knocks to be let out, faster and faster. */
       [0.1, 0.38, 0.6, 0.77, 0.9, 1, 1.09, 1.17].forEach((d, i) => {
         const pan = i % 2 ? 0.22 : -0.22;
@@ -277,6 +277,8 @@ export function orchestra(c) {
         [2.75, 0.08, -0.3],
         [2.8, 0.14, -0.7],
       ].forEach(([d, v, pan]) => {
+        /* In advance only the far, quiet ones go up (skywriter.js). */
+        if (eve && v > 0.12) return;
         /* The tune is coming back: the later ones leave it room. */
         const late = d > 1.5;
         boom(t + B.done + d + 0.09, late ? v * 0.6 : v, pan, v < 0.12);

@@ -49,6 +49,7 @@
       <DiwaliLayer v-if="DiwaliLayer" :phone="phone" :delay="festiveDelay" :visible="heroOn" />
 
       <NewYearNight v-if="NewYearNight" :phone="phone" />
+      <NewYearClock v-if="NewYearClock" :phone="phone" />
       <NewYearLayer
         v-if="NewYearLayer"
         :phone="phone"
@@ -112,8 +113,8 @@ import MooredBoats from './home/MooredBoats.vue';
 import NameBeacon from './home/NameBeacon.vue';
 import RecruitmentBoard from './home/RecruitmentBoard.vue';
 import RiverBoat from './home/RiverBoat.vue';
-import { PLATE } from './home/art.js';
 import { christmasOn, diwaliOn, newYearOn } from './home/festival.js';
+import { useHeroGeo } from './home/geo.js';
 import { animate, motionHeld, motionTimeout, onScreen, reduced, vLoop } from './home/motion.js';
 import { groupsSection, recruitmentSection } from './session.js';
 import { nameFlight, openNameCard, shownName } from './state.js';
@@ -143,51 +144,18 @@ const ChristmasLayer = christmas
   ? defineAsyncComponent(() => import('./home/ChristmasLayer.vue'))
   : null;
 const XmasTrim = christmas ? defineAsyncComponent(() => import('./home/XmasTrim.vue')) : null;
-/* New Year (28 Dec to 15 Jan): a gift on the boat, the greeting it opens into, and fireworks
-   by night. */
+/* New Year (28 Dec to 15 Jan): a gift on the boat, the greeting it opens into, the countdown on
+   the last day, and fireworks by night. */
 const newYear = newYearOn();
 const NewYearGift = newYear ? defineAsyncComponent(() => import('./home/NewYearGift.vue')) : null;
 const NewYearLayer = newYear ? defineAsyncComponent(() => import('./home/NewYearLayer.vue')) : null;
+const NewYearClock = newYear ? defineAsyncComponent(() => import('./home/NewYearClock.vue')) : null;
 const NewYearNight = newYear ? defineAsyncComponent(() => import('./home/NewYearNight.vue')) : null;
 const heroOn = () => onScreen(heroEl.value);
 
 /* ---------- Geometry: the plate box, horizon and sun/moon, as px CSS variables ---------- */
 
-const phone = ref(window.innerWidth <= 760);
-const geo = ref(null);
-function measure() {
-  const el = heroEl.value;
-  if (!el) return;
-  phone.value = window.innerWidth <= 760;
-  const hw = el.clientWidth;
-  const hh = el.clientHeight;
-  const pw = Math.max(hw, hh * 1.5);
-  const ph = pw / 1.5;
-  const ox = (hw - pw) / 2;
-  const hz = ph * PLATE.horizon;
-  /* Desktop: the moon hangs in the clear sky the plate leaves for it. Phone: top right of the screen. */
-  const ss = phone.value ? 74 : Math.min(150, PLATE.moon.w * pw);
-  const sx = phone.value ? hw - 18 - ss / 2 : ox + PLATE.moon.x * pw;
-  const sy = phone.value ? 20 + ss / 2 : PLATE.moon.y * ph;
-  geo.value = { hw, hh, pw, ph, ox, hz, sx, sy, ss };
-}
-const geoVars = computed(() => {
-  const g = geo.value;
-  if (!g) return {};
-  const px = (v) => `${Math.round(v * 10) / 10}px`;
-  return {
-    '--hw': px(g.hw),
-    '--hh': px(g.hh),
-    '--pw': px(g.pw),
-    '--ph': px(g.ph),
-    '--ox': px(g.ox),
-    '--hz': px(g.hz),
-    '--sx': px(g.sx),
-    '--sy': px(g.sy),
-    '--ss': px(g.ss),
-  };
-});
-let ro = null;
+const { phone, geo, geoVars } = useHeroGeo(heroEl);
 
 /* ---------- Choreography ---------- */
 
@@ -392,9 +360,6 @@ function toRecruitment() {
 }
 
 onMounted(async () => {
-  measure();
-  ro = new ResizeObserver(measure);
-  ro.observe(heroEl.value);
   const e = loadEntry;
   if (e && typeof e === 'object' && e.from && !reduced()) {
     /* The face needs the font measured before the name can fly onto it (capped). */
@@ -407,7 +372,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   dead = true;
-  ro?.disconnect();
   timers.forEach((cancel) => cancel());
   flights.forEach((a) => a.cancel());
 });
