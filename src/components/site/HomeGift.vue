@@ -1,15 +1,22 @@
 <!--
   New Year on the public Home, for anyone who arrives (28 December to 15 January in India): the
-  house's gift hangs from the big rod, across from the event scroll, with a paper tag. The tag
+  boatman brings the house's gift. It drops onto his deck, where the Lounge has it too, and its
+  ribbon runs over the side to a paper tag. Where the boat is too small or hidden (phones, tablets,
+  very short windows) the gift hangs from the big rod instead: place() below decides. The tag
   counts down to midnight in India; from 8 PM on the 31st the gift opens in advance, and in the new
   year it opens as the real one. It never opens by itself here: people come for papers and events.
   A tap goes to the page a shared gift opens on (GiftPage.vue), signed by the house: night falls,
-  this gift comes down onto the boat and opens there. No name is asked for until they send one on.
+  the boat sails into it with this gift on board, and it opens there. No name is asked for until they send one on.
   Loaded by HomePage only while newYearOn() (festival.js); it also takes itself down when a page is
   left open past the last night. Art, dates and the show are the Lounge's (home/newyear/).
 -->
 <template>
-  <div v-if="!over" class="house-gift" :class="{ away: !live, still }">
+  <div
+    v-if="!over"
+    class="house-gift"
+    :class="[deck ? 'deck' : 'hung', { away: !live, still, sky: deck?.sky }]"
+    :style="spot"
+  >
     <button
       type="button"
       class="hit"
@@ -20,9 +27,18 @@
     >
       <span class="swing">
         <span class="cord" aria-hidden="true" />
-        <span class="gift" :class="{ shake: early }" aria-hidden="true"><NewYearGift /></span>
-        <span v-if="big" :key="big" class="big" :class="{ year: big === year }">{{ big }}</span>
-        <span v-else class="tag">
+        <span class="ride" aria-hidden="true">
+          <span class="gift" :class="{ shake: early }"><NewYearGift /></span>
+        </span>
+        <span
+          v-if="big"
+          :key="big"
+          class="big"
+          :class="{ year: big === year }"
+          aria-hidden="true"
+          >{{ big }}</span
+        >
+        <span v-if="!big || deck?.sky" class="tag">
           <b>{{ words[0] }}</b>
           <span>{{ words[1] }}</span>
         </span>
@@ -39,7 +55,7 @@ let openedHere = false;
 </script>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import NewYearGift from '../lounge/home/NewYearGift.vue';
 import { newYearOn } from '../lounge/home/festival.js';
@@ -55,7 +71,9 @@ import {
   year,
 } from '../lounge/home/newyear/moment.js';
 
-defineProps({
+const props = defineProps({
+  // The page's scroll: the gift is placed in it, against what is painted there.
+  host: { type: Object, default: null },
   // The title panel is on screen.
   live: { type: Boolean, default: true },
   // No motion: reduced motion.
@@ -85,6 +103,130 @@ function markOpened() {
   }
 }
 
+// ---- Where it goes ---------------------------------------------------------------------------
+const DECK = { x: 0.725, y: 0.725, hull: 0.86, pivot: 0.82 }; // of the boat sprite
+const MIN = 64; // px: any smaller on the deck and it reads as cargo
+const TAG = { gap: 10, h: 54 };
+const deck = ref(null);
+const spot = ref(null);
+// An element's resting box in the host, from offsets: they ignore the glide, the drift and the rock.
+function box(selector) {
+  const el = props.host.querySelector(selector);
+  if (!el) return null;
+  let x = 0;
+  let y = 0;
+  for (let n = el; n && n !== props.host; n = n.offsetParent) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
+  }
+  return {
+    x,
+    y,
+    w: el.offsetWidth,
+    h: el.offsetHeight,
+    right: x + el.offsetWidth,
+    foot: y + el.offsetHeight,
+  };
+}
+function place() {
+  if (!props.host) return;
+  deck.value = onDeck();
+  if (deck.value) {
+    const { x, y, g, thread, drop, px, py } = deck.value;
+    spot.value = {
+      left: `${x - 88}px`,
+      top: `${y - g * 0.947}px`,
+      '--g': `${g}px`,
+      '--thread': `${thread}px`,
+      '--drop': `${-drop}px`,
+      '--px': `${px}px`,
+      '--py': `${py}px`,
+      '--big': `${deck.value.big}px`,
+      '--lift': `${deck.value.lift}px`,
+    };
+  } else {
+    // Midway between the scroll's edge and the name; on phones, the stylesheet's place by the crest.
+    const name = box('h1 .w1');
+    spot.value = innerWidth > 760 && name ? { left: `${Math.max(16, name.x / 2 - 74)}px` } : null;
+  }
+}
+// On the deck when there is room for a gift worth seeing under the motto, and for its tag on the
+// water above the roll; null otherwise.
+function onDeck() {
+  const boat = box('.boat');
+  const motto = box('.line');
+  const hero = box('.hero');
+  const roll = box('.roll.end');
+  if (innerWidth <= 1020 || !boat?.w || !motto || !hero || !roll) return null;
+  const y = boat.y + boat.h * DECK.y;
+  const x = boat.x + boat.w * DECK.x;
+  const g = Math.min(boat.w * 0.22, 124, (y - motto.foot - 10) / 0.947);
+  const thread = boat.h * (DECK.hull - DECK.y) + TAG.gap;
+  const top = props.host.getBoundingClientRect().top + scrollY;
+  const foot = Math.min(hero.foot, innerHeight - top) - roll.h;
+  if (g < MIN || y + thread + TAG.h > foot - 8) return null;
+  const gap = y - g * 0.947 - motto.foot;
+  // The last ten seconds go in the open sky, between the motto and the boatman's head.
+  const open = boat.y - motto.foot - 20;
+  const sky = open > 100;
+  return {
+    x,
+    y,
+    g,
+    thread,
+    sky,
+    big: sky ? Math.min(open, 170) : 60,
+    lift: y - g * 0.947 - boat.y + 6,
+    drop: Math.min(170, Math.max(20, gap - 6)), // never across the motto
+    // The boat's own pivot, seen from the gift.
+    px: boat.x + boat.w / 2 - (x - g / 2),
+    py: boat.y + boat.h * DECK.pivot - (y - g * 0.947),
+  };
+}
+place();
+// And again two frames on: under reduced motion every change is a 0.01ms transition (tokens.css), so
+// the boat the page has just moved still measures at its old place.
+let again = 0;
+function replace() {
+  place();
+  cancelAnimationFrame(again);
+  again = requestAnimationFrame(() => (again = requestAnimationFrame(place)));
+}
+
+// It lands and the boat takes the weight; from then on both ride the same swell, in step.
+const DIP = [
+  { transform: 'none' },
+  { transform: 'translateY(7px) rotate(1deg)', offset: 0.22, easing: 'ease-in-out' },
+  { transform: 'translateY(-3px) rotate(-0.5deg)', offset: 0.52, easing: 'ease-in-out' },
+  { transform: 'translateY(1.5px) rotate(0.2deg)', offset: 0.78, easing: 'ease-in-out' },
+  { transform: 'none' },
+];
+const aboard = () =>
+  deck.value && !props.still
+    ? ['.boat-art', '.house-gift .ride'].map((el) => props.host.querySelector(el)).filter(Boolean)
+    : [];
+function inStep() {
+  const [swell, ride] = aboard().map((el) =>
+    el.getAnimations().find((a) => a instanceof CSSAnimation)
+  );
+  if (swell?.startTime != null && ride) ride.startTime = swell.startTime;
+}
+let dips = [];
+let ro = null;
+onMounted(() => {
+  if (!spot.value) place();
+  inStep();
+  dips = aboard().map((el) =>
+    el.animate(DIP, { duration: 1300, delay: 420, easing: 'ease-out', composite: 'add' })
+  );
+  if (!props.host) return;
+  ro = new ResizeObserver(replace);
+  for (const s of ['.scene', '.title', '.hero']) ro.observe(props.host.querySelector(s));
+  addEventListener('resize', replace, { passive: true });
+});
+watch(() => !!deck.value, inStep, { flush: 'post' });
+
+// ---- The year, the tag and the tap --------------------------------------------------------------
 const opened = ref(wasOpened());
 const over = ref(false);
 const early = ref(false);
@@ -94,6 +236,14 @@ let timer = 0;
 let strikeTimer = 0;
 let earlyTimer = 0;
 
+// Once opened, its lid lies beside it on the deck. On the rod there is nowhere to lay a lid, so it
+// hangs closed and quiet (the art's 'wait').
+function rest() {
+  if (left.value) phase.value = resting();
+  else if (opened.value) phase.value = deck.value ? 'open' : 'wait';
+  else phase.value = 'ready';
+}
+watch(() => !!deck.value, rest);
 function tick() {
   const before = left.value;
   left.value = untilOpen();
@@ -101,8 +251,7 @@ function tick() {
     struck.value = true;
     strikeTimer = setTimeout(() => (struck.value = false), 2600);
   }
-  // Once opened it hangs closed and quiet (the art's 'wait'): a lid cannot lie beside it here.
-  phase.value = left.value ? resting() : opened.value ? 'wait' : 'ready';
+  rest();
   over.value = !newYearOn();
   timer = setTimeout(tick, lastDay() ? (left.value % 1000) + 5 : 60e3);
 }
@@ -165,7 +314,7 @@ async function tap() {
 }
 
 // The page change becomes the gift's trip: the names on both pages (GiftRiver.vue) carry the gift
-// from the rod onto the deck, and the boat from day to night. The boat goes along only when all of
+// and the boat from day to night, onto the deck if it hung from the rod. The boat goes along only when all of
 // it shows: on a short screen the scene crops it, and a named element is drawn uncropped.
 function sail() {
   const root = document.documentElement;
@@ -183,13 +332,17 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
   clearTimeout(strikeTimer);
   clearTimeout(earlyTimer);
+  dips.forEach((dip) => dip.cancel());
+  ro?.disconnect();
+  removeEventListener('resize', replace);
+  cancelAnimationFrame(again);
   phase.value = resting();
 });
 </script>
 
 <style scoped>
 .house-gift {
-  --g: clamp(88px, 8vw, 116px);
+  --g: clamp(88px, 8vw, 116px); /* on the deck, place() sets it */
   --rope: clamp(44px, 5vw, 70px);
   position: absolute;
   z-index: 5;
@@ -228,7 +381,7 @@ onBeforeUnmount(() => {
   justify-items: center;
   transform-origin: 50% 0;
 }
-.house-gift:not(.still) .swing {
+.hung:not(.still) .swing {
   animation:
     let-down 0.8s var(--ease-out) backwards,
     sway 5.2s ease-in-out 0.8s infinite alternate;
@@ -296,6 +449,44 @@ onBeforeUnmount(() => {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---- On the deck ---- */
+.deck .hit {
+  margin-top: 0;
+}
+.deck :is(.cord, .peg) {
+  display: none;
+}
+.deck .ride {
+  transform-origin: var(--px) var(--py);
+}
+.deck:not(.still) .ride {
+  animation: ride 4s ease-in-out infinite; /* HomePage's boat-rock; inStep() keeps them together */
+}
+.deck:not(.still) .gift:not(.shake) {
+  transform-origin: 50% 100%;
+  animation: board 0.75s both;
+}
+/* The bow's ribbon, over the side of the boat and down to the tag on the water. */
+.deck .tag {
+  z-index: 1;
+  margin-top: var(--thread);
+  transform-origin: 50% calc(var(--thread) * -1);
+}
+.deck .tag::before {
+  width: 5px;
+  height: calc(var(--thread) + 2px);
+  margin-left: -2.5px;
+  border: solid var(--pi);
+  border-width: 0 1px;
+  background: var(--pmari);
+}
+.deck:not(.still) .tag {
+  animation:
+    unfurl 0.5s var(--ease-out) 0.62s backwards,
+    dangle 4.4s ease-in-out 1.1s infinite alternate;
+}
+
 /* The last ten seconds, then the year. */
 .big {
   margin-top: 4px;
@@ -311,11 +502,31 @@ onBeforeUnmount(() => {
 .big.year {
   font-size: 76px;
 }
+/* On the deck: in the open sky over the gift, or, on a short screen, on the water in the tag's place. */
+.deck .big {
+  margin-top: calc(var(--thread) - 4px);
+  font-size: var(--big);
+}
+.deck.sky .big {
+  position: absolute;
+  bottom: calc(100% + var(--lift));
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.deck.sky .big.year {
+  font-size: calc(var(--big) * 0.9);
+}
+.deck:not(.sky) .big.year {
+  font-size: 54px;
+}
 .house-gift:not(.still) .big {
   animation: beat 0.4s var(--ease-spring) both;
 }
 /* Scrolled away: nothing moves. */
 .away .swing,
+.away .tag,
 .away .gift :deep(*) {
   animation-play-state: paused;
 }
@@ -329,6 +540,54 @@ onBeforeUnmount(() => {
   }
   to {
     clip-path: inset(0 -80px -80px);
+  }
+}
+/* Lowered fast, it lands, squashes and settles. */
+@keyframes board {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--drop)) rotate(-5deg);
+    animation-timing-function: cubic-bezier(0.55, 0.05, 0.85, 0.5);
+  }
+  25% {
+    opacity: 1;
+  }
+  56% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  70% {
+    transform: scale(1.09, 0.86);
+    animation-timing-function: ease-in-out;
+  }
+  86% {
+    transform: scale(0.97, 1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ride {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(0.6deg);
+  }
+}
+@keyframes unfurl {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+@keyframes dangle {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.4deg);
   }
 }
 @keyframes sway {
@@ -364,7 +623,7 @@ onBeforeUnmount(() => {
 @media (max-width: 760px) {
   .house-gift {
     --g: 48px;
-    --rope: 22px;
+    --rope: 16px;
     left: var(--edge-w);
     width: calc(50% - var(--edge-w) - 36px);
   }

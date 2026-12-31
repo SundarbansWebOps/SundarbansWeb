@@ -21,8 +21,8 @@
       <div class="rod" aria-hidden="true" />
       <!-- Desktop: the next event hangs from the rod and unrolls with the scroll. -->
       <EventScroll :rolling="rolling" :still="instant || RM" />
-      <!-- New Year days only: the house's gift hangs across from it, once the title has settled. -->
-      <HomeGift v-if="HomeGift && settled" :live="heroLive" :still="RM" />
+      <!-- New Year days only: the house's gift comes aboard the boat, once the title has settled. -->
+      <HomeGift v-if="HomeGift && settled" :host="scrollEl" :live="heroLive" :still="RM" />
 
       <div class="paper">
         <!-- ============ Title panel ============ -->

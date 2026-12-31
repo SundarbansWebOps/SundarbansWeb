@@ -180,8 +180,8 @@ const wish = computed(() => giftWish(props.from, giftNow()));
   visibility: hidden;
 }
 
-/* From the public Home: its gift comes down from the rod onto the deck, and its boat sails from
-   day into night (HomeGift.vue sets data-sail for the length of the page change). */
+/* From the public Home: its boat sails from day into night with the gift on board, or the gift comes
+   down onto the deck from the rod (HomeGift.vue sets data-sail for the length of the page change). */
 [data-sail] :is(.pat, .gr) .ng {
   view-transition-name: ny-gift;
 }

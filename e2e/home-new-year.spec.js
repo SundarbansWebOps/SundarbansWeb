@@ -99,7 +99,9 @@ test('in the new year one tap opens it, and afterwards it can be seen again', as
 });
 
 test('with motion the gift lands on the boat and opens by itself', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await visit(page, '2027-01-05T12:00:00+05:30', { still: false });
+  await expect(page.locator('.house-gift.deck')).toBeVisible();
   await gift(page).click({ timeout: 15_000 });
   await expect(page.locator('.home')).toHaveAttribute('data-ny', 'dark', { timeout: 15_000 });
   await expect(page.locator('html')).not.toHaveAttribute('data-sail');
@@ -117,36 +119,89 @@ test('a gift shared as a link still waits for its own tap', async ({ page }) => 
   await expect(said(page, 'Happy New Year')).toHaveCount(0);
 });
 
-test('the gift covers nothing on Home, at any width', async ({ page }) => {
-  await visit(page, '2026-12-31T21:00:00+05:30', {
-    data: { list_public_events: [EVENT] },
-  });
+const EVENTS = { data: { list_public_events: [EVENT] } };
+
+test('on a desktop the gift stands on the boat, on phones and short windows it hangs from the rod', async ({
+  page,
+}) => {
+  await visit(page, '2026-12-31T21:00:00+05:30', EVENTS);
   await expect(page.locator('.pat-wrap')).toContainText('Unwind and Unfold');
-  for (const [width, height] of [
-    [320, 640],
-    [390, 664],
-    [760, 900],
-    [761, 900],
-    [1021, 700],
-    [1366, 650],
-    [1920, 1080],
+  for (const [width, height, place] of [
+    [1920, 1080, 'deck'],
+    [1440, 900, 'deck'],
+    [1366, 650, 'deck'],
+    [1366, 600, 'hung'],
+    [1366, 650, 'deck'],
+    [820, 1100, 'hung'],
+    [390, 844, 'hung'],
   ]) {
     await page.setViewportSize({ width, height });
-    await expect(gift(page)).toBeVisible();
-    const covered = await page.evaluate(() => {
-      const box = (el) => el.getBoundingClientRect();
-      const g = box(document.querySelector('.house-gift .hit'));
-      const out = g.left < 0 ? ['screen edge'] : [];
-      const rest =
-        'header a, header button, .seal, h1 .w, .cartouche, .invite, .pat-wrap, .pat .boat-art';
-      for (const el of document.querySelectorAll(rest)) {
-        const r = box(el);
-        const over =
-          r.width && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top;
-        if (over) out.push(el.className || el.textContent);
-      }
-      return out;
-    });
-    expect(covered, `${width}x${height}`).toEqual([]);
+    await expect(page.locator('.house-gift'), `${width}x${height}`).toHaveClass(
+      new RegExp(`\\b${place}\\b`)
+    );
+    if (place !== 'deck') continue;
+    // Between the boatman and the prow, its base inside the hull.
+    const off = () =>
+      page.evaluate(() => {
+        const boat = document.querySelector('.pat .boat').getBoundingClientRect();
+        const g = document.querySelector('.house-gift .gift').getBoundingClientRect();
+        const x = (g.left + g.width / 2 - boat.left) / boat.width;
+        const y = (g.bottom - boat.top) / boat.height;
+        return Math.max(Math.abs(x - 0.725), Math.abs(y - 0.725));
+      });
+    await expect.poll(off, { message: `${width}x${height}` }).toBeLessThan(0.01);
   }
 });
+
+for (const [when, time, midnight] of [
+  ['with its tag', '2026-12-31T21:00:00+05:30', false],
+  ['at midnight', '2026-12-31T23:59:40+05:30', true],
+])
+  test(`the gift covers nothing on Home at any width, ${when}`, async ({ page }) => {
+    await visit(page, time, EVENTS);
+    await expect(page.locator('.pat-wrap')).toContainText('Unwind and Unfold');
+    await expect(gift(page)).toBeVisible();
+    if (midnight) {
+      await page.clock.pauseAt(new Date('2026-12-31T23:59:58+05:30'));
+      await page.clock.runFor(2500);
+      await expect(page.locator('.house-gift .big')).toHaveText('2027');
+    }
+    for (const [width, height] of [
+      [320, 640],
+      [390, 664],
+      [760, 900],
+      [761, 900],
+      [1021, 700],
+      [1280, 720],
+      [1366, 600],
+      [1366, 650],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.clock.runFor(100); // the gift finds its place again
+      const covered = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const out = [];
+        const parts = document.querySelectorAll('.house-gift :is(.gift, .tag, .big)');
+        const rest =
+          'header a, header button, .seal, h1 .w, .cartouche, .line, .invite, .pat-wrap, .bank, .roll.end';
+        for (const part of parts) {
+          const g = box(part);
+          if (g.left < 0) out.push(`${part.className} off the edge`);
+          for (const el of document.querySelectorAll(rest)) {
+            const r = box(el);
+            const over =
+              r.width &&
+              r.left < g.right &&
+              r.right > g.left &&
+              r.top < g.bottom &&
+              r.bottom > g.top;
+            if (over) out.push(`${part.className} over ${el.className || el.textContent}`);
+          }
+        }
+        return out;
+      });
+      expect(covered, `${width}x${height}`).toEqual([]);
+    }
+  });
