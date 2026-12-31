@@ -8,9 +8,10 @@
 ## Audience
 
 - **Who:** House (everyone), a region, or a community, plus optional cohorts (unchanged).
-- **Public / Members only** (`events.is_public`): a Public upcoming event is listed in "Coming up" on
-  `/#/events`; a members-only one stays in the Lounge for its audience. Every published event joins the
-  public archive once it ends (unchanged). `list_public_events()` returns archive + past + upcoming
+- **Public** (`events.is_public`): since 2026-12-31 the admin form has no Public switch. Every event is
+  saved as public, so it is listed on Home and in "Coming up" on `/#/events`; joining still needs the
+  Lounge. The exception is a members-only community's event, which is never public. Every published
+  event joins the public archive once it ends (unchanged). `list_public_events()` returns archive + past + upcoming
   Public events with a `stage`.
 
 ## Who manages which event
@@ -18,11 +19,17 @@
 |                | Own region            | House-wide                                                                                               | Other region / community |
 | -------------- | --------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
 | RC             | create, edit, publish | draft; **Ask a Super Admin to publish** (`event_publish` request); after approval only Super Admins edit | no                       |
-| Head / Co-Head | –                     | –                                                                                                        | own community only       |
+| Head / Co-Head | –                     | members-only community (Girls) only: draft, or move their own community draft to House; approval as RCs   | own community only       |
 | Super Admin    | all                   | all                                                                                                      | all                      |
 
 While a publish request is pending the draft is frozen (`events_freeze_under_review`), so the Super
 Admin approves exactly what they reviewed. Approve/reject in Admin → Requests.
+
+A community's event already reaches every Sundarbans member, unless the community is members-only, so the
+other Heads publish directly and have no House option.
+
+A new event starts at 7 to 8 pm with the date left blank. Publishing and asking to publish first show a confirmation with the event's date, time and audience, and
+list any other event that day the person may see (drafts included).
 
 ## Posters (Cloudinary)
 

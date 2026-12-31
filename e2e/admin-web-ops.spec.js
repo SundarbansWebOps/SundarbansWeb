@@ -189,6 +189,7 @@ test('Web Ops drafts house-wide events, notices and forms for a Super Admin to p
   const eventDialog = page.getByRole('dialog', { name: 'Edit event' });
   await expect(eventDialog).toContainText('Web Ops drafts house-wide events.');
   await eventDialog.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  await page.getByRole('button', { name: /^Send/ }).click();
   const asked = await callTo(calls, '/rest/v1/rpc/request_event_publish');
   expect(JSON.parse(asked.body).p_event_id).toBe(MY_DRAFT_EVENT.id);
   const saved = await callTo(calls, '/rest/v1/events', 'PATCH');
@@ -282,6 +283,7 @@ test('asking to publish a registration event saves its form first', async ({ pag
   const dialog = page.getByRole('dialog', { name: 'Edit event' });
   await dialog.getByLabel('Name').fill('Site launch walkthrough, live');
   await dialog.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  await page.getByRole('button', { name: /^Send/ }).click();
   const asked = await callTo(calls, '/rest/v1/rpc/request_event_publish');
   expect(JSON.parse(asked.body).p_event_id).toBe(event.id);
   const eventSave = await callTo(calls, '/rest/v1/events', 'PATCH');
@@ -318,6 +320,7 @@ test('a refused request after the event saved says the event was saved', async (
   await page.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit event' });
   await dialog.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  await page.getByRole('button', { name: /^Send/ }).click();
   await expect(dialog).toContainText(`The event was saved, but: ${message}`);
 });
 

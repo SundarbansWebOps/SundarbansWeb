@@ -1,7 +1,7 @@
-// Event audience, posters and RC house-wide approval (spec 004). Supabase and Cloudinary are mocked.
+// Event audience, posters and house-wide approval (spec 004). Supabase and Cloudinary are mocked.
 import { Buffer } from 'node:buffer';
 import { test, expect } from '@playwright/test';
-import { callTo, mockSupabase, pick } from './supabase-mock.js';
+import { callTo, mockSupabase, pick, PEOPLE } from './supabase-mock.js';
 
 test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
@@ -16,12 +16,14 @@ test('an RC asks a Super Admin to publish a house-wide event', async ({ page }) 
   await page.goto('/#/admin?tab=events');
   await page.getByRole('button', { name: 'New event' }).click();
   await page.getByLabel('Name', { exact: true }).fill('House fest');
+  await page.getByLabel('Start date').fill('2099-01-05');
   await pick(page, 'Scope', 'House (all Sundarbans members)');
   await expect(page.getByText('A Super Admin approves house-wide events.')).toBeVisible();
   await pick(page, 'Registration', 'No form');
   await page.getByLabel("Members' meeting link").fill('https://meet.google.com/abc-defg-hij');
-  await page.getByLabel('Public: also list it on the public Events page').check();
+  await expect(page.getByRole('checkbox', { name: /Public/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  await page.getByRole('button', { name: /^Send/ }).click();
   await expect(page.getByRole('status')).toContainText('Sent to a Super Admin');
 
   const saved = JSON.parse((await callTo(calls, '/rest/v1/events', 'POST')).body);
@@ -36,6 +38,95 @@ test('an RC asks a Super Admin to publish a house-wide event', async ({ page }) 
     (await callTo(calls, '/rest/v1/rpc/request_event_publish', 'POST')).body
   );
   expect(asked.p_event_id).toBe(EVENT_ID);
+});
+
+test('a members-only Head sends a community draft to the whole house and is told about a second copy', async ({
+  page,
+}) => {
+  const draft = {
+    id: EVENT_ID,
+    name: 'Year-end soirée',
+    region_id: null,
+    community_id: 2,
+    starts_at: '2099-12-31T14:30:00Z',
+    ends_at: '2099-12-31T15:30:00Z',
+    published_at: null,
+    audience_cohorts: [],
+    attendance_mode: 'meet',
+    entry_mode: 'open',
+    gmail_link: 'https://meet.google.com/abc-defg-hij',
+    archive: false,
+    is_public: false,
+    created_by: PEOPLE.head.id,
+  };
+  const twin = {
+    ...draft,
+    id: 'e4000000-0000-4000-8000-000000000009',
+    starts_at: '2099-12-31T13:30:00Z',
+    ends_at: '2099-12-31T14:30:00Z',
+    published_at: '2099-12-30T14:42:00Z',
+  };
+  const calls = await mockSupabase(page, {
+    as: 'head',
+    data: { events: [draft, twin], request_event_publish: 'r1' },
+  });
+  await page.route('**/rest/v1/communities**', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      json: [{ id: 2, code: 'girls', name: 'Girls', members_only: true }],
+    })
+  );
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'Drafts' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  const editor = page.getByRole('dialog', { name: 'Edit event' });
+  await pick(editor, 'Scope', 'House (all Sundarbans members)');
+  await editor.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+
+  const confirm = page.getByRole('dialog', { name: 'There is another event on this day' });
+  await expect(confirm).toContainText('For: All Sundarbans members');
+  await expect(confirm).toContainText('Year-end soirée');
+  await expect(confirm).toContainText('Girls community · members only, published');
+  // Cancelling sends nothing.
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+
+  await editor.getByRole('button', { name: 'Ask a Super Admin to publish' }).click();
+  await page.getByRole('button', { name: 'Send anyway' }).click();
+  await callTo(calls, '/rest/v1/rpc/request_event_publish', 'POST');
+  const saved = JSON.parse((await callTo(calls, '/rest/v1/events', 'PATCH')).body);
+  expect(saved).toMatchObject({ community_id: null, region_id: null, is_public: true });
+  expect(saved).not.toHaveProperty('published_at');
+  // The day looked up is the event's day in India.
+  const lookup = calls.find((c) => c.url.includes('starts_at=gte'));
+  expect(decodeURIComponent(lookup.url)).toContain('starts_at=gte.2099-12-30T18:30:00.000Z');
+});
+
+test('an open community Head publishes directly, for the whole house', async ({ page }) => {
+  const calls = await mockSupabase(page, { as: 'head', data: { events: [] } });
+  await page.goto('/#/admin?tab=events');
+  await page.getByRole('button', { name: 'New event' }).click();
+  const editor = page.getByRole('dialog', { name: 'New event' });
+  await expect(
+    editor.getByText(
+      'This event belongs to the Technical community. All Sundarbans members see it.'
+    )
+  ).toBeVisible();
+  await expect(editor.getByRole('combobox', { name: 'Scope' })).toHaveCount(0);
+  await editor.getByLabel('Name', { exact: true }).fill('Tech night');
+  await pick(editor, 'Registration', 'No form');
+  await editor.getByLabel("Members' meeting link").fill('https://meet.google.com/abc-defg-hij');
+  await editor.getByRole('button', { name: 'Publish' }).click();
+  await expect(editor.getByText('Pick the event date and time first.')).toBeVisible();
+  await editor.getByLabel('Start date').fill('2099-01-05');
+  await editor.getByRole('button', { name: 'Publish' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Publish this event?' });
+  await expect(confirm).toContainText('5 Jan, 7:00 pm to 8:00 pm');
+  await confirm.getByRole('button', { name: 'Publish', exact: true }).click();
+  const saved = JSON.parse((await callTo(calls, '/rest/v1/events', 'POST')).body);
+  expect(saved).toMatchObject({ community_id: 2, is_public: true });
+  expect(saved.published_at).toBeTruthy();
 });
 
 test('a poster uploads to Cloudinary through a signed request', async ({ page }) => {
@@ -134,6 +225,8 @@ test('a poster on a new event saves the draft first, then uploads', async ({ pag
   await expect(page.getByText('Adding one saves this event as a draft.')).toBeVisible();
   await expect(page.getByText('Certificates (optional)')).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Fresh event');
+  await expect(page.getByText('Pick the event date first, then choose a file.')).toBeVisible();
+  await page.getByLabel('Start date').fill('2099-01-05');
   await page.getByLabel('Upload poster').setInputFiles({
     name: 'p.png',
     mimeType: 'image/png',

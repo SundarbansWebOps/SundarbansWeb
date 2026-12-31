@@ -15,6 +15,11 @@ export function ageOf(value) {
       : `${Math.floor(hours / 24)}d ago`;
 }
 export function requestConsequence(request) {
+  const event = request.type === 'event_publish' && request.target_snapshot?.event;
+  if (event?.starts_at) {
+    const time = { weekday: 'short', hour: 'numeric', minute: '2-digit' };
+    return `The event is published for its audience across the house. Starts ${dateOf(event.starts_at, time)}, ends ${dateOf(event.ends_at, time)}.`;
+  }
   return (
     {
       member_profile_update:

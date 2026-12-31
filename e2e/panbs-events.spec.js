@@ -159,6 +159,7 @@ test('a Super Admin picks PAN BS as the event scope', async ({ page }) => {
   await page.getByRole('button', { name: 'New event' }).click();
   const dlg = page.getByRole('dialog', { name: 'New event' });
   await dlg.getByLabel('Name', { exact: true }).fill('Paradox quiz');
+  await dlg.getByLabel('Start date').fill('2099-01-05');
   await pick(dlg, 'Scope', 'PAN BS (every IITM BS student)');
   await expect(page.getByText(/Anyone with an IITM student email registers/)).toBeVisible();
   await expect(page.getByText('Public: also list it on the public Events page')).toHaveCount(0);
