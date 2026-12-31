@@ -21,7 +21,7 @@
           <path d="M2 2H70V86L36 72L2 86Z" />
         </svg>
         <b :key="f.n">{{ f.n }}</b>
-        <i>{{ f.unit }}</i>
+        <i v-if="f.unit">{{ f.unit }}</i>
       </span>
     </div>
     <p v-else-if="big" :key="big" class="nc-big" :class="{ year: big === year }" aria-hidden="true">
@@ -44,12 +44,12 @@ const flags = computed(() => {
     { n: two(Math.floor(s / 3600)), unit: 'hours' },
     { n: two(Math.floor(s / 60) % 60), unit: 'min' },
     { n: two(s % 60), unit: 'sec' },
-    { n: String(year), unit: 'in India' },
+    { n: String(year), unit: '' },
   ];
 });
 const spoken = computed(() => {
   const min = Math.ceil(left.value / 6e4);
-  return `${Math.floor(min / 60)} hours ${min % 60} minutes to ${year} in India`;
+  return `${Math.floor(min / 60)} hours ${min % 60} minutes to ${year}`;
 });
 
 /* The year, for as long as the gift takes to go off. */
@@ -146,14 +146,15 @@ const big = computed(() => {
 }
 /* The year itself, in the gift's red. */
 .nc-flag:last-child {
+  align-content: center;
+  padding: 0 0 calc(var(--w) * 0.14);
   color: #fff3d6;
 }
 .nc-flag:last-child path {
   fill: #b6351b;
 }
 .nc-flag:last-child b {
-  font-size: calc(var(--w) * 0.4);
-  line-height: 1.25;
+  font-size: calc(var(--w) * 0.42);
 }
 @keyframes nc-sway {
   from {

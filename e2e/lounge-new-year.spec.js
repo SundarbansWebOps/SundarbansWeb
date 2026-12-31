@@ -89,9 +89,7 @@ test('from 8 PM on the 31st the gift opens in advance, then waits again for midn
   await visit(page, '2026-12-31T19:59:30+05:30');
   const early = page.getByRole('button', { name: 'Open your New Year gift early' });
   const send = page.getByRole('button', { name: 'Send to a friend' });
-  await expect(
-    page.getByRole('timer', { name: '4 hours 1 minutes to 2027 in India' })
-  ).toBeVisible();
+  await expect(page.getByRole('timer', { name: '4 hours 1 minutes to 2027' })).toBeVisible();
   await expect(early).toHaveCount(0);
   await expect(send).toHaveCount(0);
 
