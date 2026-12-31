@@ -2,7 +2,7 @@
   The welcome gift: a box with a personal letter in it (welcome_gifts). One tap and it plays by
   itself: the box rattles, the lid flies off in a burst of light, an envelope with a heart seal
   climbs out and opens, and the letter comes to the reader. A tap while it plays skips to the
-  letter. Reused for every team: all words come from `gift`.
+  letter. Reused for every team, and for the letter to everyone: all words come from `gift`.
     sealed   closed, a nudge now and then
     opening  playing to beats.js
     open     the letter, to read; it can be played again
@@ -88,9 +88,9 @@
         <div class="wg-words">
           <p class="wg-kicker" data-w>{{ gift.team }}</p>
           <h2 id="wg-h" ref="heading" tabindex="-1" data-w>
-            Welcome, <span>{{ gift.name }}</span>
+            {{ gift.heading ?? 'Welcome,' }} <span>{{ gift.name }}</span>
           </h2>
-          <p class="wg-role" data-w>{{ gift.role }}</p>
+          <p v-if="gift.role" class="wg-role" data-w>{{ gift.role }}</p>
           <p class="wg-letter" data-w>{{ gift.letter }}</p>
           <p class="wg-sign" data-w>
             <b>{{ gift.signed_name }}</b
@@ -183,7 +183,6 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { member } from '../fixtures.js';
 import { animate, motionTimeout, reduced } from '../home/motion.js';
 import { enter, leave } from '../layers.js';
-import { markGiftOpened } from '../session.js';
 import { read, store } from '../state.js';
 import { BEATS as B, KNOCKS } from './beats.js';
 import { playChime } from './chime.js';
@@ -195,7 +194,7 @@ import heart from './art/gift-heart.webp';
 import heartAvif from './art/gift-heart.avif';
 
 const props = defineProps({ gift: { type: Object, default: null } });
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'opened']);
 
 const MOTES = 30;
 const SOUND = 'lounge-gift-sound';
@@ -237,7 +236,7 @@ const move = (x, y, k = 1, r = 0) => `translate(${x}px, ${y}px) scale(${k}) rota
 
 function open() {
   if (phase.value !== 'sealed') return;
-  markGiftOpened(props.gift.id);
+  emit('opened');
   if (reduced()) {
     settle();
     return;

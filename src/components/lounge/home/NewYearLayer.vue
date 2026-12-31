@@ -108,8 +108,9 @@ const props = defineProps({
 });
 const NewYearShare = defineAsyncComponent(() => import('./NewYearShare.vue'));
 const sharing = ref(false);
-/* Your own lantern goes out as the river darkens, and catches with the others. */
-const emit = defineEmits(['lantern']);
+/* lantern: your own goes out as the river darkens, and catches with the others.
+   rest: this year's greeting has been seen and nothing here is moving, day given back too. */
+const emit = defineEmits(['lantern', 'rest']);
 
 const root = ref(null);
 const sky = ref(null);
@@ -504,8 +505,12 @@ function end() {
   setTimeout(() => last?.stop(), 1600);
   set('back');
   later(() => !show.value && set(''), 1200);
-  later(daybreak, 900);
+  later(() => daybreak().then(rest), 900);
   if (refocus) nextTick(() => giftBtn.value?.focus({ preventScroll: true }));
+}
+
+function rest() {
+  if (!dead && !show.value && !starting && !untilOpen() && phase.value === 'open') emit('rest');
 }
 
 function onKey(ev) {
@@ -539,6 +544,7 @@ onMounted(() => {
   ro.observe(hero);
   window.addEventListener('keydown', onKey);
   if (phase.value === 'ready' && !props.from) auto(props.delay + 2600);
+  rest();
 });
 
 onBeforeUnmount(() => {

@@ -19,6 +19,7 @@
       :key="homeKey"
       :entry="entry"
       @vue:mounted="entry = 'none'"
+      @rest="homeAtRest = true"
     />
     <EventsPage v-else @cert="openCert" />
   </main>
@@ -27,10 +28,12 @@
 
   <ProfileMenu
     v-if="profileOpen"
+    :letter="letter"
     @close="profileOpen = false"
     @edit="editOpen = true"
     @certs="openCert('')"
-    @gift="giftOpen = true"
+    @gift="openGift(welcomeGift)"
+    @letter="openGift(letter)"
     @tour="retakeTour"
     @theme="tide.toggleTheme?.()"
   />
@@ -44,12 +47,12 @@
     @close="closeLoungeForm"
   />
   <CertificatesPopup v-if="certsOpen" :start="certStart" @close="certsOpen = false" />
-  <WelcomeGift v-if="giftOpen" :gift="shownGift" @close="giftOpen = false" />
+  <WelcomeGift v-if="giftOpen" :gift="shownGift" @opened="giftOpened" @close="giftOpen = false" />
   <NoticesPanel v-if="noticesOpen" :focus="noticeFocus" @close="noticesOpen = false" />
 </template>
 
 <script setup>
-import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import CertificatesPopup from './CertificatesPopup.vue';
 import EventsPage from './EventsPage.vue';
 import FormDialog from './FormDialog.vue';
@@ -67,10 +70,13 @@ import {
   closeLoungeForm,
   formById,
   lounge,
+  markGiftOpened,
   openLoungeForm,
   welcomeGift,
 } from './session.js';
 import { eventsTab } from './events.js';
+import { houseLetter, markLetterOpened } from './gift/house-letter.js';
+import { newYearOn } from './home/festival.js';
 import { loungeArrived, markTourSeen, nameCardOpen, resetTour, tourSeen } from './state.js';
 /* tide.js (theme and page switches) belongs to the motion designer; every call is optional. */
 import * as tide from './tide.js';
@@ -81,7 +87,7 @@ const router = useRouter();
 
 /* The tour is seen once ever, so returning members never download it. */
 const WelcomeTour = defineAsyncComponent(() => import('./WelcomeTour.vue'));
-/* Only the few members with a letter download it. */
+/* Only members with a letter to open download it. */
 const WelcomeGift = defineAsyncComponent(() => import('./gift/WelcomeGift.vue'));
 
 /* ---------- Views: Home and #events ---------- */
@@ -211,7 +217,16 @@ watch(
    chosen and no other pop-up. The letter shown is fixed while it is up, so marking it opened
    cannot swap it. */
 const shownGift = ref(null);
-let giftOffered = false;
+function openGift(gift) {
+  shownGift.value = gift;
+  giftOpen.value = true;
+}
+function giftOpened() {
+  /* Only a personal letter is a row with an id. */
+  if (shownGift.value.id) markGiftOpened(shownGift.value.id);
+  else markLetterOpened();
+}
+const giftOffered = ref(false);
 let cancelGift = null;
 watch(
   () => [
@@ -223,10 +238,10 @@ watch(
   ([asked, free, busy, sealed]) => {
     cancelGift?.();
     cancelGift = null;
-    if (!free || busy || giftOpen.value || !(asked || (sealed && !giftOffered))) return;
+    if (!free || busy || giftOpen.value || !(asked || (sealed && !giftOffered.value))) return;
     cancelGift = motionTimeout(
       async () => {
-        giftOffered = true;
+        giftOffered.value = true;
         if (asked) {
           const query = { ...route.query };
           delete query.room;
@@ -234,15 +249,48 @@ watch(
           // The pop-up pushes its own history entry (layers.js), so the query goes first.
           await new Promise((resolve) => setTimeout(resolve));
         }
-        giftOpen.value = true;
+        openGift(welcomeGift.value);
       },
       asked ? 500 : 1600
     );
   },
   { immediate: true }
 );
-watch(giftOpen, (on) => on && (shownGift.value = welcomeGift.value), { flush: 'sync' });
 onBeforeUnmount(() => cancelGift?.());
+
+/* The letter to everyone (src/data/house-letter.js): once per visit until it is opened. In the New
+   Year window it waits for the show over the river to end (Home's `rest`), and always for a
+   personal letter to come up first and for any other pop-up to close. */
+const homeAtRest = ref(!newYearOn());
+const letter = computed(() => (homeAtRest.value ? houseLetter() : null));
+let letterOffered = false;
+let cancelLetter = null;
+function offerLetter(ms) {
+  cancelLetter = motionTimeout(() => {
+    if (document.querySelector('dialog[open], [aria-modal="true"], .home[data-ny]'))
+      return offerLetter(1500);
+    letterOffered = true;
+    openGift(letter.value);
+  }, ms);
+}
+watch(
+  () =>
+    homeAtRest.value &&
+    lounge.ready &&
+    showHome.value &&
+    !showTour.value &&
+    !needRegion.value &&
+    (giftOffered.value || !welcomeGift.value || !!welcomeGift.value.opened_at) &&
+    !!letter.value &&
+    !letter.value.opened_at,
+  (due) => {
+    cancelLetter?.();
+    cancelLetter = null;
+    if (due && !letterOffered) offerLetter(1200);
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => cancelLetter?.());
 
 async function retakeTour() {
   tourError.value = '';
