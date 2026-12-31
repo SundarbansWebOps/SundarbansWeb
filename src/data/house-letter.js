@@ -17,7 +17,7 @@ export const HOUSE_LETTER = {
   kicker: 'To everyone in Sundarbans',
   heading: 'Happy New Year,',
   /* At most 600 characters. A blank line starts a new paragraph. */
-  letter: `If you opened this at midnight, I will not ask whether you were celebrating or staring at a pending lecture. If you opened it days later, that is fine too. I also submit things late.
+  letter: `If you opened this at midnight, we will not ask whether you were celebrating or staring at a pending lecture. If you opened it days later, that is fine too. We also submit things late.
 
 Thank you for being part of Sundarbans in 2026. Even if you only lurked in the group or downloaded one past paper the night before a quiz, you are one of us.
 
