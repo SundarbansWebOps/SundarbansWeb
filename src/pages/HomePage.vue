@@ -21,6 +21,8 @@
       <div class="rod" aria-hidden="true" />
       <!-- Desktop: the next event hangs from the rod and unrolls with the scroll. -->
       <EventScroll :rolling="rolling" :still="instant || RM" />
+      <!-- New Year days only: the house's gift comes aboard the boat, once the title has settled. -->
+      <HomeGift v-if="HomeGift && settled" :host="scrollEl" :live="heroLive" :still="RM" />
 
       <div class="paper">
         <!-- ============ Title panel ============ -->
@@ -305,8 +307,9 @@
 
 <script setup>
 import CREST from '../assets/crest.webp';
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { takeLaunchCut } from '../lib/launch.js';
+import { newYearOn } from '../components/lounge/home/festival.js';
 import EventScroll from '../components/site/EventScroll.vue';
 import EventSheet from '../components/site/EventSheet.vue';
 import LineIcon from '../components/site/LineIcon.vue';
@@ -329,6 +332,11 @@ import {
 } from '../lib/events.js';
 import { meetupCount, photoCount, portrait, regions, upper, lower } from '../lib/house.js';
 import { COMMUNITIES, TEAMS } from '../data/teams.js';
+
+// Outside the New Year days nothing of it is downloaded.
+const HomeGift = newYearOn()
+  ? defineAsyncComponent(() => import('../components/site/HomeGift.vue'))
+  : null;
 
 const forestSet = `${ASSET.forest800} 800w, ${ASSET.forest} 1400w`;
 

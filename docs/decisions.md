@@ -289,3 +289,11 @@ records remain separate from the fixed login accounts. See `docs/specs/003-backe
 
 ## 2026-11-19 — Lounge winter season is automatic, Lounge-only and CSS-only
 **Why:** Usable first: transform-only CSS snow that obeys the existing motion pauses and reduced-motion/lite costs little on modest laptops; rejected canvas/particle libraries (extra JS and GPU cost) and a member toggle (more UI for a seasonal touch). Public site deferred.
+
+## 2026-12-31 — A shared New Year gift opens on a public page, and the link carries the name
+**Chosen:** `/gift?from=Riya+Sen` opens for anyone, with no sign-in, on the Lounge's river without its session. Whoever opens it can send one on with their own name. `middleware.js` writes the name into the link preview.
+**Why:** A sign-in wall would stop the greeting at the roster. Three independent reviews agreed, and all asked for the pass-it-on step. Nothing is stored, so there is no table, no moderation and nothing to clean up. The accepted cost: anyone can edit a link to another name, so `src/lib/gift-link.js` lets through only what a name is made of.
+
+## 2026-12-31 — On the public Home, the boatman brings the New Year gift, and it opens only when tapped
+**Chosen:** 28 December to 15 January (IST), the house's gift stands on the painted boat's deck, its tag on a ribbon over the side. On phones, tablets and very short windows it hangs from the scroll's top rod instead (`place()` in `HomeGift.vue`). A tap sails boat and gift into the night on `/gift`, signed "Sundarbans House", where it opens. It never opens by itself on Home, and asks for no name until the visitor sends one on.
+**Why:** The first version hung from the rod everywhere. Raja found it stuck on the edge, and three independent reviews agreed for desktop: it was lost in the leaves, while the boat gives it a reason to be there. Phones keep the rod because the event card shrinks or hides the boat as it loads.

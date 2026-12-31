@@ -81,3 +81,92 @@ test('turning the Lounge to night sets off fireworks, and so does a tap on the n
   await tapSky();
   await expect(fireworks).toBeVisible();
 });
+
+test('from 8 PM on the 31st the gift opens in advance, then waits again for midnight', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await visit(page, '2026-12-31T19:59:30+05:30');
+  const early = page.getByRole('button', { name: 'Open your New Year gift early' });
+  const send = page.getByRole('button', { name: 'Send to a friend' });
+  await expect(page.getByRole('timer', { name: '4 hours 1 minutes to 2027' })).toBeVisible();
+  await expect(early).toHaveCount(0);
+  await expect(send).toHaveCount(0);
+
+  await page.clock.runFor(31_000);
+  await early.click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Happy New Year in advance, Riya' })
+  ).toHaveCount(1);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(early).toBeVisible();
+  await expect(send).toBeVisible();
+});
+
+test('at midnight the gift opens by itself, even after it was opened in advance', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await visit(page, '2026-12-31T23:59:00+05:30');
+  await page.getByRole('button', { name: 'Open your New Year gift early' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.clock.fastForward('00:40');
+  await page.clock.runFor(12_000);
+  await expect(page.locator('.nc-big')).toBeVisible();
+  await page.clock.runFor(12_000);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Happy New Year 2027, Riya' })
+  ).toHaveCount(1);
+});
+
+test('a gift is sent as a link signed with the name of the member', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await visit(page, '2026-12-31T21:00:00+05:30');
+  await page.getByRole('button', { name: 'Send to a friend' }).click();
+  await expect(page.getByText('Riya Sen wishes you a Happy New Year in advance')).toBeVisible();
+  const href = await page.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href');
+  expect(new URL(href).searchParams.get('text')).toContain('/gift?from=Riya+Sen');
+});
+
+test('a shared gift opens for someone who is not signed in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2027-01-01T09:00:00+05:30') });
+  await mockSupabase(page, { signedIn: false });
+  await page.goto('/gift?from=Riya+Sen');
+  await expect(
+    page.getByRole('heading', { name: 'Riya Sen sent you a New Year gift' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Open your gift' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Happy New Year 2027, from Riya' })
+  ).toHaveCount(1);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Riya Sen wishes you a Happy New Year 2027' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Send one to a friend' }).click();
+  const whatsapp = page.getByRole('link', { name: 'Send on WhatsApp' });
+  await whatsapp.click();
+  await expect(page.getByText('Add your name so they know it’s you.')).toBeVisible();
+  await page.getByLabel('Your name').fill('Aman');
+  expect(new URL(await whatsapp.getAttribute('href')).searchParams.get('text')).toContain(
+    '/gift?from=Aman'
+  );
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'visit our site' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/lounge-active/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('midnight is not missed while the member is on Events', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await visit(page, '2026-12-31T23:50:00+05:30');
+  await expect(page.getByRole('button', { name: 'Open your New Year gift early' })).toBeVisible();
+  await page.getByRole('link', { name: 'Events' }).first().click();
+  await expect(page.locator('.home')).toHaveCount(0);
+  await page.clock.fastForward('15:00');
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Happy New Year 2027, Riya' })
+  ).toHaveCount(1, { timeout: 12_000 });
+});

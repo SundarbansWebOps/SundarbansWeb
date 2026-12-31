@@ -3,6 +3,15 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 import { auth, authReady, canAdmin } from '../lib/auth.js';
 import { isFormUuid } from '../lib/lounge.js';
 
+// A shared gift link is a real address (/gift?from=…), so that middleware.js can put the sender's
+// name in its preview. The app itself lives behind the hash.
+if (/^\/gift\/?$/.test(location.pathname)) {
+  history.replaceState(history.state, '', `/#/gift${location.search}`);
+  // No flash of the public site before the gift page's code arrives, which takes both off again.
+  document.documentElement.classList.add('lounge-active');
+  document.documentElement.dataset.gift = '';
+}
+
 // Every route is lazy so a visitor to "/" downloads only the homepage chunk.
 // Paths must stay literal strings — Vite needs them statically analysable to
 // emit one chunk per page.
@@ -68,6 +77,8 @@ const routes = [
     component: () => import('../pages/AdminFilePage.vue'),
     meta: { member: true, admin: true },
   },
+  // A New Year gift a student shared. Open to everyone.
+  { path: '/gift', name: 'Gift', component: () => import('../pages/GiftPage.vue') },
   { path: '/login', name: 'Login', component: () => import('../pages/LoginPage.vue') },
   { path: '/help', component: () => import('../pages/HelpPage.vue') },
   { path: '/verify-certificate', component: () => import('../pages/VerifyPage.vue') },

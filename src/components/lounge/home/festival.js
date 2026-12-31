@@ -56,12 +56,13 @@ export function christmasOn(now = new Date(), search = location.search) {
 
 /* New Year (NewYearLayer.vue, NewYearGift.vue, NewYearNight.vue): the gift Santa forgot, and
    fireworks by night. 28 December to 15 January in India, from the day Christmas comes down: a
-   closed gift waits on the boat, opens on a member's first visit in the new year, and stays as
-   an empty box they can tap to see it again. ?newyear=gift previews the wait, ?newyear=1 the
-   opening (every time), ?newyear=0 forces it off. */
+   closed gift waits on the boat, can be opened in advance from 8 PM on the 31st, opens by itself
+   at midnight or on a member's first visit in the new year, and stays as an empty box they can
+   tap to see it again. ?newyear=gift previews the wait, eve the evening before, midnight the
+   last 75 seconds, 1 the opening (every time); 0 forces it off. */
 export function newYearOn(now = new Date(), search = location.search) {
   const force = new URLSearchParams(search).get('newyear');
-  if (force === '1' || force === 'gift') return true;
+  if (['1', 'gift', 'eve', 'midnight'].includes(force)) return true;
   if (force === '0') return false;
   const ist = new Date(now.getTime() + IST_MS);
   const day = ist.getUTCDate();

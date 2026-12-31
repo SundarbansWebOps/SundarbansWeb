@@ -1,28 +1,33 @@
-// The gift's own clock and state, shared by the gift on the boat (NewYearGift.vue) and the
-// show over the river (NewYearLayer.vue).
+// The gift's own clock and state, shared by the gift on the boat (NewYearGift.vue), the
+// countdown over the river (NewYearClock.vue) and the show (NewYearLayer.vue).
 import { ref, shallowRef } from 'vue';
+import { newYearAt } from '../../../../lib/gift-link.js';
 
-const IST_MS = 5.5 * 3600e3;
 const DAY_MS = 864e5;
 const SEEN = 'lounge-new-year-seen';
 
-/* ?newyear=gift (still waiting) or ?newyear=1 (opens every time), for previews. */
+/* For previews: ?newyear=gift (still waiting), eve (can be opened in advance), midnight (the
+   new year is 75 seconds away) or 1 (opens every time). */
 const preview = new URLSearchParams(location.search).get('newyear');
 
-const ist = new Date(Date.now() + IST_MS);
-/* The year on the tag, and the moment it begins in India. */
-export const year = ist.getUTCFullYear() + (ist.getUTCMonth() > 5 ? 1 : 0);
-const opensAt = Date.UTC(year, 0, 1) - IST_MS;
+const next = newYearAt();
+/* The year on the gift, and the moment it begins in India. */
+export const year = next.year;
+const opensAt = preview === 'midnight' ? Date.now() + 75e3 : next.opensAt;
 export function untilOpen() {
   if (preview === '1') return 0;
   const left = Math.max(0, opensAt - Date.now());
-  return preview === 'gift' ? left || 3 * DAY_MS : left;
+  if (preview === 'gift') return left || 3 * DAY_MS;
+  if (preview === 'eve') return left || 3 * 36e5;
+  return left;
 }
+const inAdvance = () =>
+  preview === 'eve' || preview === 'midnight' || (preview !== 'gift' && Date.now() >= next.eveAt);
 
 /* Each member sees it open once on its own. Storage blocked: it opens once per page load. */
 function seen() {
   try {
-    return preview !== '1' && localStorage.getItem(SEEN) === String(year);
+    return !preview && localStorage.getItem(SEEN) === String(year);
   } catch {
     return false;
   }
@@ -36,24 +41,29 @@ export function markSeen() {
   }
 }
 
-/* 'wait' (closed until the new year) -> 'ready' (trembling) -> 'opening' (light at the lid)
-   -> 'open' (the lid is off). */
-export const phase = ref(untilOpen() ? 'wait' : seen() ? 'open' : 'ready');
+/* The gift at rest: 'wait' (closed) -> 'peek' (8 PM on the 31st: a tap opens it in advance, and it
+   closes again after) -> 'ready' (the new year: it opens by itself) -> 'open' (the lid is off).
+   'opening' is the moment before the lid goes. */
+export function resting() {
+  if (untilOpen()) return inAdvance() ? 'peek' : 'wait';
+  return seen() ? 'open' : 'ready';
+}
+export const phase = ref(resting());
+/* Milliseconds to the new year; NewYearLayer keeps it ticking. */
+export const left = ref(untilOpen());
+/* The time by the gift's clock, for words that change at midnight (giftWish). */
+export const giftNow = () => next.opensAt - left.value;
 /* The greeting is on (or about to be): the rest of the night keeps still. */
 export const playing = ref(false);
 /* The paper tag on the gift: { big, small }, or null while the show runs. */
 export const tag = ref(null);
 /* Counts taps while it waits: each one shakes the gift. */
 export const shakes = ref(0);
+/* The gift was already tapped, on the public Home (HomeGift.vue): the gift page opens it on arrival. */
+export const tapped = ref(false);
 /* The gift on the boat, for the show to find where its spark starts. */
 export const giftEl = shallowRef(null);
 
-/* { big: '3 days', small: 'to go' }; the last minute is just the seconds. */
-export function countdown(left) {
-  if (left < 6e4) return { big: `${Math.ceil(left / 1e3)}`, small: '' };
-  const days = Math.ceil(left / DAY_MS);
-  if (left > DAY_MS) return { big: `${days} days`, small: 'to go' };
-  const min = Math.floor(left / 6e4);
-  const h = Math.floor(min / 60);
-  return { big: h ? `${h} h ${min % 60} min` : `${min} min`, small: 'to go' };
-}
+/* The last day: the countdown hangs over the river. */
+export const lastDay = () => left.value > 0 && left.value <= DAY_MS;
+export const daysLeft = () => Math.ceil(left.value / DAY_MS);

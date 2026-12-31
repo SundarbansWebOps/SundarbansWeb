@@ -66,12 +66,14 @@ const isLounge = computed(
   () =>
     route.name === 'Lounge' ||
     route.name === 'LoungeForm' ||
+    route.name === 'Gift' ||
     (!route.matched.length && document.documentElement.classList.contains('lounge-active'))
 );
 const isStandalone = computed(
   () =>
     route.name === 'Lounge' ||
     route.name === 'LoungeForm' ||
+    route.name === 'Gift' ||
     route.name === 'Login' ||
     route.name === 'Legacy' ||
     route.name === 'Tenure2023' ||

@@ -1,7 +1,10 @@
 <!--
   New Year on Lounge Home: the show over the river when the gift on the boat (NewYearGift.vue)
-  opens. A member's first visit in the new year opens it by itself, once; after that a tap on
-  the empty box plays it again. Loaded only in the New Year window (festival.js newYearOn).
+  opens. From 8 PM on 31 December a tap opens it in advance and it closes again. At midnight, or
+  on a member's first visit in the new year, it opens by itself, once; after that a tap on the
+  empty box plays it again. Loaded only in the New Year window (festival.js newYearOn).
+  With `from` it is a gift someone shared (GiftRiver.vue): it waits for a tap or for midnight, and
+  the sky signs it with the sender's name instead of greeting the member by theirs.
 
   One clock runs everything (motion.js time, so a hidden tab pauses it): newyear/skywriter.js
   holds the beats and draws the light; this file moves the view, the dark and the lanterns:
@@ -45,6 +48,16 @@
       :aria-label="label"
       @click="tap"
     ></button>
+    <button
+      v-if="spot && !from && !show && ['peek', 'open'].includes(phase)"
+      type="button"
+      class="gp-btn ny-share"
+      :style="shareAt"
+      @click="sharing = true"
+    >
+      Send to a friend
+    </button>
+    <NewYearShare v-if="sharing" :name="shownName" @close="sharing = false" />
     <button v-if="show" ref="skipBtn" type="button" class="ny-skip" @click="leave">
       {{ still ? 'Close' : 'Skip' }}
     </button>
@@ -53,7 +66,15 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { holdTheme, setTheme, theme } from '../../../lib/theme.js';
 import { units } from '../name-fit.js';
 import { shownName, wait } from '../state.js';
@@ -61,11 +82,14 @@ import { toggleTheme } from '../tide.js';
 import { PLATE } from './art.js';
 import { motionFrame, motionNow, motionTimeout, onScreen, reduced } from './motion.js';
 import {
-  countdown,
+  daysLeft,
   giftEl,
+  lastDay,
+  left,
   markSeen,
   phase,
   playing,
+  resting,
   shakes,
   tag,
   untilOpen,
@@ -79,7 +103,11 @@ const props = defineProps({
   phone: { type: Boolean, default: false },
   /* ms until Home's own arrival has settled. */
   delay: { type: Number, default: 600 },
+  /* Who sent this gift, on a page someone shared. */
+  from: { type: String, default: '' },
 });
+const NewYearShare = defineAsyncComponent(() => import('./NewYearShare.vue'));
+const sharing = ref(false);
 /* Your own lantern goes out as the river darkens, and catches with the others. */
 const emit = defineEmits(['lantern']);
 
@@ -94,7 +122,9 @@ const show = ref(false);
 const still = ref(false);
 const tilt = ref(0);
 const said = ref('');
-const first = computed(() => units(shownName.value)[0] ?? '');
+const first = computed(() => units(props.from || shownName.value)[0] ?? '');
+/* Opened before the new year: the greeting is the one in advance. */
+let eve = false;
 
 /* The extra sky above the painting: the same stars every time. */
 const STARS = (() => {
@@ -155,6 +185,13 @@ const target = computed(() => {
   const wide = Math.max(110, w * 1.3);
   return px(x - wide / 2, top - 62, wide);
 });
+/* Under the boat; on a phone, under the tag, over open water. */
+const shareAt = computed(() => {
+  const { x, w, bottom } = spot.value;
+  return props.phone
+    ? { left: `${x + w / 2 + 22}px`, top: `${bottom - 11}px` }
+    : { left: `${x - w * 0.95}px`, top: `${bottom + 52}px` };
+});
 const hole = computed(() => ({
   '--gx': `${spot.value?.x ?? 0}px`,
   '--gy': `${(spot.value?.y ?? 0) + 10}px`,
@@ -173,7 +210,8 @@ function sceneNow() {
     tilt: tilt.value,
     phone: props.phone,
     year,
-    name: first.value,
+    eve,
+    name: props.from ? `from ${first.value}` : first.value,
     gift: spot.value ?? { x: hw * 0.2, y: hh * 0.7, w: 60 },
   };
 }
@@ -182,38 +220,61 @@ function sceneNow() {
 
 let early = false;
 let tick = 0;
+/* The new year has not come yet on this page: when it does, the gift opens by itself. */
+let due = untilOpen() > 0;
+/* 8 PM or midnight may have passed while the member was on another page of the Lounge. */
+if (!props.from && ['wait', 'peek'].includes(phase.value)) phase.value = resting();
+/* Too close to midnight to open it in advance: the greeting would run into the new year. */
+const LAST_MS = 20e3;
+const almost = () => left.value > 0 && left.value < LAST_MS;
 function retag() {
   clearTimeout(tick);
   if (dead) return;
-  if (phase.value === 'wait') {
-    const left = untilOpen();
-    if (!left) {
-      phase.value = 'ready';
-      return;
-    }
-    /* The last day counts down by itself; the last minute, second by second. */
-    const { big, small } = countdown(left);
-    if (left < 6e4) tag.value = { big, small };
-    else if (early) tag.value = { big: 'Not yet!', small: `${big} ${small}` };
-    else
-      tag.value = { big: first.value, small: left < 864e5 ? `${big} ${small}` : `open in ${year}` };
-    tick = setTimeout(retag, left < 9e4 ? 200 : 15e3);
-  } else if (phase.value === 'ready') {
-    tag.value = { big: first.value, small: `open in ${year}` };
-  } else {
-    tag.value = phase.value === 'open' && !show.value ? { big: '', small: 'See it again' } : null;
+  left.value = untilOpen();
+  if (due && !left.value && !starting) {
+    if (!show.value) strike();
+    else if (eve) leave(); /* the new year does not wait for the greeting in advance */
   }
+  /* 8 PM comes while the page is open. */
+  if (phase.value === 'wait') phase.value = resting();
+  tag.value = show.value ? null : words();
+  /* On each second of the last day, for the countdown. */
+  if (left.value) tick = setTimeout(retag, lastDay() ? (left.value % 1000) + 5 : 15e3);
+}
+function words() {
+  const days = daysLeft();
+  if (early && almost()) return { big: 'Almost!', small: 'Seconds to go' };
+  if (phase.value === 'wait') {
+    if (early) return { big: 'Not yet!', small: lastDay() ? 'From 8 PM' : `${days} days to go` };
+    return { big: first.value, small: lastDay() ? 'opens at 8 PM' : `open in ${year}` };
+  }
+  if (props.from && phase.value !== 'open')
+    return { big: `From\u00a0${first.value}`, small: 'Tap to open' };
+  if (phase.value === 'peek')
+    return { big: first.value, small: peeked ? 'opens at midnight' : 'open it early' };
+  if (phase.value === 'ready') return { big: first.value, small: `open in ${year}` };
+  return phase.value === 'open' ? { big: '', small: 'See it again' } : null;
+}
+let peeked = false;
+/* Midnight: "2027" has the sky for a moment (NewYearClock.vue), then the gift goes. */
+function strike() {
+  due = false;
+  phase.value = 'ready';
+  auto(1500);
 }
 watch([phase, show, first], retag);
 
 const label = computed(() => {
+  if (props.from && phase.value !== 'open') return `Open the New Year gift from ${props.from}`;
+  if (phase.value === 'peek') return 'Open your New Year gift early';
   if (phase.value === 'wait')
     return `A gift on the boat${first.value ? ` for ${first.value}` : ''}: open in ${year}`;
   return phase.value === 'open' ? 'See your New Year greeting again' : 'Open your New Year gift';
 });
 
 function tap() {
-  if (phase.value === 'wait') {
+  left.value = untilOpen();
+  if (phase.value === 'wait' || almost()) {
     shakes.value++;
     early = true;
     retag();
@@ -228,7 +289,7 @@ function tap() {
 }
 let clearEarly = () => {};
 
-/* The first visit opens it: once Home has arrived, with the river in view and nothing (the
+/* The first visit, or midnight, opens it: once Home has arrived, with the river in view and nothing (the
    welcome tour, a dialog) over it. */
 let waited = false;
 let cancelAuto = () => {};
@@ -247,7 +308,6 @@ function auto(ms) {
     } else start(false);
   }, ms);
 }
-watch(phase, (p) => p === 'ready' && auto(2600));
 
 /* ---------- The show ---------- */
 
@@ -285,6 +345,8 @@ async function nightfall() {
     if (theme.value !== 'dark') await wait(300);
   }
   giveBack();
+  /* Left while night was falling: the day comes straight back. */
+  if (dead) return void (theme.value = 'light');
   if (theme.value === 'dark') borrowed = giveBack;
   await wait(500);
 }
@@ -299,11 +361,18 @@ async function daybreak() {
 async function start(byTap) {
   if (show.value || starting || !hero) return;
   starting = true;
+  eve = untilOpen() > 0;
   playing.value = true;
   replay = phase.value === 'open';
   cancelAuto();
   /* A sound may only begin in the tap itself. */
-  sound = byTap && !reduced() ? openSound(0.85) : null;
+  try {
+    sound = byTap && !reduced() ? openSound(0.85) : null;
+    /* An iPhone lets it play only if it wakes now, before the wait for nightfall. */
+    sound?.now(12);
+  } catch (err) {
+    console.error(err); /* the show goes on without it */
+  }
   measure();
   if (!reduced()) await nightfall();
   if (dead) return sound?.stop();
@@ -338,7 +407,7 @@ async function start(byTap) {
     [BEATS.relight + 1.3, () => emit('lantern', true)],
     [BEATS.end - 1, () => set('back')],
   ];
-  sound?.greeting(sound.now(LENGTH));
+  sound?.greeting(sound.now(LENGTH), eve);
   const frame = (now) => {
     const dt = now - last;
     last = now;
@@ -371,9 +440,15 @@ function pose(k) {
   if (veil.value) veil.value.style.opacity = (dark * k).toFixed(3);
 }
 
+/* The real one opens by itself once; in advance or from a friend, it does not count. */
+function done() {
+  if (eve) peeked = true;
+  else if (!props.from) markSeen();
+}
 function greeted() {
-  markSeen();
-  said.value = `Happy New Year ${year}${first.value ? `, ${first.value}` : ''}`;
+  done();
+  const who = first.value ? `, ${props.from ? 'from ' : ''}${first.value}` : '';
+  said.value = `Happy New Year ${eve ? 'in advance' : year}${who}`;
 }
 
 function showStill() {
@@ -395,7 +470,7 @@ function leave() {
   cancelFrame();
   cues = [];
   sound?.stop();
-  markSeen();
+  done();
   phase.value = 'open';
   emit('lantern', true);
   set('back');
@@ -421,6 +496,9 @@ function end() {
   leaving = false;
   engine?.destroy();
   engine = null;
+  /* Opened in advance: the lid goes back on until midnight, which may just have struck. */
+  if (eve && !props.from) phase.value = resting();
+  retag();
   const last = sound;
   sound = null;
   setTimeout(() => last?.stop(), 1600);
@@ -460,7 +538,7 @@ onMounted(() => {
   });
   ro.observe(hero);
   window.addEventListener('keydown', onKey);
-  if (phase.value === 'ready') auto(props.delay + 2600);
+  if (phase.value === 'ready' && !props.from) auto(props.delay + 2600);
 });
 
 onBeforeUnmount(() => {
@@ -475,14 +553,19 @@ onBeforeUnmount(() => {
   engine?.destroy();
   look(0);
   set('');
-  /* Left in the middle of the first time: not greeted yet, so it is a closed gift again. */
-  if (show.value && t < BEATS.done && !still.value && !leaving)
-    phase.value = replay ? 'open' : 'ready';
+  /* Left in the middle. In advance: closed until midnight. The first time, before the greeting is
+     written: not greeted yet, so it is a closed gift again. */
+  if (show.value && !props.from) {
+    if (eve) phase.value = resting();
+    else if (t < BEATS.done && !still.value && !leaving) phase.value = replay ? 'open' : 'ready';
+  }
   if (borrowed && theme.value === 'dark') {
     setTheme('light');
     borrowed();
   }
 });
+
+defineExpose({ open: tap });
 </script>
 
 <style scoped>
@@ -569,6 +652,12 @@ onBeforeUnmount(() => {
   outline: 3px solid var(--lamp);
   outline-offset: 2px;
 }
+.ny-share {
+  position: absolute;
+  z-index: 5;
+  white-space: nowrap;
+  animation: ny-in 400ms linear backwards;
+}
 .ny-skip {
   position: absolute;
   z-index: 7;
@@ -607,6 +696,7 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .ny-sky i,
+  .ny-share,
   .ny-skip {
     animation: none;
   }
