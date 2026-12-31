@@ -15,7 +15,7 @@ test('a letter opens at midnight in India and lasts to the end of its last day',
 
 /* Anyone may edit the letter: this catches a wrong date or a letter too long for the card. */
 test('the letter to everyone is complete, dated and short enough', () => {
-  for (const key of ['id', 'title', 'kicker', 'heading', 'letter', 'signed'])
+  for (const key of ['id', 'title', 'kicker', 'heading', 'letter', 'signed', 'signedRole'])
     assert.ok(HOUSE_LETTER[key].trim(), `${key} is empty`);
   assert.ok(HOUSE_LETTER.letter.length <= 600, `${HOUSE_LETTER.letter.length} characters`);
   for (const key of ['from', 'until']) assert.match(HOUSE_LETTER[key], /^\d{4}-\d\d-\d\d$/);

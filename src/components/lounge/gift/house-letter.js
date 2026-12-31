@@ -17,7 +17,7 @@ const openedBy = ref('');
 export function houseLetter() {
   const now = Math.max(loungeClock.value, Date.now());
   if (!member.id || !(preview || letterLive(HOUSE_LETTER, now))) return null;
-  const { id, title, kicker, heading, letter, signed } = HOUSE_LETTER;
+  const { id, title, kicker, heading, letter, signed, signedRole } = HOUSE_LETTER;
   return {
     title,
     team: kicker,
@@ -25,6 +25,7 @@ export function houseLetter() {
     name: units(shownName.value)[0] ?? 'you',
     letter,
     signed_name: signed,
+    signed_role: signedRole,
     opened_at: openedBy.value === member.id || (!preview && read(key()) === id),
   };
 }

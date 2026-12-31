@@ -17,12 +17,14 @@ export const HOUSE_LETTER = {
   kicker: 'To everyone in Sundarbans',
   heading: 'Happy New Year,',
   /* At most 600 characters. A blank line starts a new paragraph. */
-  letter: `If you opened this at midnight, we will not ask whether you were celebrating or staring at a pending lecture. If you opened it days later, that is fine too. We also submit things late.
+  letter: `If you opened this at midnight, I will not ask whether you were celebrating or staring at a pending lecture. If you opened it days later, that is fine too. I also submit things late.
 
 Thank you for being part of Sundarbans in 2026. Even if you only lurked in the group or downloaded one past paper the night before a quiz, you are one of us.
 
 May 2027 bring you steady Wi-Fi, kind deadlines, and a few weekends where you actually do nothing.
 
-See you in the Lounge,`,
-  signed: 'Sundarbans House',
+See you at Paradox 2027,`,
+  /* Who it is from, and what they do. */
+  signed: 'Anuraj Jit Saikia',
+  signedRole: 'Web Admin, Sundarbans House',
 };
