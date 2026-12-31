@@ -592,7 +592,7 @@ export async function listEvents({ view = 'upcoming' } = {}) {
   const countableIds = visible
     .filter((e) => e.entry_mode !== 'open' && canManageEvent(e))
     .map((e) => e.id);
-  // House-wide drafts an RC or Web Ops asked to publish (RLS: requesters see their own; Super
+  // House-wide drafts an RC, Head or Web Ops asked to publish (RLS: requesters see their own; Super
   // Admins and Web Ops see all, so `mine` decides who may cancel).
   const [pending, regCounts] = await Promise.all([
     supabase
@@ -618,10 +618,10 @@ export async function listEvents({ view = 'upcoming' } = {}) {
   });
 }
 
-// An RC's or Web Ops member's own unpublished house-wide draft; once a Super Admin publishes it,
+// An RC's, Head's, Co-Head's or Web Ops member's own unpublished house-wide draft; once a Super Admin publishes it,
 // only they manage it.
 export const isMyHouseDraft = (event) =>
-  (isRc.value || isWebOps.value) &&
+  (isRc.value || isHead.value || isWebOps.value) &&
   event.region_id == null &&
   event.community_id == null &&
   !event.published_at &&
@@ -639,7 +639,10 @@ export function canManageEvent(event) {
       isMyHouseDraft(event)
     );
   if (isHead.value)
-    return event.community_id === auth.dashboard.community_id && event.region_id == null;
+    return (
+      (event.community_id === auth.dashboard.community_id && event.region_id == null) ||
+      isMyHouseDraft(event)
+    );
   return false;
 }
 
@@ -699,7 +702,25 @@ export async function deleteEvent(id) {
   return unwrap(await supabase.rpc('soft_delete_event', { p_event_id: id, p_deleted: true }));
 }
 
-// RC house-wide drafts go live only when a Super Admin approves this request.
+// Other events starting on the same day in India, drafts included, as far as the caller may see them:
+// shown before publishing so nobody puts out a second copy of an event.
+export async function eventsOnSameDay({ id, starts_at }) {
+  const day = new Date(starts_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const from = new Date(`${day}T00:00:00+05:30`);
+  const rows = await supabase
+    .from('events')
+    .select('id, name, starts_at, ends_at, published_at, community_id, region_id, panbs')
+    .is('deleted_at', null)
+    .is('cancelled_at', null)
+    .eq('archive', false)
+    .gte('starts_at', from.toISOString())
+    .lt('starts_at', new Date(from.getTime() + 864e5).toISOString())
+    .order('starts_at')
+    .then(unwrap);
+  return rows.filter((e) => e.id !== id);
+}
+
+// House-wide drafts by RCs, Heads and Web Ops go live only when a Super Admin approves this request.
 export const requestEventPublish = (eventId, reason) =>
   supabase
     .rpc('request_event_publish', { p_event_id: eventId, p_reason: reason || null })
