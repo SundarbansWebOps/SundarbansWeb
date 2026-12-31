@@ -27,7 +27,7 @@
         </div>
       </div>
 
-      <div class="gr-foot" :class="{ after }">
+      <div v-show="!arriving" class="gr-foot" :class="{ after }">
         <p class="gr-house">
           <img :src="CREST" alt="" width="30" height="30" />
           Sundarbans House, IIT Madras BS
@@ -54,7 +54,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CREST from '../../../assets/crest.webp';
 import { giftWish } from '../../../lib/gift-link.js';
 import HomeWorld from './HomeWorld.vue';
@@ -67,8 +67,8 @@ import NewYearNight from './NewYearNight.vue';
 import NewYearShare from './NewYearShare.vue';
 import RiverBoat from './RiverBoat.vue';
 import { useHeroGeo } from './geo.js';
-import { onScreen, vLoop } from './motion.js';
-import { giftNow, phase, playing, resting } from './newyear/moment.js';
+import { onScreen, reduced, vLoop } from './motion.js';
+import { giftNow, phase, playing, resting, tapped } from './newyear/moment.js';
 
 const props = defineProps({ from: { type: String, required: true } });
 
@@ -82,9 +82,28 @@ const heroOn = () => onScreen(heroEl.value);
 phase.value = 'ready';
 onBeforeUnmount(() => (phase.value = resting()));
 
+/* Tapped on the public Home (HomeGift.vue): the page change carries that gift onto the boat, and it
+   opens as soon as it lands. */
+const arriving = ref(tapped.value);
+tapped.value = false;
+function land() {
+  layer.value?.open();
+  arriving.value = playing.value;
+}
+onMounted(() => {
+  if (!arriving.value) return;
+  if (!document.startViewTransition || reduced()) return land();
+  document.addEventListener('pagetransitionend', land, { once: true });
+});
+onBeforeUnmount(() => document.removeEventListener('pagetransitionend', land));
+
 const sharing = ref(false);
 const after = ref(false);
-watch(playing, (on) => !on && (after.value = true));
+watch(playing, (on) => {
+  if (on) return;
+  after.value = true;
+  arriving.value = false;
+});
 const wish = computed(() => giftWish(props.from, giftNow()));
 </script>
 
@@ -159,5 +178,29 @@ const wish = computed(() => giftWish(props.from, giftNow()));
 /* The words step aside for the show, like everything on Home that is not the river. */
 .home[data-ny]:not([data-ny='back']) .gr-foot {
   visibility: hidden;
+}
+
+/* From the public Home: its gift comes down from the rod onto the deck, and its boat sails from
+   day into night (HomeGift.vue sets data-sail for the length of the page change). */
+[data-sail] :is(.pat, .gr) .ng {
+  view-transition-name: ny-gift;
+}
+/* It opens when it lands: no "Tap to open" on the way. */
+[data-sail] .gr .ng-tag {
+  visibility: hidden;
+}
+[data-sail='boat'] :is(.pat .boat, .gr .h-boat) {
+  view-transition-name: ny-boat;
+}
+[data-sail]::view-transition-group(*) {
+  animation-duration: 1000ms;
+  animation-timing-function: cubic-bezier(0.55, 0, 0.15, 1);
+}
+[data-sail]::view-transition-old(*),
+[data-sail]::view-transition-new(*) {
+  animation-duration: 1000ms;
+}
+[data-sail]::view-transition-group(ny-gift) {
+  z-index: 1;
 }
 </style>

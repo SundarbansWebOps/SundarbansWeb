@@ -2,8 +2,9 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-// Big code only an admin or a certificate needs; kept when first used, not ahead of time.
-const ON_DEMAND = /^(admin|certificate)/i;
+// Big code only an admin or a certificate needs, and the New Year gift on Home, needed for a few
+// days a year; kept when first used, not ahead of time.
+const ON_DEMAND = /^(admin|certificate|homegift)/i;
 
 export function serviceWorker() {
   return {

@@ -59,6 +59,8 @@ export const playing = ref(false);
 export const tag = ref(null);
 /* Counts taps while it waits: each one shakes the gift. */
 export const shakes = ref(0);
+/* The gift was already tapped, on the public Home (HomeGift.vue): the gift page opens it on arrival. */
+export const tapped = ref(false);
 /* The gift on the boat, for the show to find where its spark starts. */
 export const giftEl = shallowRef(null);
 

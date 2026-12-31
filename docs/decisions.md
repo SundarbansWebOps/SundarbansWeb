@@ -293,3 +293,7 @@ records remain separate from the fixed login accounts. See `docs/specs/003-backe
 ## 2026-12-31 — A shared New Year gift opens on a public page, and the link carries the name
 **Chosen:** `/gift?from=Riya+Sen` opens for anyone, with no sign-in, on the Lounge's river without its session. Whoever opens it can send one on with their own name. `middleware.js` writes the name into the link preview.
 **Why:** A sign-in wall would stop the greeting at the roster. Three independent reviews agreed, and all asked for the pass-it-on step. Nothing is stored, so there is no table, no moderation and nothing to clean up. The accepted cost: anyone can edit a link to another name, so `src/lib/gift-link.js` lets through only what a name is made of.
+
+## 2026-12-31 — On the public Home, the New Year gift hangs from the rod and opens only when tapped
+**Chosen:** 28 December to 15 January (IST), the house's gift hangs from the scroll's top rod, across from the event scroll. A tap carries it onto the boat on `/gift`, signed "Sundarbans House", where it opens. It never opens by itself on Home, and asks for no name until the visitor sends one on.
+**Why:** On the painted boat (the Lounge's spot) it hits the motto on a 1366×650 laptop, and there is no boat to put it on when a phone shows the event card. The rod is in view at every size. A festive layer over the whole scene would get in the way of people who came for papers or events.
