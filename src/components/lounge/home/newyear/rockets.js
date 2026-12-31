@@ -197,15 +197,16 @@ export function createRockets(canvas, now) {
       s.burst(x, y, t, { n: 130, reach: w * 1.05, color: GOLD, life: 1.7, size: 1.3, inner: 0.7 });
       add(s.done(), t + 3);
     },
-    /* A shell whose stars spell a word (the year), w px wide. */
-    word({ text, x, y, w, from }) {
+    /* Moonlight writes a word (the year), w px wide: its stars drift in from `from` and settle in
+       the order a pen would draw them, over `write` seconds, then sink and go out together. */
+    word({ text, x, y, w, from, write = 1.7 }) {
       const s = sketch(u, Math.random);
-      const t = now();
-      const up = 0.95;
-      s.fly([from.x, from.y], [x, y], t, t + up, 0.05, { width: 2 * u, rate: 160, slow: 1.8 });
+      const t = now() + 0.2;
       const ink = writeText(text);
       const k = w / (ink.right - ink.left);
       const gap = 3.6 * u;
+      const away = Math.hypot(from.x - x, from.y - y);
+      const [ux, uy] = [(from.x - x) / away, (from.y - y) / away];
       for (const stroke of ink.strokes) {
         let left = 0;
         for (let i = 1; i < stroke.length; i++) {
@@ -214,30 +215,30 @@ export function createRockets(canvas, now) {
           const len = Math.hypot(bx - ax, by - ay) * k;
           for (; left < len; left += gap) {
             const q = left / len;
-            const dx = (ax + (bx - ax) * q - (ink.left + ink.right) / 2) * k;
+            const ex = ax + (bx - ax) * q;
+            const dx = (ex - (ink.left + ink.right) / 2) * k;
             const dy = (ay + (by - ay) * q - (ink.top + ink.bottom) / 2) * k;
+            const drift = some(8, 34) * u;
+            const lit = write * ((ex - ink.left) / (ink.right - ink.left)) + some(0, 0.18);
             s.spark({
-              x,
-              y,
+              x: x + dx + ux * drift,
+              y: y + dy + uy * drift,
               /* The air stops each star exactly on its place in the word. */
-              vx: dx * 3.4,
-              vy: dy * 3.4,
-              t: t + up + Math.random() * 0.14,
-              life: 4.4 + Math.random() * 1.2,
-              size: 1.75 * Math.sqrt(u),
-              color: Math.random() < 0.3 ? CREAM : GOLD,
+              vx: -ux * drift * 3.4,
+              vy: -uy * drift * 3.4,
+              t: t + lit,
+              life: write - lit + some(6, 7),
+              size: 1.9 * root(),
+              color: Math.random() < 0.6 ? CREAM : GOLD,
               drag: 3.4,
-              g: 9 * u,
-              glow: 0.85,
-              streak: 2.1,
+              g: 4 * u,
+              glow: 1.15,
             });
           }
           left -= len;
         }
       }
-      s.burst(x, y, t + up, { n: 90, reach: w * 0.62, color: PALETTE[0], life: 1.3, size: 1.2 });
-      add(s.done(), t + up + 5.8);
-      return { opens: up };
+      add(s.done(), t + write + 7.2);
     },
     /* Gold caught in a tree's branches: it glitters there, then lets go and falls. `spots` are
        [x, y] px, `lands` the y it falls to. */

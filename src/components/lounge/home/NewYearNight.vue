@@ -211,20 +211,23 @@ function moonrise(moon) {
       },
       { duration: 4200, easing: 'ease-in-out' }
     );
-  const { opens } = rockets.word({
+  /* On the last day the countdown's flags hang there: beside them, or on a phone under them. */
+  const flags = one('.nc');
+  const w = Math.min(geo.hw * (flags ? 0.42 : 0.56), 430);
+  let [x, y] = props.phone ? [0.42, 0.36] : [0.56, 0.4];
+  if (flags && !props.phone) [x, y] = [0.25, 0.36];
+  rockets.word({
     text: String(year),
-    x: geo.hw * (props.phone ? 0.42 : 0.56),
-    y: geo.hz * (props.phone ? 0.36 : 0.4),
-    w: Math.min(geo.hw * 0.56, 430),
+    x: geo.hw * x,
+    y: flags && props.phone ? flags.y + flags.h + 16 + w * 0.13 : geo.hz * y,
+    w,
     from: { x: moon.x + moon.w / 2, y: moon.y + moon.h / 2 },
   });
   run();
   if (!sound) return;
   const t = sound.now(8);
-  sound.lift(t, opens, 0.12, 0.4);
-  sound.boom(t + opens + LATE, 0.2, 0.1);
-  sound.chord(t + opens, [50, 57, 62, 66, 69], 0.024, 0.2, 1.4, 2);
-  [78, 74, 78, 81].forEach((m, i) => sound.tine(t + opens + 0.25 + i * 0.19, m, 0.08, i * 0.15));
+  sound.chord(t + 0.15, [50, 57, 62, 66, 69], 0.024, 0.5, 1.6, 2);
+  [74, 78, 81, 86, 90].forEach((m, i) => sound.tine(t + 0.3 + i * 0.36, m, 0.075, 0.5 - i * 0.2));
 }
 
 function release(lantern) {
