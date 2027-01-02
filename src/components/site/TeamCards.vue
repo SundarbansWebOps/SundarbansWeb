@@ -5,7 +5,7 @@
   rosters keep the 2026–27 seats.
 -->
 <template>
-  <ul ref="root" class="teams" @keydown.esc="close">
+  <ul ref="root" class="teams" :class="{ quad: teams.length === 4 }" @keydown.esc="close">
     <template v-for="(t, i) in teams" :key="t.id">
       <li
         :id="`team-${t.id}`"
@@ -33,9 +33,9 @@
           @click="toggle(i)"
         >
           <!-- Only heads and co-heads show here; a team without them shows just the count. -->
-          <span v-if="t.people.some((p) => p.lead)" class="faces" aria-hidden="true">
+          <span v-if="t.people.some((p) => p.lead && p.img)" class="faces" aria-hidden="true">
             <img
-              v-for="p in t.people.filter((p) => p.lead).slice(0, 5)"
+              v-for="p in t.people.filter((p) => p.lead && p.img).slice(0, 5)"
               :key="p.name"
               :src="portrait.face(p.img)"
               alt=""
@@ -83,8 +83,9 @@ const props = defineProps({ teams: { type: Array, required: true } });
 const panelId = `team-panel-${useId()}`;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow = matchMedia('(max-width: 860px)');
-const cols = ref(narrow.matches ? 1 : 3);
-const onNarrow = () => (cols.value = narrow.matches ? 1 : 3);
+const isNarrow = ref(narrow.matches);
+const cols = computed(() => (isNarrow.value ? 1 : props.teams.length === 4 ? 2 : 3));
+const onNarrow = () => (isNarrow.value = narrow.matches);
 
 const root = ref(null);
 const shown = ref(reduced);
@@ -170,6 +171,9 @@ onBeforeUnmount(() => {
   padding: 0;
   list-style: none;
   overflow-anchor: none;
+}
+.teams.quad {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .slot {
   grid-column: 1 / -1;
@@ -376,7 +380,8 @@ h3 {
   }
 }
 @media (max-width: 860px) {
-  .teams {
+  .teams,
+  .teams.quad {
     grid-template-columns: minmax(0, 1fr);
   }
 }

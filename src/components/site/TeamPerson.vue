@@ -6,8 +6,9 @@
 <template>
   <div class="person" :class="{ lead }">
     <div class="face front">
-      <span class="photo">
-        <img :src="portrait.card(p.img)" :alt="p.name" decoding="async" />
+      <span class="photo" :class="{ blank: !p.img }">
+        <img v-if="p.img" :src="portrait.card(p.img)" :alt="p.name" decoding="async" />
+        <span v-else class="initials" aria-hidden="true">{{ initials }}</span>
       </span>
       <span class="info">
         <small class="role">{{ p.role }}</small>
@@ -24,12 +25,22 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import { portrait } from '../../lib/house.js';
 
-defineProps({
+const props = defineProps({
   p: { type: Object, required: true },
   lead: Boolean,
 });
+
+const initials = computed(() =>
+  props.p.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('')
+);
 </script>
 
 <style scoped>
@@ -95,6 +106,17 @@ defineProps({
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.photo.blank {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c, var(--mari-ink)) 10%, var(--sunk));
+}
+.initials {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: color-mix(in srgb, var(--c, var(--mari-ink)) 72%, var(--ink));
 }
 .info {
   display: grid;
