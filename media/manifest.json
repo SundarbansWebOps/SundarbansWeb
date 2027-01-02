@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-10-19T09:00:40.259Z",
+  "updatedAt": "2027-01-02T07:58:34.961Z",
   "assets": [
     {
       "order": 1,
@@ -1699,6 +1699,116 @@
       "bytes": 49680,
       "format": "webp",
       "uploadedAt": "2026-10-19T09:00:40.258Z"
+    },
+    {
+      "order": 163,
+      "filename": "Kumar_Vaibhav.jpg",
+      "source": "media/teams/Kumar_Vaibhav.jpg",
+      "publicId": "sundarbans/teams/Kumar_Vaibhav",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798817579/sundarbans/teams/Kumar_Vaibhav.jpg",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798817579/sundarbans/teams/Kumar_Vaibhav.jpg",
+      "bytes": 68330,
+      "format": "jpg",
+      "uploadedAt": "2027-01-01T15:33:00.352Z"
+    },
+    {
+      "order": 164,
+      "filename": "Hasini_Cheppali.jpg",
+      "source": "media/teams/Hasini_Cheppali.jpg",
+      "publicId": "sundarbans/teams/Hasini_Cheppali",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798823331/sundarbans/teams/Hasini_Cheppali.jpg",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798823331/sundarbans/teams/Hasini_Cheppali.jpg",
+      "bytes": 49193,
+      "format": "jpg",
+      "uploadedAt": "2027-01-01T17:08:52.692Z"
+    },
+    {
+      "order": 165,
+      "filename": "Umar_Mukhtar.png",
+      "source": "media/teams/Umar_Mukhtar.png",
+      "publicId": "sundarbans/teams/Umar_Mukhtar",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876394/sundarbans/teams/Umar_Mukhtar.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876394/sundarbans/teams/Umar_Mukhtar.png",
+      "bytes": 635215,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:53:17.638Z"
+    },
+    {
+      "order": 166,
+      "filename": "Abantika_Biswas.png",
+      "source": "media/teams/Abantika_Biswas.png",
+      "publicId": "sundarbans/teams/Abantika_Biswas",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876372/sundarbans/teams/Abantika_Biswas.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876372/sundarbans/teams/Abantika_Biswas.png",
+      "bytes": 617424,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:52:55.204Z"
+    },
+    {
+      "order": 167,
+      "filename": "Aditi_gupta.png",
+      "source": "media/teams/Aditi_gupta.png",
+      "publicId": "sundarbans/teams/Aditi_gupta",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876375/sundarbans/teams/Aditi_gupta.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876375/sundarbans/teams/Aditi_gupta.png",
+      "bytes": 790654,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:52:59.272Z"
+    },
+    {
+      "order": 168,
+      "filename": "Chris_James_Macwan.png",
+      "source": "media/teams/Chris_James_Macwan.png",
+      "publicId": "sundarbans/teams/Chris_James_Macwan",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876381/sundarbans/teams/Chris_James_Macwan.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876381/sundarbans/teams/Chris_James_Macwan.png",
+      "bytes": 647685,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:53:04.470Z"
+    },
+    {
+      "order": 169,
+      "filename": "Khadijah_Khalid.png",
+      "source": "media/teams/Khadijah_Khalid.png",
+      "publicId": "sundarbans/teams/Khadijah_Khalid",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876385/sundarbans/teams/Khadijah_Khalid.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876385/sundarbans/teams/Khadijah_Khalid.png",
+      "bytes": 704263,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:53:07.667Z"
+    },
+    {
+      "order": 170,
+      "filename": "Nageswaran_Sairam.png",
+      "source": "media/teams/Nageswaran_Sairam.png",
+      "publicId": "sundarbans/teams/Nageswaran_Sairam",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876388/sundarbans/teams/Nageswaran_Sairam.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876388/sundarbans/teams/Nageswaran_Sairam.png",
+      "bytes": 713081,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:53:10.569Z"
+    },
+    {
+      "order": 171,
+      "filename": "Sumit_khuswah.png",
+      "source": "media/teams/Sumit_khuswah.png",
+      "publicId": "sundarbans/teams/Sumit_khuswah",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876392/sundarbans/teams/Sumit_khuswah.png",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876392/sundarbans/teams/Sumit_khuswah.png",
+      "bytes": 669097,
+      "format": "png",
+      "uploadedAt": "2027-01-02T07:53:14.836Z"
+    },
+    {
+      "order": 172,
+      "filename": "Navya_R.jpg",
+      "source": "media/teams/Navya_R.jpg",
+      "publicId": "sundarbans/teams/Navya_R",
+      "url": "https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1798876712/sundarbans/teams/Navya_R.jpg",
+      "masterUrl": "https://res.cloudinary.com/l59gy0g2/image/upload/v1798876712/sundarbans/teams/Navya_R.jpg",
+      "bytes": 52810,
+      "format": "jpg",
+      "uploadedAt": "2027-01-02T07:58:34.958Z"
     }
   ]
 }

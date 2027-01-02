@@ -54,7 +54,7 @@ const item = (t) => ({
   id: t.id,
   name: t.name,
   color: tint(t),
-  heads: t.people.filter((p) => p.lead),
+  heads: t.people.filter((p) => p.lead && p.img),
 });
 
 // Same colour rule as TeamCards: a community takes its wing colour, a team takes marigold.

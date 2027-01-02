@@ -16,7 +16,7 @@
       <div v-if="phase !== 'done'" class="layer ink">
         <img :src="fig.src" alt="" draggable="false" />
         <img
-          v-for="pt in fig.parts"
+          v-for="pt in inkParts"
           :key="`i${pt.src}`"
           class="part"
           :src="pt.src"
@@ -73,6 +73,7 @@ const ar = (props.fig.w / (props.fig.h * (v1 - v0))).toFixed(4);
 const plateStyle = { top: `${(-v0 / (v1 - v0)) * 100}%`, height: `${100 / (v1 - v0)}%` };
 const under = props.fig.parts.filter((pt) => pt.under);
 const over = props.fig.parts.filter((pt) => !pt.under);
+const inkParts = props.fig.parts.filter((pt) => !pt.glow);
 
 const box = (pt) => ({
   left: `${pt.x}%`,
@@ -551,6 +552,66 @@ onBeforeUnmount(() => {
 .talks.done .color {
   transform-origin: 50% 95%;
   animation: breathe 4.2s ease-in-out infinite;
+}
+
+/* Girls: subtle drifting blossoms, swaying lotus buds and a quiet diya shimmer. */
+.pt-girls-lotus {
+  animation: girls-sway 5.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -2.7s);
+}
+@keyframes girls-sway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5%) rotate(2.6deg);
+  }
+}
+.pt-girls-blossom {
+  animation: girls-bob 6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -3s);
+}
+@keyframes girls-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3.5%) rotate(-2.2deg);
+  }
+}
+.pt-girls-petal {
+  animation: girls-drift 4.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -2.4s);
+}
+@keyframes girls-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(-3%, -5%) rotate(4deg);
+  }
+}
+.pt-girls-flame {
+  mix-blend-mode: screen;
+  animation: girls-flame 2.8s ease-in-out infinite;
+}
+@keyframes girls-flame {
+  0%,
+  100% {
+    transform: scale(0.95, 0.96);
+    opacity: 0.58;
+  }
+  38% {
+    transform: scale(1.06, 1.09) skewX(1.6deg);
+    opacity: 0.92;
+  }
+  68% {
+    transform: scale(0.98, 1.03) skewX(-1.4deg);
+    opacity: 0.72;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

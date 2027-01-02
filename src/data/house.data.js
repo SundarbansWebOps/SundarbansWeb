@@ -86,12 +86,13 @@ export const COUNCIL = [
       },
     ],
   },
+  // Vacant seat with a character avatar until a coordinator is named.
   {
-    name: 'Dishi Gupta',
+    name: 'Vacant',
     role: 'Regional Coordinator',
     region: 'Hyderabad',
     house: 'LHC',
-    img: 'https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1792079132/sundarbans/teams/Hyderabad_Regional_Coordinator.jpg',
+    img: 'https://res.cloudinary.com/l59gy0g2/image/upload/f_auto,q_auto:good,w_1000,c_limit/v1792141768/sundarbans/teams/Lucknow_Regional_Coordinator_vacant_avatar.png',
     links: [],
   },
   {
